@@ -31,6 +31,8 @@ pnpm dev
 
 代码采用 [MIT](LICENSE) 许可证。**数据不在其内**，各依原许可证，其中 DSS 影像仅限非商业使用：
 
-- `public/data/stars.bin` 由 [HYG Database](https://codeberg.org/astronexus/hyg) 生成，沿用 CC BY-SA 4.0。
+- `public/data/stars.bin` 与 `stars/` 由 [HYG](https://codeberg.org/astronexus/hyg) 与 [AT-HYG](https://codeberg.org/astronexus/athyg) 生成，沿用 CC BY-SA 4.0。
+- `public/data/dss-plate.jpg`、`dss-resolved.jpg`、`nebulae.jpg` 由 DSS 影像生成，沿用 CC BY-NC-SA 4.0。
+- `public/data/showpieces/` 由 SDSS DR9 生成，经 CDS 的 HiPS（ODbL-1.0）取得，使用时须署名 SDSS。
 - `public/data/milky-way.jpg`、`moon-albedo.jpg`、`moon-slope.jpg` 由 NASA/GSFC Scientific Visualization Studio 的素材生成，使用时须署名。
 - 运行时访问的影像、地形、地图与地名服务见 [数据源](docs/evaluation.md#数据源)。

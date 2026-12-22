@@ -15,7 +15,8 @@ out vec2 offset;
 out vec3 peak;
 
 const float VISIBLE = 0.002;
-const float MAX_RADIUS = 48.0;
+// 轮廓尺度的倍数；最亮的星在长曝光下也不致露出边界
+const float MAX_RADIUS = 128.0;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 // 与 core/photometry/vision.ts 一致
@@ -39,20 +40,21 @@ void main() {
   vec3 apparent = toApparent(direction);
   vec3 received = illuminance * transmittance(abs(apparent.z));
   float shown = weight;
+  float width = max(spread, SEEING / pixelAngle);
   if (eye) {
     float background = dot(LUMA, exposedSky(apparent)) / exposure + STARLIGHT;
     shown *= smoothstep(0.8, 2.0, dot(LUMA, received) / thresholdIlluminance(background));
   }
   if (twinkle > 0.0) shown *= scintillation(apparent);
   // Moffat 轮廓（β = 2.5），总能量守恒；亮星因此自然变大并过曝
-  peak = received * exposure * shown / (pixelAngle * pixelAngle) * 1.5 / (PI * spread * spread);
+  peak = received * exposure * shown / (pixelAngle * pixelAngle) * 1.5 / (PI * width * width);
   float brightest = max(peak.r, max(peak.g, peak.b));
   vec4 center = projectionMatrix * modelViewMatrix * vec4(apparent, 1.0);
   if (brightest < VISIBLE || center.w <= 0.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  float radius = min(MAX_RADIUS, sqrt(pow(brightest / VISIBLE, 0.4) - 1.0)) * spread;
-  offset = position.xy * radius / spread;
+  float radius = min(MAX_RADIUS, sqrt(pow(brightest / VISIBLE, 0.4) - 1.0)) * width;
+  offset = position.xy * radius / width;
   gl_Position = center + vec4(position.xy * radius * 2.0 / viewport * center.w, 0.0, 0.0);
 }

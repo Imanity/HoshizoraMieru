@@ -112,4 +112,4 @@ interface SkyLayer {
 
 ## 部署
 
-产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。体积较大的银河底图与月面贴图在首次需要时才载入，不进入首屏；光污染网格将按需分块。
+产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。体积较大的银河底图、月面贴图与较暗恒星在首次需要时才载入，不进入首屏；光污染网格将按需分块。

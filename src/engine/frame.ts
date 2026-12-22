@@ -1,8 +1,8 @@
 import type { Object3D } from 'three';
 import type { BodyId, BodyState } from '../core/astro/ephemeris.ts';
-import type { Mat3 } from '../core/math/mat3.ts';
-import type { Vec3 } from '../core/math/vec3.ts';
-import type { ViewFrame } from '../core/optics/projection.ts';
+import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
+import { RAD, type Vec3 } from '../core/math/vec3.ts';
+import { type ViewFrame, viewRadius } from '../core/optics/projection.ts';
 import type { Atmosphere } from '../core/photometry/atmosphere.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
@@ -27,6 +27,8 @@ export interface Lighting {
 export interface FrameState {
   /** 视线，地平坐标系 */
   view: ViewFrame;
+  /** 飞行目的地的视线；不在飞行时为 null */
+  destination: ViewFrame | null;
   /** 画布尺寸，物理像素 */
   width: number;
   height: number;
@@ -66,6 +68,7 @@ export interface SkyLayer {
 
 /** celestial 内由远及近的绘制顺序；巡天瓦片使用 0–9 */
 export const RENDER_ORDER = {
+  showpieces: 20,
   diffuseLight: 50,
   stars: 100,
   planets: 110,
@@ -75,3 +78,12 @@ export const RENDER_ORDER = {
   skyGlow: 200,
   ground: 300,
 };
+
+/** 折射最多使天体偏移约 0.6°，查找画面内的天体时留出余量 */
+const REFRACTION_MARGIN = 0.6 * RAD;
+
+/** 画面覆盖的天区，J2000；半径不超过半个天球 */
+export const visibleSky = (view: ViewFrame, celestial: Mat3) => ({
+  center: rotateInverse(celestial, view.forward),
+  radius: Math.min(viewRadius(view) + REFRACTION_MARGIN, Math.PI / 2 - 1e-3),
+});

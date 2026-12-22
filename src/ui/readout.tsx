@@ -4,7 +4,7 @@ import { formatAzimuth, formatDegrees, formatFov } from './format.ts';
 /** 视线方向与视场。 */
 export function Readout() {
   const { azimuth, altitude, fov } = useScene((s) => s.pointing);
-  const pending = useScene((s) => s.pendingTiles);
+  const { pending, stalled } = useScene((s) => s.survey);
   return (
     <dl className="readout">
       <div className="readout-main">
@@ -19,8 +19,8 @@ export function Readout() {
         <dt>高度</dt>
         <dd>{formatDegrees(altitude)}</dd>
       </div>
-      <div className="loading" data-active={pending > 0} role="status">
-        {pending > 0 ? `载入 ${pending} 块影像` : ''}
+      <div className="loading" data-active={stalled || pending > 0} role="status">
+        {stalled ? '影像暂时无法载入，先显示星表' : pending > 0 && `载入 ${pending} 块影像`}
       </div>
     </dl>
   );

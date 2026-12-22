@@ -2,18 +2,23 @@ import { Matrix3, type Texture, Vector2, Vector3 } from 'three';
 import type { Vec3 } from '../core/math/vec3.ts';
 import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
 import { LOWEST_ROOT, MEDIUM } from '../core/photometry/light-path.ts';
+import { SKY_MAP } from '../core/photometry/luminance-map.ts';
 import { ASYMMETRY } from '../core/photometry/phase.ts';
 import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
 import { AIRGLOW } from '../core/photometry/sky-brightness.ts';
 import type { FrameState } from './frame.ts';
+import { placeholder } from './layers/map-texture.ts';
 import atmosphere from './shaders/atmosphere.glsl?raw';
 import projection from './shaders/projection.glsl?raw';
 import scattering from './shaders/scattering.glsl?raw';
 import skyBrightness from './shaders/sky-brightness.glsl?raw';
+import skyMap from './shaders/sky-map.glsl?raw';
 import view from './shaders/view.glsl?raw';
 
 /** 散射查找表的分辨率：相对方位 × 高度 */
 export const SKY_VIEW_SIZE = [96, 128] as const;
+/** 同时处理底片光晕的亮星数；20° 视场内亮于 4 等的星很少超过此数 */
+export const MAX_HALOS = 16;
 
 const vector = (values: readonly number[]) => `vec${values.length}(${values.join(', ')})`;
 /** 指数形式一定是合法的 GLSL 浮点字面量 */
@@ -21,10 +26,18 @@ const literal = (value: number | Vec3) =>
   typeof value === 'number' ? value.toExponential(8) : vector(value);
 
 /** 物理常数只在 core 中定义一次，由此注入着色器 */
-const constants = Object.entries({ PI: Math.PI, ASYMMETRY, LOWEST_ROOT, ...MEDIUM })
+const constants = Object.entries({
+  PI: Math.PI,
+  ASYMMETRY,
+  LOWEST_ROOT,
+  MAP_FLOOR: SKY_MAP.floor,
+  MAP_STRETCH: SKY_MAP.stretch,
+  ...MEDIUM,
+})
   .map(([name, value]) => `#define ${name} ${literal(value)}`)
   .concat(
     `#define VIEW_STEPS ${VIEW_STEPS}`,
+    `#define MAX_HALOS ${MAX_HALOS}`,
     `#define SKY_VIEW_SIZE ivec2(${SKY_VIEW_SIZE.join(', ')})`,
     // 按列填入原矩阵的行，因此使用时左乘：颜色 * TO_SRGB
     `#define TO_SRGB mat3(${TO_SRGB.map(vector).join(', ')})`,
@@ -37,6 +50,7 @@ export const GLSL = {
   atmosphere,
   scattering: `${constants}\n${scattering}`,
   skyBrightness: `${constants}\n${atmosphere}\n${skyBrightness}`,
+  skyMap: `${constants}\n${skyMap}`,
   view: `${projection}\n${view}`,
 };
 
@@ -67,6 +81,17 @@ export const createSkyUniforms = () => ({
   moonAerosol: texture(),
   clearance: { value: new Vector2(1, 1) },
   airglow: { value: new Vector3(...AIRGLOW) },
+  /** 银河底图，由 DiffuseLightLayer 载入；影像图层据此扣除重复的星光 */
+  milkyWay: { value: placeholder([0, 0, 0]) as Texture },
+  milkyWayWeight: { value: 0 },
+  /** 9–11 等恒星已逐颗绘出的比例，由 FaintStarsLayer 写入；其余由抹匀的底图代表 */
+  resolvedStars: { value: 0 },
+  /** 画面中已由巡天影像代表的比例，由 SurveyLayer 写入；其余的星云由低分辨率贴图代表 */
+  resolvedNebulae: { value: 0 },
+  /** 画面内亮星在底片上的光晕：J2000 方向与强度（亮度 × 角距²，线性 RGB），由 StarsLayer 写入 */
+  haloCenters: { value: Array.from({ length: MAX_HALOS }, () => new Vector3()) },
+  haloStrengths: { value: Array.from({ length: MAX_HALOS }, () => new Vector3()) },
+  haloCount: { value: 0 },
   skylight: { value: new Vector3() },
   sunlight: { value: new Vector3() },
   moonlight: { value: new Vector3() },

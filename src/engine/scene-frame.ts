@@ -6,6 +6,7 @@ import {
 } from '../core/astro/ephemeris.ts';
 import { fromHorizontal, type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import { airDensityRatio, applyRefraction } from '../core/astro/refraction.ts';
+import { SHOWPIECES } from '../core/astro/showpieces.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
 import { frameView, type ViewFrame } from '../core/optics/projection.ts';
@@ -25,7 +26,7 @@ import {
 } from '../core/photometry/sky-brightness.ts';
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { flatSkyline, type Skyline, skylineAltitude } from '../core/terrain/skyline.ts';
-import { type SceneState, siteOf } from '../state/scene.ts';
+import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
 import type { FrameBody, FrameState, Lighting } from './frame.ts';
 
 const PLAIN = flatSkyline(0, 2);
@@ -107,8 +108,9 @@ const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
 
 type Sky = ReturnType<typeof computeSky>;
 
-/** 画面的平均亮度，cd/m²；放大到日月、行星时以它们为准。 */
-function meter({ bodies, sky, lighting }: Sky, { forward, right, up, fov }: ViewFrame) {
+/** 画面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
+function meter({ bodies, celestial, sky, lighting }: Sky, view: ViewFrame) {
+  const { forward, right, up, fov } = view;
   const disc = ({ apparent, magnitude, angularRadius }: FrameBody, phase = 1) => ({
     luminance: fullDiscLuminance(magnitude, angularRadius, phase),
     angularRadius,
@@ -123,9 +125,15 @@ function meter({ bodies, sky, lighting }: Sky, { forward, right, up, fov }: View
     // 白天的地面可能比天空亮；夜里的地面很暗，不应因此增加曝光
     return height < 0 ? Math.max(luminance, groundLuminance(lighting)) : luminance;
   });
+  const cores = SHOWPIECES.map(({ center, core: { angularRadius, luminance } }) => ({
+    luminance: luminance + scene[0],
+    angularRadius,
+    separation: angleBetween(forward, rotate(celestial, center)),
+  }));
   return meterLuminance(
     scene,
     [
+      ...cores,
       disc(bodies.Sun),
       disc(bodies.Moon, lommelSeeligerPhase(bodies.Moon.phaseAngle)),
       ...PLANETS_WITH_DISC.map((id) => ({ ...disc(bodies[id]), spot: PLANET_SPOT })),
@@ -161,17 +169,23 @@ export function createFrameBuilder() {
     canvas: { width: number; height: number; pixelRatio: number },
     now: number,
   ): FrameState => {
-    const { pointing, layers, terrain, timeMs, viewing } = state;
+    const { pointing, destination, layers, terrain, timeMs, viewing } = state;
     const { latitude, longitude, elevationM } = siteOf(state);
     const sky = skyAt(timeMs, latitude, longitude, elevationM);
-    const forward = fromHorizontal(pointing.azimuth, pointing.altitude);
-    const view = frameView({ forward, fov: pointing.fov, k: 1 }, canvas.width, canvas.height);
+    const viewOf = ({ azimuth, altitude, fov }: SkyPointing) =>
+      frameView(
+        { forward: fromHorizontal(azimuth, altitude), fov, k: 1 },
+        canvas.width,
+        canvas.height,
+      );
+    const view = viewOf(pointing);
     const skyline = terrain.skyline ?? PLAIN;
     const luminance = meter(sky, view);
     return {
       ...sky,
       ...canvas,
       view,
+      destination: destination && viewOf(destination),
       skyline,
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,

@@ -54,7 +54,8 @@ export interface SceneState {
   /** 白平衡色温；null 为自动 */
   whiteBalanceK: number | null;
   layers: Record<LayerId, boolean>;
-  pendingTiles: number;
+  /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
+  survey: { pending: number; stalled: boolean };
 }
 
 const LOADING_TERRAIN: TerrainState = {
@@ -84,7 +85,7 @@ export const useScene = create<SceneState>(() => ({
     horizontalGrid: false,
     equatorialGrid: false,
   },
-  pendingTiles: 0,
+  survey: { pending: 0, stalled: false },
 }));
 
 /** 决定天空位置的部分：机位与时间 */

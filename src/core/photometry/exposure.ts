@@ -1,6 +1,7 @@
 import type { Vec3 } from '../math/vec3.ts';
 import { NATURAL_SKY } from './sky-brightness.ts';
 import { temperatureToLinearRgb } from './star-color.ts';
+import { luminanceOf } from './units.ts';
 
 /** 测光亮度与它应当显示成的线性亮度：夜空保持幽暗，白天明亮，中间按对数过渡。 */
 const NIGHT = { luminance: NATURAL_SKY, level: 0.04 };
@@ -57,8 +58,8 @@ export function autoWhiteBalance(luminance: number) {
 /** 色温 → 各通道增益；日光白平衡下不改变颜色，灰色的亮度始终不变。 */
 export function whiteBalanceGains(kelvin: number): Vec3 {
   const [white, daylight] = [kelvin, DAYLIGHT_K].map(temperatureToLinearRgb);
-  const gains = white.map((c, i) => daylight[i] / Math.max(0.05, c));
-  const gray = 0.2126 * gains[0] + 0.7152 * gains[1] + 0.0722 * gains[2];
+  const gains = white.map((c, i) => daylight[i] / Math.max(0.05, c)) as Vec3;
+  const gray = luminanceOf(gains);
   return gains.map((gain) => gain / gray) as Vec3;
 }
 

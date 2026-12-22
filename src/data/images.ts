@@ -10,3 +10,9 @@ export const NASA_CREDIT = {
   text: 'NASA/GSFC Scientific Visualization Studio（Gaia DR2：ESA/Gaia/DPAC；LRO）',
   url: 'https://svs.gsfc.nasa.gov/4851/',
 };
+
+/** 替代影像（showpieces/）的来源 */
+export const SDSS_CREDIT = {
+  text: 'SDSS DR9（HiPS 由 CDS 制作，ODbL）',
+  url: 'https://www.sdss.org/collaboration/image-use-policy/',
+};

@@ -48,16 +48,18 @@
 
 ### 构建期处理成静态文件
 
-| 用途           | 来源                                    | 许可证                      | 说明                                                                                           |
-| -------------- | --------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------- |
-| 亮星与星名     | HYG Database（已迁至 Codeberg）         | CC BY-SA 4.0                | 首屏星表                                                                                       |
-| 较暗恒星       | Gaia DR3                                | 需署名 ESA/Gaia/DPAC        | 官方查询接口**没有**跨域头，只能构建期下载并切块                                               |
-| 银河底图       | NASA SVS Deep Star Maps 2020            | 需署名 NASA/GSFC SVS、Gaia  | 线性 HDR，且已剔除亮星，适合与星表叠加；采用 4K 版，处理后 2.7 MB；8K 版 137 MB，16K 版 434 MB |
-| 月面           | NASA SVS CGI Moon Kit（LRO）            | 需署名 NASA/GSFC SVS        | 反照率与高程，处理后共 4.7 MB                                                                  |
-| 深空天体目录   | OpenNGC                                 | CC BY-SA 4.0                | 尺寸、星等、类型、别名                                                                         |
-| 星座连线与边界 | d3-celestial 或 Stellarium modern       | BSD-3-Clause / CC BY-SA 4.0 | 二选一                                                                                         |
-| 流星雨参数     | IMO 2027 Meteor Shower Calendar         | 事实数据，注明出处          | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
-| 光污染         | New World Atlas 2015（Falchi 等，2016） | **CC BY-NC 4.0**            | 2.9 GB GeoTIFF，30″ 网格，天顶亮度                                                             |
+| 用途             | 来源                                      | 许可证                                       | 说明                                                                                           |
+| ---------------- | ----------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 亮星与星名       | HYG Database（已迁至 Codeberg）           | CC BY-SA 4.0                                 | 首屏星表                                                                                       |
+| 较暗恒星         | AT-HYG v4.0（第谷 2 与 HYG 的汇编）       | CC BY-SA 4.0                                 | 取 11 等以内的子集，源文件 70 MB，处理后 4.6 MB。Gaia DR3 的查询接口没有跨域头，仅用于标定     |
+| 过曝天体的影像   | SDSS DR9 g、r 波段，经 CDS hips2fits 截取 | SDSS 数据为公有领域；CDS 的 HiPS 为 ODbL-1.0 | 11 个天体，处理后共 1.7 MB                                                                     |
+| 影像衔接用的贴图 | DSS2 color HiPS 的 3 级瓦片               | 同 DSS，**CC BY-NC-SA 4.0**                  | 处理后共 2.3 MB                                                                                |
+| 银河底图         | NASA SVS Deep Star Maps 2020              | 需署名 NASA/GSFC SVS、Gaia                   | 线性 HDR，且已剔除亮星，适合与星表叠加；采用 4K 版，处理后 2.1 MB；8K 版 137 MB，16K 版 434 MB |
+| 月面             | NASA SVS CGI Moon Kit（LRO）              | 需署名 NASA/GSFC SVS                         | 反照率与高程，处理后共 4.7 MB                                                                  |
+| 深空天体目录     | OpenNGC                                   | CC BY-SA 4.0                                 | 尺寸、星等、类型、别名；中文名自行整理，并与 Wikidata 核对                                     |
+| 星座连线与边界   | d3-celestial 或 Stellarium modern         | BSD-3-Clause / CC BY-SA 4.0                  | 二选一                                                                                         |
+| 流星雨参数       | IMO 2027 Meteor Shower Calendar           | 事实数据，注明出处                           | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
+| 光污染           | New World Atlas 2015（Falchi 等，2016）   | **CC BY-NC 4.0**                             | 2.9 GB GeoTIFF，30″ 网格，天顶亮度                                                             |
 
 ### 排除的来源
 
@@ -71,16 +73,16 @@
 
 ## 风险
 
-| 风险                             | 影响                       | 应对                                                     |
-| -------------------------------- | -------------------------- | -------------------------------------------------------- |
-| DSS 底片拼板色差、亮星云核心过曝 | 深空画面出现色块或缺少细节 | M0 已证实亮度可以衔接；M3 拉平背景，过曝目标改用其他影像 |
-| 巡天瓦片服务慢或不可用           | 长焦画面模糊               | 双镜像切换、逐级模糊到清晰、浏览器缓存                   |
-| 光污染图集过时                   | 城市周边亮度偏差           | 允许输入 Bortle 等级或实测 SQM 覆盖                      |
-| 预报不等于实况                   | 用户误信云的位置           | 界面标明「云量为预报、形状为示意」，并显示更新时间       |
-| 流星数量估计误差大               | 用户期望落空               | 显示区间而不是单一数字，并列出假设                       |
-| 集成显卡或手机性能不足           | 掉帧                       | 分级画质；大气每帧只算两张小查找表                       |
-| 高程数据削平尖峰                 | 幺妹峰仰角曾偏低 0.84°     | 已用山峰海拔修正，见 [rendering.md](rendering.md#地形)   |
-| 地图坐标系不一致                 | 机位偏移数百米             | 全程使用 WGS-84；若改用国内底图，须在接入层转换 GCJ-02   |
+| 风险                             | 影响                       | 应对                                                         |
+| -------------------------------- | -------------------------- | ------------------------------------------------------------ |
+| DSS 底片拼板色差、亮星云核心过曝 | 深空画面出现色块或缺少细节 | M3 已扣除底色，并为 11 个天体换用 SDSS；其余明亮星云仍会过曝 |
+| 巡天瓦片服务慢或不可用           | 长焦画面模糊               | 双镜像切换、逐级模糊到清晰、浏览器缓存                       |
+| 光污染图集过时                   | 城市周边亮度偏差           | 允许输入 Bortle 等级或实测 SQM 覆盖                          |
+| 预报不等于实况                   | 用户误信云的位置           | 界面标明「云量为预报、形状为示意」，并显示更新时间           |
+| 流星数量估计误差大               | 用户期望落空               | 显示区间而不是单一数字，并列出假设                           |
+| 集成显卡或手机性能不足           | 掉帧                       | 分级画质；大气每帧只算两张小查找表                           |
+| 高程数据削平尖峰                 | 幺妹峰仰角曾偏低 0.84°     | 已用山峰海拔修正，见 [rendering.md](rendering.md#地形)       |
+| 地图坐标系不一致                 | 机位偏移数百米             | 全程使用 WGS-84；若改用国内底图，须在接入层转换 GCJ-02       |
 
 ## 尚未核实
 
@@ -93,8 +95,9 @@
 - [Open-Meteo 条款](https://open-meteo.com/en/terms)、[定价与限额](https://open-meteo.com/en/pricing)
 - [光污染图集 DOI](https://doi.org/10.5880/GFZ.1.4.2016.001)、[NASA Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/)
 - [IMO 2027 流星雨日历](https://www.imo.net/files/meteor-shower/cal2027.pdf)、[MPC 彗星根数](https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt)
-- [OpenNGC](https://github.com/mattiaverga/OpenNGC)、[HYG Database](https://codeberg.org/astronexus/hyg)、[astronomy-engine](https://github.com/cosinekitty/astronomy)
+- [OpenNGC](https://github.com/mattiaverga/OpenNGC)、[HYG Database](https://codeberg.org/astronexus/hyg)、[AT-HYG](https://codeberg.org/astronexus/athyg)、[Stellarium 中国星官](https://github.com/Stellarium/stellarium/tree/master/skycultures/chinese)、[astronomy-engine](https://github.com/cosinekitty/astronomy)
 - [Mapterhorn 数据来源](https://mapterhorn.com/attribution)、[OpenFreeMap](https://openfreemap.org)、[Nominatim 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
 - [NASA CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/)、[Noll 等 2012 夜天光模型](https://arxiv.org/abs/1205.2003)、[Crumey 2014 可见阈值](https://arxiv.org/abs/1405.4209)、[Thejll 等 2014 地照颜色](https://arxiv.org/abs/1401.1994)
 - [Patat 等 2006 晨昏亮度](https://arxiv.org/abs/astro-ph/0604128)、[Mallama 等 2017 行星星等与颜色](https://arxiv.org/pdf/1609.05048)
+- [SDSS 影像使用条款](https://www.sdss.org/collaboration/image-use-policy/)、[《依巴谷与第谷星表》第 2.2 节（第谷星等换算）](https://www.cosmos.esa.int/documents/532822/553204/sect2_02.pdf/9f2b5393-bc66-4480-89d2-88200aecf5c8)
 - [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

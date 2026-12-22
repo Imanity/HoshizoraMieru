@@ -1,4 +1,5 @@
 import type { Vec3 } from '../math/vec3.ts';
+import { magnitudeToIlluminance } from './units.ts';
 
 /** B−V 色指数 → 色温（K），Ballesteros 2012。 */
 export const colorIndexToTemperature = (bv: number) =>
@@ -25,4 +26,10 @@ export function temperatureToLinearRgb(kelvin: number): Vec3 {
     Math.max(0, -0.969266 * X + 1.8760108 + 0.041556 * Z),
     Math.max(0, 0.0556434 * X - 0.2040259 + 1.0572252 * Z),
   ];
+}
+
+/** 恒星的线性 RGB 照度，lx */
+export function starIlluminance(magnitude: number, bv: number) {
+  const illuminance = magnitudeToIlluminance(magnitude);
+  return temperatureToLinearRgb(colorIndexToTemperature(bv)).map((c) => c * illuminance) as Vec3;
 }

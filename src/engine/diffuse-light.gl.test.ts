@@ -2,7 +2,7 @@ import { Matrix3, WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
 import { ECLIPTIC } from '../core/astro/ecliptic.ts';
 import { RAD } from '../core/math/vec3.ts';
-import { decodeMilkyWay, encodeMilkyWay } from '../core/photometry/milky-way.ts';
+import { decodeLuminance, encodeLuminance } from '../core/photometry/luminance-map.ts';
 import { zodiacalLight } from '../core/photometry/zodiacal-light.ts';
 import { evaluateGlsl } from './evaluate-glsl.ts';
 import { createZodiacalTable } from './layers/diffuse-light-layer.ts';
@@ -41,7 +41,7 @@ it('黄道光的着色器与 TypeScript 相差小于 2%', () => {
   });
 });
 
-it('银河底图的编码可逆', () => {
+it('亮度贴图的编码可逆', () => {
   for (const luminance of [0, 1e-5, 2e-4, 3e-3])
-    expect(decodeMilkyWay(encodeMilkyWay(luminance))).toBeCloseTo(luminance, 9);
+    expect(decodeLuminance(encodeLuminance(luminance))).toBeCloseTo(luminance, 9);
 });

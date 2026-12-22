@@ -16,10 +16,13 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "data:stars": "node tools/build-stars.ts",
+    "data:faint-stars": "node tools/build-faint-stars.ts",
     "data:scattering": "node tools/build-scattering.ts",
     "data:milky-way": "node tools/build-milky-way.ts",
+    "data:survey-maps": "node tools/build-survey-maps.ts",
+    "data:showpieces": "node tools/build-showpieces.ts",
     "data:moon": "node tools/build-moon.ts",
-    "calibrate:dss": "node tools/calibrate-dss.ts",
+    "calibrate:dss": "node tools/calibrate-dss.ts && node tools/calibrate-dss-halo.ts",
     "data:horizons": "node tools/build-horizons-fixture.ts"
   },
   "dependencies": {

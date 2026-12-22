@@ -12,7 +12,6 @@ import {
 import { ECLIPTIC } from '../../core/astro/ecliptic.ts';
 import { rotate } from '../../core/math/mat3.ts';
 import { toLonLat } from '../../core/math/vec3.ts';
-import { MILKY_WAY_FLOOR, MILKY_WAY_STRETCH } from '../../core/photometry/milky-way.ts';
 import {
   ZODIACAL_LATITUDES,
   ZODIACAL_LONGITUDES,
@@ -27,6 +26,12 @@ import { loadMapTexture, placeholder } from './map-texture.ts';
 
 /** 贴图到达后淡入，避免银河突然出现 */
 const FADE_MS = 800;
+/** uniform 名与对应的贴图文件，由 tools/build-milky-way.ts 与 build-survey-maps.ts 生成 */
+const MAPS = [
+  ['milkyWay', 'milky-way.jpg'],
+  ['faintStars', 'faint-stars.jpg'],
+  ['nebulae', 'nebulae.jpg'],
+] as const;
 
 /** 存自然对数，插值更准确，也避免半精度下溢 */
 export function createZodiacalTable() {
@@ -51,15 +56,11 @@ export class DiffuseLightLayer implements SkyLayer {
 
   constructor(shared: SkyUniforms, invalidate: () => void) {
     this.object = createFullscreenMesh({
-      defines: {
-        MILKY_WAY_FLOOR: MILKY_WAY_FLOOR.toExponential(6),
-        MILKY_WAY_STRETCH: MILKY_WAY_STRETCH.toFixed(6),
-      },
-      fragmentShader: `${GLSL.constants}\n${GLSL.view}\n${GLSL.atmosphere}\n${zodiacalLight}\n${diffuseLight}`,
+      fragmentShader: `${GLSL.skyMap}\n${GLSL.view}\n${GLSL.atmosphere}\n${zodiacalLight}\n${diffuseLight}`,
       uniforms: {
         ...shared,
-        milkyWay: { value: placeholder([0, 0, 0]) as Texture },
-        milkyWayWeight: { value: 0 },
+        faintStars: { value: placeholder([0, 0, 0]) as Texture },
+        nebulae: { value: placeholder([0, 0, 0]) as Texture },
         zodiacalTable: { value: createZodiacalTable() },
         ecliptic: { value: setRows(new Matrix3(), ECLIPTIC) },
         sunLongitude: { value: 0 },
@@ -75,10 +76,13 @@ export class DiffuseLightLayer implements SkyLayer {
 
   private async load(invalidate: () => void) {
     try {
-      const texture = await loadMapTexture('milky-way.jpg');
-      if (this.disposed) return texture.dispose();
-      this.object.material.uniforms.milkyWay.value.dispose();
-      this.object.material.uniforms.milkyWay.value = texture;
+      const textures = await Promise.all(MAPS.map(([, file]) => loadMapTexture(file)));
+      const { uniforms } = this.object.material;
+      MAPS.forEach(([name], i) => {
+        uniforms[name].value.dispose();
+        uniforms[name].value = textures[i];
+      });
+      if (this.disposed) return this.dispose();
       this.loadedAt = performance.now();
       invalidate();
     } catch (error) {
@@ -96,7 +100,7 @@ export class DiffuseLightLayer implements SkyLayer {
 
   dispose() {
     this.disposed = true;
-    this.object.material.uniforms.milkyWay.value.dispose();
+    for (const [name] of MAPS) this.object.material.uniforms[name].value.dispose();
     this.object.material.uniforms.zodiacalTable.value.dispose();
     this.object.geometry.dispose();
     this.object.material.dispose();

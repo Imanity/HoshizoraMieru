@@ -1,7 +1,8 @@
 import { BASE_MAP_CREDIT } from '../data/base-map.ts';
 import { GEOCODING_CREDIT } from '../data/geocoding.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
-import { NASA_CREDIT } from '../data/images.ts';
+import { NASA_CREDIT, SDSS_CREDIT } from '../data/images.ts';
+import { STARS_CREDIT } from '../data/stars.ts';
 import { TERRAIN_CREDIT } from '../data/terrain.ts';
 import { GotoBar } from './goto-bar.tsx';
 import { LayersPanel } from './layers-panel.tsx';
@@ -11,11 +12,8 @@ import { TimeDock } from './time-dock.tsx';
 
 const CREDITS = [
   { label: '影像', ...DSS2_COLOR.credit },
-  {
-    label: '恒星',
-    text: 'HYG Database（CC BY-SA 4.0）',
-    url: 'https://codeberg.org/astronexus/hyg',
-  },
+  { label: '', ...SDSS_CREDIT },
+  { label: '恒星', ...STARS_CREDIT },
   { label: '银河与月面', ...NASA_CREDIT },
   { label: '地形', ...TERRAIN_CREDIT },
   { label: '地图', ...BASE_MAP_CREDIT },

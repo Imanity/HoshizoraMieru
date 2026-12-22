@@ -1,0 +1,25 @@
+import { surfaceBrightnessToLuminance } from './units.ts';
+
+/**
+ * DSS 彩色瓦片的反拉伸：亮度 = ZERO_POINT · (e^(STRETCH·v) − 1)，v 为 0–1 的像素值。
+ * 由 tools/calibrate-dss.ts 对 12 个天体测光拟合得到，结论见 docs/rendering.md。
+ */
+export const DSS_STRETCH = 2;
+export const DSS_ZERO_POINT = surfaceBrightnessToLuminance(22);
+
+export const dssLuminance = (value: number) => DSS_ZERO_POINT * Math.expm1(DSS_STRETCH * value);
+
+/**
+ * 底片底色的上限，cd/m²；更亮的部分是星云，应当保留。
+ * 银纬 30° 以上几乎没有星云，那里 99% 的底色低于此值，见 tools/build-survey-maps.ts。
+ */
+export const DSS_PLATE_LIMIT = 0.15 * DSS_ZERO_POINT;
+
+/** 影像所能表达的最高亮度，cd/m² */
+export const DSS_MAX_LUMINANCE = dssLuminance(1);
+
+/**
+ * 亮星在底片上的光晕：亮度 = DSS_HALO · 照度 / θ²，θ 为角距（弧度）。
+ * 由 tools/calibrate-dss-halo.ts 对 58 颗亮星测量拟合，离散约 1.5 倍。
+ */
+export const DSS_HALO = 3e-3;

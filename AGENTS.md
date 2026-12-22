@@ -58,20 +58,23 @@
 
 ## 命令
 
-| 命令                   | 作用                                                    |
-| ---------------------- | ------------------------------------------------------- |
-| `pnpm install`         | 安装依赖                                                |
-| `pnpm dev`             | 启动开发服务器，端口 5173                               |
-| `pnpm check`           | 格式、静态检查与类型检查                                |
-| `pnpm format`          | 自动修正格式                                            |
-| `pnpm test`            | 全部测试；`*.gl.test.ts` 在本机 Chrome 中以软件渲染运行 |
-| `pnpm build`           | 构建到 `dist/`                                          |
-| `pnpm data:stars`      | 由 HYG 星表重新生成 `public/data/stars.bin`             |
-| `pnpm data:scattering` | 重新计算多次散射表，约 16 秒                            |
-| `pnpm data:milky-way`  | 由 NASA 素材重新生成银河底图                            |
-| `pnpm data:moon`       | 由 NASA 素材重新生成月面贴图                            |
-| `pnpm data:horizons`   | 由 JPL Horizons 重新生成星历测试的参考值                |
-| `pnpm calibrate:dss`   | 重现 DSS 影像的亮度标定                                 |
+| 命令                    | 作用                                                               |
+| ----------------------- | ------------------------------------------------------------------ |
+| `pnpm install`          | 安装依赖                                                           |
+| `pnpm dev`              | 启动开发服务器，端口 5173                                          |
+| `pnpm check`            | 格式、静态检查与类型检查                                           |
+| `pnpm format`           | 自动修正格式                                                       |
+| `pnpm test`             | 全部测试；`*.gl.test.ts` 在本机 Chrome 中以软件渲染运行            |
+| `pnpm build`            | 构建到 `dist/`                                                     |
+| `pnpm data:stars`       | 由 HYG 星表重新生成 `public/data/stars.bin`                        |
+| `pnpm data:faint-stars` | 由 AT-HYG 星表重新生成 9–11 等的恒星分块；首次下载 70 MB           |
+| `pnpm data:scattering`  | 重新计算多次散射表，约 16 秒                                       |
+| `pnpm data:milky-way`   | 由 NASA 素材重新生成银河底图；依赖恒星分块                         |
+| `pnpm data:survey-maps` | 由 DSS 重新生成底片底色、恒星比例与星云图；依赖银河底图            |
+| `pnpm data:showpieces`  | 由 SDSS 重新生成过曝天体的替代影像；依赖恒星分块，首次下载约 90 MB |
+| `pnpm data:moon`        | 由 NASA 素材重新生成月面贴图                                       |
+| `pnpm data:horizons`    | 由 JPL Horizons 重新生成星历测试的参考值                           |
+| `pnpm calibrate:dss`    | 重现 DSS 影像的亮度与光晕标定                                      |
 
 `tools/` 由 Node 直接运行 TypeScript，因此其中以及它引用的 `src/core` 文件，导入路径要写 `.ts` 后缀，且不能使用参数属性、枚举等需要编译的语法。下载内容缓存在 `.cache/`，不入库。
 

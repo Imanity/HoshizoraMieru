@@ -4,10 +4,8 @@
  */
 import { combine, cross, fromLonLat, normalize, RAD } from '../src/core/math/vec3.ts';
 import { loadTiles, locate, TILE_SIZE } from './dss-sampler.ts';
-import { fetchCached } from './fetch-cached.ts';
+import { loadOpenNgc } from './open-ngc.ts';
 
-const CATALOG =
-  'https://raw.githubusercontent.com/mattiaverga/OpenNGC/master/database_files/NGC.csv';
 const NAMES = [
   'NGC0224',
   'NGC0598',
@@ -25,23 +23,17 @@ const NAMES = [
 const ORDER = Number(process.argv[2] ?? 6);
 const PIXEL = (Math.sqrt(Math.PI / 3) / (2 ** ORDER * TILE_SIZE) / RAD) * 3600; // 角秒
 
-const sexagesimal = (text: string) => {
-  const [d, m, s] = text.replace(/[+-]/, '').split(':').map(Number);
-  return (text.startsWith('-') ? -1 : 1) * (d + m / 60 + s / 3600);
-};
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
-const csv = (await fetchCached(CATALOG, 'NGC.csv'))?.toString('utf8') ?? '';
-const rows = new Map(csv.split('\n').map((line) => [line.slice(0, 7), line.split(';')]));
+const catalog = new Map((await loadOpenNgc()).map((object) => [object.name, object]));
 
 async function measure(name: string) {
-  const row = rows.get(name);
-  if (!row) throw new Error(`目录中没有 ${name}`);
-  const [ra, dec] = [sexagesimal(row[2]) * 15 * RAD, sexagesimal(row[3]) * RAD];
-  const major = Number(row[5]) * 30; // 半长轴，角秒
-  const minor = Number(row[6] || row[5]) * 30;
-  const angle = Number(row[7] || 0) * RAD;
-  const center = fromLonLat(ra, dec);
+  const object = catalog.get(name);
+  if (!object?.major || object.visual === null) throw new Error(`目录中没有 ${name} 的大小或星等`);
+  const major = object.major * 30; // 半长轴，角秒
+  const minor = (object.minor ?? object.major) * 30;
+  const angle = object.positionAngle * RAD;
+  const center = fromLonLat(object.ra, object.dec);
   const east = normalize(cross([0, 0, 1], center));
   const north = cross(center, east);
 
@@ -78,7 +70,7 @@ async function measure(name: string) {
     for (let c = 0; c < 3; c++)
       histogram[zone as 'object'][image[(at.ne * TILE_SIZE + at.nw) * 4 + c] + c * 256]++;
   }
-  return { name, v: Number(row[9]), area: count.object * step * step, histogram, count };
+  return { name, v: object.visual, area: count.object * step * step, histogram, count };
 }
 
 const objects = await Promise.all(NAMES.map(measure));

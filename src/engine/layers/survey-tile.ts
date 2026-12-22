@@ -3,34 +3,25 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   GLSL3,
+  type IUniform,
   LinearMipmapLinearFilter,
   Mesh,
   ShaderMaterial,
   Texture,
 } from 'three';
-import { surfaceBrightnessToLuminance } from '../../core/photometry/units.ts';
+import { DSS_PLATE_LIMIT, DSS_STRETCH, DSS_ZERO_POINT } from '../../core/photometry/dss.ts';
+import { gridIndices } from '../geometry.ts';
 import fragmentShader from '../shaders/survey.frag.glsl?raw';
 import vertexShader from '../shaders/survey.vert.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 
-/**
- * DSS 彩色瓦片的反拉伸：亮度 = ZERO_POINT · (e^(STRETCH·v) − 1)。
- * 由 tools/calibrate-dss.ts 对 12 个天体测光拟合得到，结论见 docs/rendering.md。
- */
-const STRETCH = 2;
-const ZERO_POINT = surfaceBrightnessToLuminance(22);
-/** 影像所能表达的最高亮度，cd/m² */
-export const MAX_LUMINANCE = ZERO_POINT * (Math.exp(STRETCH) - 1);
+type Shared = SkyUniforms & Record<'plate' | 'resolvedShare', IUniform<Texture>>;
 
 const FADE_MS = 350;
+/** 底片光晕的亮度由 START 升至 END 时影像过渡为按公式续画，以影像零点（22 等）为单位；影像最亮约 6.4 */
+const HALO = { START: 1, END: 3 };
 /** 每边细分数，使瓦片弯曲边缘的误差远小于 1 像素 */
 const SEGMENTS = 16;
-
-const indices = Array.from({ length: SEGMENTS * SEGMENTS }, (_, i) => {
-  const a = Math.floor(i / SEGMENTS) * (SEGMENTS + 1) + (i % SEGMENTS);
-  const b = a + SEGMENTS + 1;
-  return [a, a + 1, b, b, a + 1, b + 1];
-}).flat();
 
 function createGeometry(order: number, pixel: number) {
   const positions: number[] = [];
@@ -45,7 +36,7 @@ function createGeometry(order: number, pixel: number) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
+  geometry.setIndex(gridIndices(SEGMENTS));
   return geometry;
 }
 
@@ -55,7 +46,7 @@ export class SurveyTile {
   private readonly texture: Texture;
   private readonly loadedAt = performance.now();
 
-  constructor(order: number, pixel: number, image: ImageBitmap, shared: SkyUniforms) {
+  constructor(order: number, pixel: number, image: ImageBitmap, shared: Shared) {
     this.texture = new Texture(image);
     this.texture.minFilter = LinearMipmapLinearFilter;
     this.texture.anisotropy = 4;
@@ -64,14 +55,19 @@ export class SurveyTile {
       createGeometry(order, pixel),
       new ShaderMaterial({
         glslVersion: GLSL3,
-        defines: { STRETCH: STRETCH.toFixed(3) },
+        defines: {
+          STRETCH: DSS_STRETCH.toFixed(3),
+          PLATE_LIMIT: DSS_PLATE_LIMIT.toExponential(6),
+          HALO_START: HALO.START.toFixed(1),
+          HALO_END: HALO.END.toFixed(1),
+        },
         vertexShader: `${GLSL.atmosphere}\n${vertexShader}`,
-        fragmentShader,
+        fragmentShader: `${GLSL.skyMap}\n${fragmentShader}`,
         uniforms: {
           ...shared,
           map: { value: this.texture },
           opacity: { value: 0 },
-          zeroPoint: { value: ZERO_POINT },
+          zeroPoint: { value: DSS_ZERO_POINT },
         },
         transparent: true,
         depthTest: false,

@@ -10,18 +10,20 @@ import {
 import { TONE_CURVE } from '../core/photometry/exposure.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { loadStars } from '../data/stars.ts';
-import { useScene } from '../state/scene.ts';
+import { type SceneState, useScene } from '../state/scene.ts';
 import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
 import type { SkyLayer } from './frame.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
 import { LabelOverlay } from './label-overlay.ts';
 import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
+import { FaintStarsLayer } from './layers/faint-stars-layer.ts';
 import { GridLayer } from './layers/grid-layer.ts';
 import { GroundLayer } from './layers/ground-layer.ts';
 import { MoonLayer } from './layers/moon-layer.ts';
 import { PLANET_IDS } from './layers/planet-colors.ts';
 import { PlanetDiscLayer } from './layers/planet-disc-layer.ts';
 import { PlanetsLayer } from './layers/planets-layer.ts';
+import { ShowpiecesLayer } from './layers/showpieces-layer.ts';
 import { SkyGlowLayer } from './layers/sky-glow-layer.ts';
 import { StarsLayer } from './layers/stars-layer.ts';
 import { SunLayer } from './layers/sun-layer.ts';
@@ -115,11 +117,14 @@ export class SkyEngine {
   }
 
   private addLayers() {
-    const reportPending = (pendingTiles: number) => {
-      if (useScene.getState().pendingTiles !== pendingTiles) useScene.setState({ pendingTiles });
+    const report = (survey: SceneState['survey']) => {
+      const { pending, stalled } = useScene.getState().survey;
+      if (survey.pending !== pending || survey.stalled !== stalled) useScene.setState({ survey });
     };
-    this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, reportPending, this.uniforms));
+    this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, report, this.uniforms));
     this.addLayer(new DiffuseLightLayer(this.uniforms, this.invalidate));
+    this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));
+    this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
     this.addLayer(new PlanetsLayer(this.uniforms));
     for (const id of PLANET_IDS) this.addLayer(new PlanetDiscLayer(id, this.uniforms));
     this.addLayer(new SunLayer(this.uniforms));
