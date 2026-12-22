@@ -1,4 +1,4 @@
-import type { Vec3 } from '../math/vec3.ts';
+import { angleBetween, fromLonLat, RAD, type Vec3 } from '../math/vec3.ts';
 import { surfaceBrightnessToLuminance } from './units.ts';
 
 /**
@@ -24,6 +24,23 @@ export const DSS_MAX_LUMINANCE = dssLuminance(1);
  * 由 tools/calibrate-dss-halo.ts 对 58 颗亮星测量拟合，离散约 1.5 倍。
  */
 export const DSS_HALO = 3e-3;
+
+/**
+ * 天狼星、参宿七、老人星在镜筒内反射形成的鬼影，直径约 1°，几乎只出现在蓝色底片上。
+ * 由全天星云图中只有蓝光、又不与天体重合的光斑逐一核对得到。
+ */
+export const DSS_GHOSTS = [
+  [99.88, -13.41],
+  [82.38, -11.59],
+  [102.61, -57.14],
+].map(([ra, dec]) => fromLonLat(ra * RAD, dec * RAD));
+export const DSS_GHOST_RADIUS = 0.8 * RAD;
+
+/** 去掉鬼影：蓝、绿通道不超过未受影响的红通道，暗星因此保留，只是失去颜色 */
+export function withoutGhosts(luminance: Vec3, direction: Vec3) {
+  const inside = DSS_GHOSTS.some((ghost) => angleBetween(ghost, direction) < DSS_GHOST_RADIUS);
+  return inside ? (luminance.map((c) => Math.min(c, luminance[0])) as Vec3) : luminance;
+}
 
 /**
  * 红色底片包含 Hα：发射星云在影像红通道中的亮度 = slope · (Hα 强度 − threshold)，强度以瑞利为单位；

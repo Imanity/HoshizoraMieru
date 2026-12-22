@@ -14,6 +14,7 @@ uniform vec3 hAlphaResponse;
 uniform vec3 haloCenters[MAX_HALOS];
 uniform vec3 haloStrengths[MAX_HALOS];
 uniform int haloCount;
+uniform vec3 ghosts[GHOST_COUNT];
 
 in vec2 texel;
 in vec3 j2000;
@@ -35,6 +36,14 @@ vec3 starHalos(vec3 direction) {
   return halo;
 }
 
+/** 去掉亮星在镜筒内反射的鬼影，见 core/photometry/dss.ts */
+vec3 withoutGhosts(vec3 luminance, vec3 direction) {
+  float inside = 0.0;
+  for (int i = 0; i < GHOST_COUNT; i++)
+    inside = max(inside, 1.0 - smoothstep(0.9, 1.0, distance(direction, ghosts[i]) / GHOST_RADIUS));
+  return mix(luminance, min(luminance, vec3(luminance.r)), inside);
+}
+
 /**
  * 底片对 Hα 的响应与相机不同，因此去掉影像中的 Hα，由随后叠加的 Hα 底图代替。
  * 底图没有影像清晰，再按影像相对预期亮度的起伏补上细节；底片记录不到的微弱部分没有起伏可用。
@@ -51,6 +60,7 @@ void main() {
   vec3 direction = normalize(j2000);
   vec3 luminance = (exp(texture(map, texel).rgb * STRETCH) - 1.0) * zeroPoint;
   luminance -= PLATE_LIMIT * skyMapValue(plate, direction, pixelAngle);
+  luminance = withoutGhosts(luminance, direction);
   // 影像中已有的星光从随后叠加的银河底图中扣除；此处可以为负，叠加后不会
   luminance -= milkyWayWeight * skyMapValue(resolvedShare, direction, pixelAngle)
     * skyMapLuminance(milkyWay, direction, pixelAngle);

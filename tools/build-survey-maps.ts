@@ -10,6 +10,7 @@ import {
   DSS_PLATE_LIMIT,
   DSS_ZERO_POINT,
   dssLuminance,
+  withoutGhosts,
   withoutHAlpha,
 } from '../src/core/photometry/dss.ts';
 import { H_ALPHA_MAP } from '../src/core/photometry/luminance-map.ts';
@@ -60,12 +61,12 @@ function statisticsAt(x: number, y: number) {
   const summary = tiles.get(tile);
   if (!summary) throw new Error(`缺少瓦片 ${ORDER}/${tile}`);
   const at = (Math.floor(ne / CELL) * CELLS + Math.floor(nw / CELL)) * 3;
+  const colorAt = (values: Float32Array) =>
+    withoutGhosts([values[at], values[at + 1], values[at + 2]], direction);
+  const median = colorAt(summary.median);
+  const mean = colorAt(summary.mean);
   const starlight = milkyWay(ra, dec);
-  return [0, 1, 2].map((c) => ({
-    median: summary.median[at + c],
-    mean: summary.mean[at + c],
-    starlight: starlight[c],
-  }));
+  return [0, 1, 2].map((c) => ({ median: median[c], mean: mean[c], starlight: starlight[c] }));
 }
 
 type Statistics = ReturnType<typeof statisticsAt>[number];

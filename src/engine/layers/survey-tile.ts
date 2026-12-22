@@ -9,7 +9,13 @@ import {
   ShaderMaterial,
   Texture,
 } from 'three';
-import { DSS_PLATE_LIMIT, DSS_STRETCH, DSS_ZERO_POINT } from '../../core/photometry/dss.ts';
+import {
+  DSS_GHOST_RADIUS,
+  DSS_GHOSTS,
+  DSS_PLATE_LIMIT,
+  DSS_STRETCH,
+  DSS_ZERO_POINT,
+} from '../../core/photometry/dss.ts';
 import { gridIndices } from '../geometry.ts';
 import fragmentShader from '../shaders/survey.frag.glsl?raw';
 import vertexShader from '../shaders/survey.vert.glsl?raw';
@@ -60,6 +66,8 @@ export class SurveyTile {
           PLATE_LIMIT: DSS_PLATE_LIMIT.toExponential(6),
           HALO_START: HALO.START.toFixed(1),
           HALO_END: HALO.END.toFixed(1),
+          GHOST_COUNT: DSS_GHOSTS.length,
+          GHOST_RADIUS: DSS_GHOST_RADIUS.toFixed(6),
         },
         vertexShader: `${GLSL.atmosphere}\n${vertexShader}`,
         fragmentShader: `${GLSL.hAlpha}\n${fragmentShader}`,
@@ -68,6 +76,7 @@ export class SurveyTile {
           map: { value: this.texture },
           opacity: { value: 0 },
           zeroPoint: { value: DSS_ZERO_POINT },
+          ghosts: { value: DSS_GHOSTS.flat() },
         },
         transparent: true,
         depthTest: false,
