@@ -44,7 +44,7 @@ src/
     photometry/   散射与消光、夜天光、银河标定、圆面亮度、极限星等、曝光；以后加入光污染
     optics/       投影、相机视场
     planner/      拱桥拼接、流星模拟、拍摄计划
-  data/           hips / stars / images / terrain / peaks / base-map / geocoding；以后加入天气、彗星、光污染
+  data/           hips / stars / catalog / images / terrain / peaks / base-map / geocoding；以后加入天气、彗星、光污染
   engine/
     layers/       每个图层一个文件
     shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
@@ -112,4 +112,4 @@ interface SkyLayer {
 
 ## 部署
 
-产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。体积较大的银河底图、月面贴图与较暗恒星在首次需要时才载入，不进入首屏；光污染网格将按需分块。
+产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。体积较大的银河底图、月面贴图、较暗恒星与搜索目录在首次需要时才载入，不进入首屏；光污染网格将按需分块。

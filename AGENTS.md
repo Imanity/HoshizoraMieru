@@ -72,6 +72,7 @@
 | `pnpm data:milky-way`   | 由 NASA 素材重新生成银河底图；依赖恒星分块                         |
 | `pnpm data:survey-maps` | 由 DSS 重新生成底片底色、恒星比例与星云图；依赖银河底图            |
 | `pnpm data:showpieces`  | 由 SDSS 重新生成过曝天体的替代影像；依赖恒星分块，首次下载约 90 MB |
+| `pnpm data:catalog`     | 由 OpenNGC 与 HYG 重新生成搜索目录                                 |
 | `pnpm data:moon`        | 由 NASA 素材重新生成月面贴图                                       |
 | `pnpm data:horizons`    | 由 JPL Horizons 重新生成星历测试的参考值                           |
 | `pnpm calibrate:dss`    | 重现 DSS 影像的亮度与光晕标定                                      |

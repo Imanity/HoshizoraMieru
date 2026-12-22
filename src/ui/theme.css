@@ -463,6 +463,84 @@ select {
   opacity: 0.6;
 }
 
+.chip-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 9px;
+}
+
+.chip-search svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+
+/* ---- 搜索 ---- */
+
+.palette {
+  width: min(520px, calc(100% - 20px));
+  max-height: none;
+  margin: 14vh auto auto;
+  padding: 0;
+  color: inherit;
+  overflow: hidden;
+}
+
+.palette::backdrop {
+  background: rgb(3 5 10 / 35%);
+}
+
+.palette-body {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+}
+
+.palette input {
+  height: 42px;
+  padding: 0 12px;
+  font-size: 16px;
+  background: var(--fill);
+  border: 0;
+  border-radius: 9px;
+}
+
+.palette .message {
+  padding: 2px 10px 4px;
+}
+
+.palette .results {
+  max-height: 56vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.palette .results button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.palette .results button:hover {
+  background: transparent;
+}
+
+.palette .results button[aria-selected="true"] {
+  background: var(--fill-hover);
+}
+
+.altitude {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.altitude[data-hidden="true"] {
+  color: var(--ink-dim);
+}
+
 .dock {
   width: min(920px, 100%);
   padding: 10px 14px 8px;
@@ -703,6 +781,7 @@ select {
       opacity 0.3s;
   }
 
+  .palette,
   .place .panel,
   .layers .panel {
     animation: appear 0.22s ease-out;

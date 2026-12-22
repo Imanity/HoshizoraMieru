@@ -1,4 +1,5 @@
 import { BASE_MAP_CREDIT } from '../data/base-map.ts';
+import { CATALOG_CREDIT } from '../data/catalog.ts';
 import { GEOCODING_CREDIT } from '../data/geocoding.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { NASA_CREDIT, SDSS_CREDIT } from '../data/images.ts';
@@ -14,6 +15,7 @@ const CREDITS = [
   { label: '影像', ...DSS2_COLOR.credit },
   { label: '', ...SDSS_CREDIT },
   { label: '恒星', ...STARS_CREDIT },
+  { label: '目录', ...CATALOG_CREDIT },
   { label: '银河与月面', ...NASA_CREDIT },
   { label: '地形', ...TERRAIN_CREDIT },
   { label: '地图', ...BASE_MAP_CREDIT },

@@ -57,6 +57,7 @@
 | 银河底图         | NASA SVS Deep Star Maps 2020              | 需署名 NASA/GSFC SVS、Gaia                   | 线性 HDR，且已剔除亮星，适合与星表叠加；采用 4K 版，处理后 2.1 MB；8K 版 137 MB，16K 版 434 MB |
 | 月面             | NASA SVS CGI Moon Kit（LRO）              | 需署名 NASA/GSFC SVS                         | 反照率与高程，处理后共 4.7 MB                                                                  |
 | 深空天体目录     | OpenNGC                                   | CC BY-SA 4.0                                 | 尺寸、星等、类型、别名；中文名自行整理，并与 Wikidata 核对                                     |
+| 恒星中文名       | Stellarium 的中国星官数据                 | CC BY-SA 4.0                                 | 按依巴谷编号对应，约 3000 颗                                                                   |
 | 星座连线与边界   | d3-celestial 或 Stellarium modern         | BSD-3-Clause / CC BY-SA 4.0                  | 二选一                                                                                         |
 | 流星雨参数       | IMO 2027 Meteor Shower Calendar           | 事实数据，注明出处                           | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
 | 光污染           | New World Atlas 2015（Falchi 等，2016）   | **CC BY-NC 4.0**                             | 2.9 GB GeoTIFF，30″ 网格，天顶亮度                                                             |
