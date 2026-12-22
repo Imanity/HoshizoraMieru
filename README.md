@@ -4,6 +4,8 @@
 
 目前可以选择机位与时间，查看白天、晨昏与夜晚的天空、银河、日月行星和真实山脊线，放大到月面与深空影像，并按相机参数或肉眼观感显示。进度见 [路线图](docs/roadmap.md)。
 
+**在线使用**：<https://imanity.github.io/HoshizoraMieru/>
+
 ## 运行
 
 需要 Node 24 与 pnpm。

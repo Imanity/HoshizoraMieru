@@ -1,4 +1,4 @@
-name: CI
+name: 检查与部署
 
 on:
   push:
@@ -24,3 +24,25 @@ jobs:
       # GL 测试使用运行环境自带的 Chrome
       - run: pnpm test
       - run: pnpm build
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # 不中断进行中的发布，只保留最新一次排队
+    concurrency:
+      group: pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

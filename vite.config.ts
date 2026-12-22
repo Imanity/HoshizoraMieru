@@ -6,6 +6,8 @@ import { defineConfig } from 'vitest/config';
 const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
 export default defineConfig({
+  // 相对路径，部署在任何子目录下都可用
+  base: './',
   plugins: [react()],
   optimizeDeps: { include: ['three', 'zustand', 'healpix-ts'] },
   test: {
