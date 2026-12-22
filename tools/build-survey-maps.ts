@@ -2,14 +2,20 @@
  * 由 3 级 DSS 瓦片的统计生成影像与其他图层衔接所需的贴图：
  * - public/data/dss-plate.jpg：底片底色。各张底片的底色与颜色不同，不扣除会看到拼板；
  * - public/data/dss-resolved.jpg：影像中的恒星占银河底图亮度的比例，避免星光重复；
- * - public/data/nebulae.jpg：星云与邻近星系的亮度，广角下代替影像。
- * 原理见 docs/rendering.md。须在 build-milky-way.ts 之后运行；瓦片约 35 MB，缓存在 .cache/。
+ * - public/data/nebulae.jpg：星云中 Hα 以外的光与邻近星系的亮度，广角下代替影像。
+ * 原理见 docs/rendering.md。须在 build-milky-way.ts 与 build-h-alpha.ts 之后运行；瓦片约 35 MB，缓存在 .cache/。
  */
 import { dot, fromLonLat, RAD, type Vec3 } from '../src/core/math/vec3.ts';
-import { DSS_PLATE_LIMIT, DSS_ZERO_POINT, dssLuminance } from '../src/core/photometry/dss.ts';
-import { encodeLuminance } from '../src/core/photometry/luminance-map.ts';
-import { loadTiles, locate, TILE_SIZE } from './dss-sampler.ts';
-import { loadSkyMap, saveSkyMap, skyMapDirection } from './sky-map.ts';
+import {
+  DSS_PLATE_LIMIT,
+  DSS_ZERO_POINT,
+  dssLuminance,
+  withoutHAlpha,
+} from '../src/core/photometry/dss.ts';
+import { H_ALPHA_MAP } from '../src/core/photometry/luminance-map.ts';
+import { loadTiles, TILE_SIZE } from './dss-sampler.ts';
+import { allTiles, locate } from './hips-tiles.ts';
+import { encodeColor, loadSkyMap, saveSkyMap, skyMapDirection } from './sky-map.ts';
 
 const ORDER = 3;
 /** 每像素约 7′，与下面的小格相当，足以贴合底片的边缘 */
@@ -41,12 +47,10 @@ function summarize(image: Uint8Array) {
   return { median, mean };
 }
 
-const images = await loadTiles(
-  ORDER,
-  Array.from({ length: 12 * 4 ** ORDER }, (_, i) => i),
-);
+const images = await loadTiles(ORDER, allTiles(ORDER));
 const tiles = new Map([...images].map(([tile, image]) => [tile, summarize(image)]));
 const milkyWay = await loadSkyMap('milky-way.jpg');
+const hAlpha = await loadSkyMap('h-alpha.jpg', H_ALPHA_MAP);
 
 /** 某贴图像素处的统计值与银河底图的亮度 */
 function statisticsAt(x: number, y: number) {
@@ -85,9 +89,26 @@ await saveSkyMap('dss-resolved.jpg', WIDTH / SHARE_STEP, (x, y) => {
     return resolved / Math.max(1e-7, starlight);
   }) as Vec3;
 });
-await saveStatistics('nebulae.jpg', ({ median, starlight }) =>
-  encodeLuminance(median - DSS_PLATE_LIMIT - starlight),
-);
+
+/** Hα 底图更细，取像素内 3×3 点的平均，瑞利 */
+function hAlphaAt(x: number, y: number) {
+  const values = Array.from({ length: 9 }, (_, i) => {
+    const { ra, dec } = skyMapDirection(
+      x + ((i % 3) - 1) / 3,
+      y + (Math.floor(i / 3) - 1) / 3,
+      WIDTH,
+    );
+    return hAlpha(ra, dec)[0];
+  });
+  return values.reduce((a, b) => a + b) / values.length;
+}
+const nebulaAt = (x: number, y: number) =>
+  statisticsAt(x, y).map(({ median, starlight }) => median - DSS_PLATE_LIMIT - starlight) as Vec3;
+
+await saveSkyMap('nebulae.jpg', WIDTH, (x, y) => {
+  const nebula = withoutHAlpha(nebulaAt(x, y), hAlphaAt(x, y));
+  return encodeColor(nebula.map((c) => Math.max(0, c)) as Vec3);
+});
 
 // DSS_PLATE_LIMIT 的依据：银纬 30° 以上底色的分布
 const HIGH_LATITUDE = 0.5; // sin 30°
@@ -103,3 +124,23 @@ const quantiles = [0.5, 0.9, 0.97, 0.99, 0.999].map(
   (q) => `${q * 100}% ${sorted[Math.floor(q * (sorted.length - 1))].toFixed(3)}`,
 );
 console.log(`银纬 30° 以上的底色，以 22 等为单位：${quantiles.join('，')}`);
+
+// DSS_H_ALPHA 的依据：发射星云在影像中的亮度随 Hα 强度的变化。更亮处底片饱和，更暗处淹没在底色中
+const bins = Map.groupBy(
+  Array.from({ length: (WIDTH * WIDTH) / 2 }, (_, i) => [i % WIDTH, Math.floor(i / WIDTH)])
+    .filter(([x, y]) => skyMapDirection(x, y, WIDTH).dec > -10 * RAD)
+    .map(([x, y]) => ({ x, y, intensity: hAlphaAt(x, y) }))
+    .filter(({ intensity }) => intensity > 300 && intensity < 2000),
+  ({ intensity }) => Math.round(Math.log2(intensity / 100) * 3),
+);
+for (const [bin, cells] of [...bins].sort(([a], [b]) => a - b)) {
+  const nebulae = cells.map(({ x, y }) => nebulaAt(x, y));
+  const typical = [0, 1, 2].map((c) => {
+    const values = nebulae.map((nebula) => nebula[c]).sort((a, b) => a - b);
+    return (values[values.length >> 1] * 1e5).toFixed(1);
+  });
+  const intensity = (100 * 2 ** (bin / 3)).toFixed(0);
+  console.log(
+    `Hα ${intensity} R（${cells.length} 格）：影像亮度 ${typical.join('，')} ×10⁻⁵ cd/m²`,
+  );
+}

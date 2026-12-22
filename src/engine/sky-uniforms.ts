@@ -1,14 +1,17 @@
 import { Matrix3, type Texture, Vector2, Vector3 } from 'three';
 import type { Vec3 } from '../core/math/vec3.ts';
 import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
+import { DSS_H_ALPHA, DSS_MAX_LUMINANCE } from '../core/photometry/dss.ts';
+import { H_ALPHA_RESPONSE } from '../core/photometry/h-alpha.ts';
 import { LOWEST_ROOT, MEDIUM } from '../core/photometry/light-path.ts';
-import { SKY_MAP } from '../core/photometry/luminance-map.ts';
+import { H_ALPHA_MAP, SKY_MAP } from '../core/photometry/luminance-map.ts';
 import { ASYMMETRY } from '../core/photometry/phase.ts';
 import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
 import { AIRGLOW } from '../core/photometry/sky-brightness.ts';
 import type { FrameState } from './frame.ts';
 import { placeholder } from './layers/map-texture.ts';
 import atmosphere from './shaders/atmosphere.glsl?raw';
+import hAlpha from './shaders/h-alpha.glsl?raw';
 import projection from './shaders/projection.glsl?raw';
 import scattering from './shaders/scattering.glsl?raw';
 import skyBrightness from './shaders/sky-brightness.glsl?raw';
@@ -32,6 +35,11 @@ const constants = Object.entries({
   LOWEST_ROOT,
   MAP_FLOOR: SKY_MAP.floor,
   MAP_STRETCH: SKY_MAP.stretch,
+  H_ALPHA_FLOOR: H_ALPHA_MAP.floor,
+  H_ALPHA_STRETCH: H_ALPHA_MAP.stretch,
+  DSS_H_ALPHA_THRESHOLD: DSS_H_ALPHA.threshold,
+  DSS_MAX_LUMINANCE,
+  DSS_H_ALPHA_SLOPE: DSS_H_ALPHA.slope,
   ...MEDIUM,
 })
   .map(([name, value]) => `#define ${name} ${literal(value)}`)
@@ -51,6 +59,7 @@ export const GLSL = {
   scattering: `${constants}\n${scattering}`,
   skyBrightness: `${constants}\n${atmosphere}\n${skyBrightness}`,
   skyMap: `${constants}\n${skyMap}`,
+  hAlpha: `${constants}\n${skyMap}\n${hAlpha}`,
   view: `${projection}\n${view}`,
 };
 
@@ -84,6 +93,10 @@ export const createSkyUniforms = () => ({
   /** 银河底图，由 DiffuseLightLayer 载入；影像图层据此扣除重复的星光 */
   milkyWay: { value: placeholder([0, 0, 0]) as Texture },
   milkyWayWeight: { value: 0 },
+  /** Hα 强度，由 DiffuseLightLayer 载入；影像图层据此换算底片中的 Hα */
+  hAlpha: { value: placeholder([0, 0, 0]) as Texture },
+  /** 1 瑞利的 Hα 在当前相机中等效的亮度 */
+  hAlphaResponse: { value: new Vector3() },
   /** 9–11 等恒星已逐颗绘出的比例，由 FaintStarsLayer 写入；其余由抹匀的底图代表 */
   resolvedStars: { value: 0 },
   /** 画面中已由巡天影像代表的比例，由 SurveyLayer 写入；其余的星云由低分辨率贴图代表 */
@@ -106,6 +119,9 @@ export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
   const { view, atmosphere: air, sky } = frame;
   uniforms.exposure.value = frame.exposure;
   uniforms.eye.value = frame.viewing === 'eye';
+  uniforms.hAlphaResponse.value.set(
+    ...H_ALPHA_RESPONSE[frame.viewing === 'eye' ? 'eye' : frame.cameraBody],
+  );
   uniforms.pixelAngle.value = view.pixelAngle;
   uniforms.viewport.value.set(frame.width, frame.height);
   uniforms.halfExtent.value.set(...view.halfExtent);

@@ -7,6 +7,7 @@ import {
   Matrix3,
   OneFactor,
   RedFormat,
+  RGBAFormat,
   type Texture,
 } from 'three';
 import { ECLIPTIC } from '../../core/astro/ecliptic.ts';
@@ -26,11 +27,12 @@ import { loadMapTexture, placeholder } from './map-texture.ts';
 
 /** 贴图到达后淡入，避免银河突然出现 */
 const FADE_MS = 800;
-/** uniform 名与对应的贴图文件，由 tools/build-milky-way.ts 与 build-survey-maps.ts 生成 */
+/** uniform 名、贴图文件与像素格式。文件由 tools/ 中的 build-milky-way、build-survey-maps 与 build-h-alpha 生成 */
 const MAPS = [
-  ['milkyWay', 'milky-way.jpg'],
-  ['faintStars', 'faint-stars.jpg'],
-  ['nebulae', 'nebulae.jpg'],
+  ['milkyWay', 'milky-way.jpg', RGBAFormat],
+  ['faintStars', 'faint-stars.jpg', RGBAFormat],
+  ['nebulae', 'nebulae.jpg', RGBAFormat],
+  ['hAlpha', 'h-alpha.jpg', RedFormat],
 ] as const;
 
 /** 存自然对数，插值更准确，也避免半精度下溢 */
@@ -47,7 +49,7 @@ export function createZodiacalTable() {
   return texture;
 }
 
-/** 大气外的弥散光：银河（未单独绘制的恒星之和）与黄道光。不随缩放淡出，见 D12。 */
+/** 大气外的弥散光：银河（未单独绘制的恒星之和）、发射星云与黄道光。不随缩放淡出，见 D12。 */
 export class DiffuseLightLayer implements SkyLayer {
   readonly pass = 'celestial';
   readonly object;
@@ -56,7 +58,7 @@ export class DiffuseLightLayer implements SkyLayer {
 
   constructor(shared: SkyUniforms, invalidate: () => void) {
     this.object = createFullscreenMesh({
-      fragmentShader: `${GLSL.skyMap}\n${GLSL.view}\n${GLSL.atmosphere}\n${zodiacalLight}\n${diffuseLight}`,
+      fragmentShader: `${GLSL.hAlpha}\n${GLSL.view}\n${GLSL.atmosphere}\n${zodiacalLight}\n${diffuseLight}`,
       uniforms: {
         ...shared,
         faintStars: { value: placeholder([0, 0, 0]) as Texture },
@@ -76,7 +78,9 @@ export class DiffuseLightLayer implements SkyLayer {
 
   private async load(invalidate: () => void) {
     try {
-      const textures = await Promise.all(MAPS.map(([, file]) => loadMapTexture(file)));
+      const textures = await Promise.all(
+        MAPS.map(([, file, format]) => loadMapTexture(file, { format })),
+      );
       const { uniforms } = this.object.material;
       MAPS.forEach(([name], i) => {
         uniforms[name].value.dispose();

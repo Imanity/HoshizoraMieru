@@ -201,7 +201,7 @@ export function createFrameBuilder() {
     canvas: { width: number; height: number; pixelRatio: number },
     now: number,
   ): FrameState => {
-    const { pointing, destination, layers, terrain, timeMs, viewing } = state;
+    const { pointing, destination, layers, terrain, timeMs, viewing, cameraBody } = state;
     const site = siteOf(state);
     const { latitude, longitude, elevationM } = site;
     const sky = skyAt(timeMs, latitude, longitude, elevationM);
@@ -224,6 +224,7 @@ export function createFrameBuilder() {
       skyline,
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,
+      cameraBody,
       exposure: exposureOf(state, luminance),
       whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
       animateStars: viewing === 'eye' && !reducedMotion.matches,

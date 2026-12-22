@@ -48,23 +48,27 @@
 
 ### 构建期处理成静态文件
 
-| 用途             | 来源                                      | 许可证                                       | 说明                                                                                           |
-| ---------------- | ----------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 亮星与星名       | HYG Database（已迁至 Codeberg）           | CC BY-SA 4.0                                 | 首屏星表                                                                                       |
-| 较暗恒星         | AT-HYG v4.0（第谷 2 与 HYG 的汇编）       | CC BY-SA 4.0                                 | 取 11 等以内的子集，源文件 70 MB，处理后 4.6 MB。Gaia DR3 的查询接口没有跨域头，仅用于标定     |
-| 过曝天体的影像   | SDSS DR9 g、r 波段，经 CDS hips2fits 截取 | SDSS 数据为公有领域；CDS 的 HiPS 为 ODbL-1.0 | 11 个天体，处理后共 1.7 MB                                                                     |
-| 影像衔接用的贴图 | DSS2 color HiPS 的 3 级瓦片               | 同 DSS，**CC BY-NC-SA 4.0**                  | 处理后共 2.3 MB                                                                                |
-| 银河底图         | NASA SVS Deep Star Maps 2020              | 需署名 NASA/GSFC SVS、Gaia                   | 线性 HDR，且已剔除亮星，适合与星表叠加；采用 4K 版，处理后 2.1 MB；8K 版 137 MB，16K 版 434 MB |
-| 月面             | NASA SVS CGI Moon Kit（LRO）              | 需署名 NASA/GSFC SVS                         | 反照率与高程，处理后共 4.7 MB                                                                  |
-| 深空天体目录     | OpenNGC                                   | CC BY-SA 4.0                                 | 尺寸、星等、类型、别名；中文名自行整理，并与 Wikidata 核对                                     |
-| 恒星中文名       | Stellarium 的中国星官数据                 | CC BY-SA 4.0                                 | 按依巴谷编号对应，约 3000 颗                                                                   |
-| 星座连线         | Stellarium modern                         | CC BY-SA 4.0                                 | 88 个星座，17 kB；巨蛇座分为头尾两段。星座归属由 `astronomy-engine` 按 IAU 边界判断            |
-| 流星雨参数       | IMO 2027 Meteor Shower Calendar           | 事实数据，注明出处                           | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
-| 光污染           | New World Atlas 2015（Falchi 等，2016）   | **CC BY-NC 4.0**                             | 2.9 GB GeoTIFF，30″ 网格，天顶亮度                                                             |
+| 用途             | 来源                                               | 许可证                                                         | 说明                                                                                           |
+| ---------------- | -------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 亮星与星名       | HYG Database（已迁至 Codeberg）                    | CC BY-SA 4.0                                                   | 首屏星表                                                                                       |
+| 较暗恒星         | AT-HYG v4.0（第谷 2 与 HYG 的汇编）                | CC BY-SA 4.0                                                   | 取 11 等以内的子集，源文件 70 MB，处理后 4.6 MB。Gaia DR3 的查询接口没有跨域头，仅用于标定     |
+| 过曝天体的影像   | SDSS DR9 g、r 波段，经 CDS hips2fits 截取          | SDSS 数据为公有领域；CDS 的 HiPS 为 ODbL-1.0                   | 11 个天体，处理后共 1.7 MB                                                                     |
+| 影像衔接用的贴图 | DSS2 color HiPS 的 3 级瓦片                        | 同 DSS，**CC BY-NC-SA 4.0**                                    | 处理后共 2.3 MB                                                                                |
+| 银河底图         | NASA SVS Deep Star Maps 2020                       | 需署名 NASA/GSFC SVS、Gaia                                     | 线性 HDR，且已剔除亮星，适合与星表叠加；采用 4K 版，处理后 2.1 MB；8K 版 137 MB，16K 版 434 MB |
+| Hα 底图（北天）  | NSNS DR0.2（Ziegenbalg 2024），经 CDS 的 HiPS 取得 | **CC BY-NC-SA 4.0**                                            | FITS 瓦片，以瑞利为单位；下载 138 MB。与下一行合成一张，处理后 2 MB                            |
+| Hα 底图（南天）  | Finkbeiner 2003，经 CDS 的 HiPS 取得               | HiPS 为 ODbL-1.0；须注明 Finkbeiner 2003 及 WHAM、VTSS、SHASSA | 约 6′ 分辨率，覆盖全天，只用于赤纬 −11° 以南                                                   |
+| 相机对 Hα 的响应 | Jiang 等 2013 的 28 台相机实测数据                 | 只用于计算常数，不随应用分发                                   | 见 `tools/calibrate-h-alpha.ts`                                                                |
+| 月面             | NASA SVS CGI Moon Kit（LRO）                       | 需署名 NASA/GSFC SVS                                           | 反照率与高程，处理后共 4.7 MB                                                                  |
+| 深空天体目录     | OpenNGC                                            | CC BY-SA 4.0                                                   | 尺寸、星等、类型、别名；中文名自行整理，并与 Wikidata 核对                                     |
+| 恒星中文名       | Stellarium 的中国星官数据                          | CC BY-SA 4.0                                                   | 按依巴谷编号对应，约 3000 颗                                                                   |
+| 星座连线         | Stellarium modern                                  | CC BY-SA 4.0                                                   | 88 个星座，17 kB；巨蛇座分为头尾两段。星座归属由 `astronomy-engine` 按 IAU 边界判断            |
+| 流星雨参数       | IMO 2027 Meteor Shower Calendar                    | 事实数据，注明出处                                             | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
+| 光污染           | New World Atlas 2015（Falchi 等，2016）            | **CC BY-NC 4.0**                                               | 2.9 GB GeoTIFF，30″ 网格，天顶亮度                                                             |
 
 ### 排除的来源
 
 - **Mellinger 银河全景**：效果很好，但标注「All rights reserved」。改用 NASA Deep Star Maps。
+- **NSNS 的 8 位彩色瓦片**：做过非线性的高通滤波并加回亮星，亮度不可信，只能使用 FITS 瓦片。
 - **CDS 的 Gaia 星表分块服务**：开发机无法连接，不能作为运行时依赖。
 - **Open-Meteo Geocoding**：中文小地名不可靠，搜「理塘」返回广西贵港。
 

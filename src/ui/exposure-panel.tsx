@@ -1,9 +1,16 @@
 import type { CameraSettings } from '../core/photometry/exposure.ts';
+import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import { useScene, type Viewing } from '../state/scene.ts';
 
 const VIEWINGS: { id: Viewing; label: string }[] = [
   { id: 'camera', label: '相机' },
   { id: 'eye', label: '肉眼' },
+];
+
+const CAMERA_BODIES: { id: CameraBody; label: string; note: string }[] = [
+  { id: 'stock', label: '普通', note: '未改装的相机挡掉了大部分 Hα 红光，红色星云很暗。' },
+  { id: 'modified', label: '改机', note: '换掉红外截止滤镜，红色星云约亮一倍半。' },
+  { id: 'narrowband', label: '窄带', note: '改机照片叠加 7 nm Hα 滤镜的照片，须后期合成。' },
 ];
 
 const ISO = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600];
@@ -51,6 +58,7 @@ export function ExposurePanel() {
         <p>模拟暗适应后的双眼：只显示看得见的星，暗处几乎没有颜色。星光闪烁为示意。</p>
       ) : (
         <>
+          <CameraBodyChoice />
           <label className="switch">
             手动曝光
             <input
@@ -63,6 +71,23 @@ export function ExposurePanel() {
           <WhiteBalance />
         </>
       )}
+    </div>
+  );
+}
+
+/** 相机对 Hα 红光的敏感程度 */
+function CameraBodyChoice() {
+  const body = useScene((s) => s.cameraBody);
+  return (
+    <div className="camera-body">
+      相机类型
+      <Segmented
+        label="相机类型"
+        options={CAMERA_BODIES}
+        value={body}
+        onChange={(cameraBody) => useScene.setState({ cameraBody })}
+      />
+      <p>{CAMERA_BODIES.find(({ id }) => id === body)?.note}亮度按典型机型模拟。</p>
     </div>
   );
 }

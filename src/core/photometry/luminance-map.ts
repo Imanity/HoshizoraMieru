@@ -16,6 +16,9 @@ export const SKY_MAP = encoding(1e-5, 4e-3);
 /** 替代影像：猎户座大星云的核心与星团中的恒星都在 14 mag/arcsec² 以下 */
 export const SHOWPIECE_MAP = encoding(1e-4, surfaceBrightnessToLuminance(14));
 
+/** Hα 底图，单位为瑞利；上限取猎户座大星云核心在底图分辨率下的强度 */
+export const H_ALPHA_MAP = encoding(4, 2e4);
+
 /** 亮度（cd/m²）→ 0–1 */
 export const encodeLuminance = (luminance: number, { floor, stretch } = SKY_MAP) =>
   Math.min(1, Math.log1p(luminance / floor) / stretch);

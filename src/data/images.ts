@@ -11,6 +11,16 @@ export const NASA_CREDIT = {
   url: 'https://svs.gsfc.nasa.gov/4851/',
 };
 
+/** Hα 底图的来源 */
+export const NSNS_CREDIT = {
+  text: 'NSNS DR0.2（S. Ziegenbalg，CC BY-NC-SA 4.0；以 WHAM 标定）',
+  url: 'https://www.simg.de/nebulae3/dr0_2',
+};
+export const FINKBEINER_CREDIT = {
+  text: 'Finkbeiner 2003（WHAM、VTSS、SHASSA）',
+  url: 'https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/',
+};
+
 /** 替代影像（showpieces/）的来源 */
 export const SDSS_CREDIT = {
   text: 'SDSS DR9（HiPS 由 CDS 制作，ODbL）',

@@ -1,3 +1,4 @@
+import type { Vec3 } from '../math/vec3.ts';
 import { surfaceBrightnessToLuminance } from './units.ts';
 
 /**
@@ -23,3 +24,23 @@ export const DSS_MAX_LUMINANCE = dssLuminance(1);
  * 由 tools/calibrate-dss-halo.ts 对 58 颗亮星测量拟合，离散约 1.5 倍。
  */
 export const DSS_HALO = 3e-3;
+
+/**
+ * 红色底片包含 Hα：发射星云在影像红通道中的亮度 = slope · (Hα 强度 − threshold)，强度以瑞利为单位；
+ * 低于 threshold 的部分淹没在底色之中。
+ * 由北天 300–1300 瑞利的星云拟合，数据见 tools/build-survey-maps.ts 的输出。
+ */
+export const DSS_H_ALPHA = { threshold: 300, slope: 3.85e-7 };
+
+const dssNebula = (rayleighs: number) =>
+  Math.min(DSS_MAX_LUMINANCE, DSS_H_ALPHA.slope * Math.max(0, rayleighs - DSS_H_ALPHA.threshold));
+
+/**
+ * 从影像的亮度中去掉 Hα。以蓝色底片代表其余的光，多出的红光算作 Hα，但不超过按强度预期的亮度；
+ * 绿通道是红蓝底片的平均，因此同样处理。
+ */
+export function withoutHAlpha(luminance: Vec3, rayleighs: number) {
+  const expected = dssNebula(rayleighs);
+  const others = Math.max(0, luminance[2]);
+  return luminance.map((c) => c - Math.min(expected, Math.max(0, c - others))) as Vec3;
+}

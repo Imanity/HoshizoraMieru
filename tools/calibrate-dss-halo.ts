@@ -5,7 +5,8 @@
 import { combine, cross, fromLonLat, normalize, RAD } from '../src/core/math/vec3.ts';
 import { DSS_ZERO_POINT, dssLuminance } from '../src/core/photometry/dss.ts';
 import { luminanceOf, magnitudeToIlluminance } from '../src/core/photometry/units.ts';
-import { loadTiles, locate, TILE_SIZE } from './dss-sampler.ts';
+import { loadTiles, TILE_SIZE } from './dss-sampler.ts';
+import { locate } from './hips-tiles.ts';
 import { loadHyg } from './hyg.ts';
 
 const ORDER = 5;

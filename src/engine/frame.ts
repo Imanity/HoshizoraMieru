@@ -9,6 +9,7 @@ import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import { type ViewFrame, viewRadius } from '../core/optics/projection.ts';
 import type { Atmosphere } from '../core/photometry/atmosphere.ts';
+import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { LayerId, Viewing } from '../state/scene.ts';
@@ -62,6 +63,7 @@ export interface FrameState {
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];
   viewing: Viewing;
+  cameraBody: CameraBody;
   /** 亮度（cd/m²）→ 色调映射输入 */
   exposure: number;
   /** 各通道的白平衡增益 */

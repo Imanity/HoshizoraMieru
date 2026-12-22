@@ -62,7 +62,7 @@ export class SurveyTile {
           HALO_END: HALO.END.toFixed(1),
         },
         vertexShader: `${GLSL.atmosphere}\n${vertexShader}`,
-        fragmentShader: `${GLSL.skyMap}\n${fragmentShader}`,
+        fragmentShader: `${GLSL.hAlpha}\n${fragmentShader}`,
         uniforms: {
           ...shared,
           map: { value: this.texture },

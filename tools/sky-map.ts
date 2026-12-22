@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
 import type { Vec3 } from '../src/core/math/vec3.ts';
-import { decodeLuminance, encodeLuminance } from '../src/core/photometry/luminance-map.ts';
+import { decodeLuminance, encodeLuminance, SKY_MAP } from '../src/core/photometry/luminance-map.ts';
 
 const fileOf = (name: string) => join(import.meta.dirname, '../public/data', name);
 
@@ -35,13 +35,16 @@ export const skyMapDirection = (x: number, y: number, width: number) => ({
   dec: (0.5 - (y + 0.5) / (width / 2)) * Math.PI,
 });
 
-/** 读回贴图，返回按赤经、赤纬取最近像素的函数，cd/m² */
-export async function loadSkyMap(name: string) {
-  const { data, width, height } = jpeg.decode(await readFile(fileOf(name)), { useTArray: true });
+/** 读回贴图，返回按赤经、赤纬取最近像素的函数，单位由编码决定 */
+export async function loadSkyMap(name: string, encoding = SKY_MAP) {
+  const { data, width, height } = jpeg.decode(await readFile(fileOf(name)), {
+    useTArray: true,
+    maxMemoryUsageInMB: 1024,
+  });
   return (ra: number, dec: number) => {
     const x = Math.floor((((0.5 - ra / (2 * Math.PI)) % 1) + 1) * width) % width;
     const y = Math.min(height - 1, Math.floor((0.5 - dec / Math.PI) * height));
     const at = (y * width + x) * 4;
-    return [0, 1, 2].map((c) => decodeLuminance(data[at + c] / 255)) as Vec3;
+    return [0, 1, 2].map((c) => decodeLuminance(data[at + c] / 255, encoding)) as Vec3;
   };
 }

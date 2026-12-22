@@ -70,13 +70,15 @@
 | `pnpm data:faint-stars`    | 由 AT-HYG 星表重新生成 9–11 等的恒星分块；首次下载 70 MB           |
 | `pnpm data:scattering`     | 重新计算多次散射表，约 16 秒                                       |
 | `pnpm data:milky-way`      | 由 NASA 素材重新生成银河底图；依赖恒星分块                         |
-| `pnpm data:survey-maps`    | 由 DSS 重新生成底片底色、恒星比例与星云图；依赖银河底图            |
+| `pnpm data:h-alpha`        | 由 NSNS 与 Finkbeiner 重新生成 Hα 底图；首次下载约 180 MB          |
+| `pnpm data:survey-maps`    | 由 DSS 重新生成底片底色、恒星比例与星云图；依赖银河与 Hα 底图      |
 | `pnpm data:showpieces`     | 由 SDSS 重新生成过曝天体的替代影像；依赖恒星分块，首次下载约 90 MB |
 | `pnpm data:catalog`        | 由 OpenNGC 与 HYG 重新生成搜索目录                                 |
 | `pnpm data:constellations` | 由 Stellarium 重新生成星座连线                                     |
 | `pnpm data:moon`           | 由 NASA 素材重新生成月面贴图                                       |
 | `pnpm data:horizons`       | 由 JPL Horizons 重新生成星历测试的参考值                           |
 | `pnpm calibrate:dss`       | 重现 DSS 影像的亮度与光晕标定                                      |
+| `pnpm calibrate:h-alpha`   | 重新计算各类相机对 Hα 的响应                                       |
 
 `tools/` 由 Node 直接运行 TypeScript，因此其中以及它引用的 `src/core` 文件，导入路径要写 `.ts` 后缀，且不能使用参数属性、枚举等需要编译的语法。下载内容缓存在 `.cache/`，不入库。
 

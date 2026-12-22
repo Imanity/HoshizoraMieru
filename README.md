@@ -38,6 +38,7 @@ pnpm dev
 - `public/data/catalog.json` 由 HYG、[OpenNGC](https://github.com/mattiaverga/OpenNGC) 与 [Stellarium](https://github.com/Stellarium/stellarium) 的中国星官数据生成，沿用 CC BY-SA 4.0。
 - `public/data/constellations.json` 由 Stellarium 的 modern 星座连线生成，沿用 CC BY-SA 4.0。
 - `public/data/dss-plate.jpg`、`dss-resolved.jpg`、`nebulae.jpg` 由 DSS 影像生成，沿用 CC BY-NC-SA 4.0。
+- `public/data/h-alpha.jpg` 由 [NSNS DR0.2](https://www.simg.de/nebulae3/dr0_2)（CC BY-NC-SA 4.0）与 [Finkbeiner 2003](https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/) 的 Hα 图生成，经 CDS 的 HiPS（后者为 ODbL-1.0）取得，仅限非商业使用，使用时须署名两者。
 - `public/data/showpieces/` 由 SDSS DR9 生成，经 CDS 的 HiPS（ODbL-1.0）取得，使用时须署名 SDSS。
 - `public/data/milky-way.jpg`、`moon-albedo.jpg`、`moon-slope.jpg` 由 NASA/GSFC Scientific Visualization Studio 的素材生成，使用时须署名。
 - 运行时访问的影像、地形、地图与地名服务见 [数据源](docs/evaluation.md#数据源)。

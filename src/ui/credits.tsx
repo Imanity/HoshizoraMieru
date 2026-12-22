@@ -4,13 +4,15 @@ import { CATALOG_CREDIT } from '../data/catalog.ts';
 import { COMETS_CREDIT } from '../data/comets.ts';
 import { GEOCODING_CREDIT } from '../data/geocoding.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
-import { NASA_CREDIT, SDSS_CREDIT } from '../data/images.ts';
+import { FINKBEINER_CREDIT, NASA_CREDIT, NSNS_CREDIT, SDSS_CREDIT } from '../data/images.ts';
 import { STARS_CREDIT } from '../data/stars.ts';
 import { TERRAIN_CREDIT } from '../data/terrain.ts';
 
 const CREDITS = [
   { label: '影像', ...DSS2_COLOR.credit },
   { label: '', ...SDSS_CREDIT },
+  { label: 'Hα 星云', ...NSNS_CREDIT },
+  { label: '', ...FINKBEINER_CREDIT },
   { label: '恒星', ...STARS_CREDIT },
   { label: '目录与星座连线', ...CATALOG_CREDIT },
   { label: '彗星', ...COMETS_CREDIT },

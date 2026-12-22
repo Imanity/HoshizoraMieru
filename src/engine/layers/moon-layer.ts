@@ -71,7 +71,7 @@ export class MoonLayer extends DiscLayer {
     this.requested = true;
     try {
       const [albedo, slope] = await Promise.all([
-        loadMapTexture('moon-albedo.jpg', SRGBColorSpace),
+        loadMapTexture('moon-albedo.jpg', { colorSpace: SRGBColorSpace }),
         loadMapTexture('moon-slope.jpg'),
       ]);
       if (this.disposed) {

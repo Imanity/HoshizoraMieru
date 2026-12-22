@@ -3,7 +3,8 @@
  * 求使「影像总亮度 = 目录星等」离散最小的 a 与零点。结论见 docs/rendering.md。
  */
 import { combine, cross, fromLonLat, normalize, RAD } from '../src/core/math/vec3.ts';
-import { loadTiles, locate, TILE_SIZE } from './dss-sampler.ts';
+import { loadTiles, TILE_SIZE } from './dss-sampler.ts';
+import { locate } from './hips-tiles.ts';
 import { loadOpenNgc } from './open-ngc.ts';
 
 const NAMES = [

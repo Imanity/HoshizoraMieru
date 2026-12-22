@@ -9,6 +9,7 @@ import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
+import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 
 export interface SkyPointing {
@@ -62,6 +63,8 @@ export interface SceneState {
   /** 正在飞往的目标；拖动或缩放会打断 */
   destination: SkyPointing | null;
   viewing: Viewing;
+  /** 决定 Hα 星云的亮度 */
+  cameraBody: CameraBody;
   /** 自动曝光的补偿 */
   exposureEv: number;
   /** 手动曝光参数；null 为自动曝光 */
@@ -95,6 +98,7 @@ export const useScene = create<SceneState>(() => ({
   pointing: { azimuth: 180 * RAD, altitude: 14 * RAD, fov: 100 * RAD },
   destination: null,
   viewing: 'camera',
+  cameraBody: 'stock',
   exposureEv: 0,
   manualExposure: null,
   whiteBalanceK: null,

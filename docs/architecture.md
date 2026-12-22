@@ -42,7 +42,7 @@ src/
     layout/       标注避让
     time/         机位时区与当地时间
     terrain/      地面轨迹、高程采样、天际线与浮雕
-    photometry/   散射与消光、夜天光、银河标定、圆面亮度、极限星等、曝光；以后加入光污染
+    photometry/   散射与消光、夜天光、银河与 DSS 标定、相机对 Hα 的响应、圆面亮度、极限星等、曝光；以后加入光污染
     optics/       投影、相机视场
     planner/      拱桥拼接、流星模拟、拍摄计划
   data/           hips / stars / catalog / constellations / comets / images / terrain / peaks / base-map / geocoding；以后加入天气、光污染
