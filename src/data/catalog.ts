@@ -8,6 +8,6 @@ export async function loadCatalog() {
 }
 
 export const CATALOG_CREDIT = {
-  text: 'OpenNGC、Stellarium 中国星官（CC BY-SA 4.0）',
+  text: 'OpenNGC、Stellarium（CC BY-SA 4.0）',
   url: 'https://github.com/mattiaverga/OpenNGC',
 };

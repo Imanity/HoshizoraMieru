@@ -30,19 +30,19 @@
 
 ### 运行时直接访问（已实测可跨域）
 
-| 用途                   | 来源                                           | 许可证 / 限制                                              | 实测                                                            |
-| ---------------------- | ---------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
-| 深空彩色影像           | DSS2 color HiPS，全天，最高 9 级（约 0.8″/px） | HiPS 为 ODbL-1.0；**底层 DSS 为 CC BY-NC-SA 4.0**          | CDS 约 1.1–1.4 s/张；IRSA 镜像约 0.7 s/张；ESAC 约 2.1–2.5 s/张 |
-| 更高分辨率影像（可选） | Pan-STARRS DR1 color HiPS，约 0.2″/px          | ODbL-1.0，覆盖 78% 天区，缺南天                            | 可用                                                            |
-| 云量、能见度预报       | Open-Meteo Forecast，低/中/高云分层，16 天     | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名 | 约 1.1 s                                                        |
-| 气溶胶（通透度）       | Open-Meteo Air Quality                         | 同上                                                       | 约 1.1 s                                                        |
-| 历史云量               | Open-Meteo Archive                             | 同上                                                       | 约 1.1 s                                                        |
-| 地名搜索               | OpenStreetMap Nominatim                        | ODbL，需署名；每秒至多 1 次，**禁止输入联想**              | 中文小地名可靠，搜「理塘」结果正确                              |
-| 静止卫星云图           | NASA GIBS：Himawari、GOES 红外                 | 需署名 NASA GIBS                                           | 约 0.7 s；图层列表里没有 Meteosat，欧洲和非洲缺覆盖             |
-| 彗星轨道根数           | MPC `CometEls.txt`                             | 需署名 MPC                                                 | 约 168 KB，3.3 s                                                |
-| 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）      | 汇集 151 个开放许可的来源，署名 © Mapterhorn               | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s               |
-| 机位选择底图           | OpenFreeMap 矢量瓦片，dark 样式                | 数据为 ODbL，需署名                                        | 可用；原样式过暗，由 `data/base-map.ts` 提亮                    |
-| 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层    | 同上                                                       | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap             |
+| 用途                   | 来源                                           | 许可证 / 限制                                              | 实测                                                              |
+| ---------------------- | ---------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| 深空彩色影像           | DSS2 color HiPS，全天，最高 9 级（约 0.8″/px） | HiPS 为 ODbL-1.0；**底层 DSS 为 CC BY-NC-SA 4.0**          | CDS 约 1.1–1.4 s/张；IRSA 镜像约 0.7 s/张；ESAC 约 2.1–2.5 s/张   |
+| 更高分辨率影像（可选） | Pan-STARRS DR1 color HiPS，约 0.2″/px          | ODbL-1.0，覆盖 78% 天区，缺南天                            | 可用                                                              |
+| 云量、能见度预报       | Open-Meteo Forecast，低/中/高云分层，16 天     | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名 | 约 1.1 s                                                          |
+| 气溶胶（通透度）       | Open-Meteo Air Quality                         | 同上                                                       | 约 1.1 s                                                          |
+| 历史云量               | Open-Meteo Archive                             | 同上                                                       | 约 1.1 s                                                          |
+| 地名搜索               | OpenStreetMap Nominatim                        | ODbL，需署名；每秒至多 1 次，**禁止输入联想**              | 中文小地名可靠，搜「理塘」结果正确                                |
+| 静止卫星云图           | NASA GIBS：Himawari、GOES 红外                 | 需署名 NASA GIBS                                           | 约 0.7 s；图层列表里没有 Meteosat，欧洲和非洲缺覆盖               |
+| 彗星轨道根数           | MPC `CometEls.txt`                             | 需署名 MPC                                                 | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容 |
+| 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）      | 汇集 151 个开放许可的来源，署名 © Mapterhorn               | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s                 |
+| 机位选择底图           | OpenFreeMap 矢量瓦片，dark 样式                | 数据为 ODbL，需署名                                        | 可用；原样式过暗，由 `data/base-map.ts` 提亮                      |
+| 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层    | 同上                                                       | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap               |
 
 瓦片以 IRSA 为首选、CDS 为备用。CDS 的 `alaskybis` 镜像在开发机上连接超时，不采用。
 
@@ -58,7 +58,7 @@
 | 月面             | NASA SVS CGI Moon Kit（LRO）              | 需署名 NASA/GSFC SVS                         | 反照率与高程，处理后共 4.7 MB                                                                  |
 | 深空天体目录     | OpenNGC                                   | CC BY-SA 4.0                                 | 尺寸、星等、类型、别名；中文名自行整理，并与 Wikidata 核对                                     |
 | 恒星中文名       | Stellarium 的中国星官数据                 | CC BY-SA 4.0                                 | 按依巴谷编号对应，约 3000 颗                                                                   |
-| 星座连线与边界   | d3-celestial 或 Stellarium modern         | BSD-3-Clause / CC BY-SA 4.0                  | 二选一                                                                                         |
+| 星座连线         | Stellarium modern                         | CC BY-SA 4.0                                 | 88 个星座，17 kB；巨蛇座分为头尾两段。星座归属由 `astronomy-engine` 按 IAU 边界判断            |
 | 流星雨参数       | IMO 2027 Meteor Shower Calendar           | 事实数据，注明出处                           | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
 | 光污染           | New World Atlas 2015（Falchi 等，2016）   | **CC BY-NC 4.0**                             | 2.9 GB GeoTIFF，30″ 网格，天顶亮度                                                             |
 

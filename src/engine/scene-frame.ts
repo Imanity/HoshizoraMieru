@@ -1,3 +1,4 @@
+import { type Comet, cometState } from '../core/astro/comet.ts';
 import {
   BODY_IDS,
   type BodyId,
@@ -27,7 +28,7 @@ import {
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { flatSkyline, type Skyline, skylineAltitude } from '../core/terrain/skyline.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
-import type { FrameBody, FrameState, Lighting } from './frame.ts';
+import type { FrameBody, FrameComet, FrameState, Lighting } from './frame.ts';
 
 const PLAIN = flatSkyline(0, 2);
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
@@ -71,6 +72,35 @@ function computeSky(timeMs: number, latitude: number, longitude: number, elevati
     lighting: computeLighting(sky, atmosphere.extinction),
   };
 }
+
+const DAY_MS = 86_400_000;
+const NO_COMETS: FrameComet[] = [];
+/** 比这更暗的彗星在最长的焦距下也难以看到 */
+const FAINTEST_COMET = 16;
+/** 根数不计摄动，只在历元前后一年内使用 */
+const ELEMENTS_LIFETIME_MS = 366 * DAY_MS;
+
+/** 数百颗彗星中绝大多数极暗，按日筛选一次即可 */
+const brightComets = (comets: Comet[], day: number) =>
+  comets.filter(({ elements }) => {
+    const timeMs = day * DAY_MS;
+    if (Math.abs(timeMs - (elements.epochMs ?? timeMs)) > ELEMENTS_LIFETIME_MS) return false;
+    return cometState(elements, timeMs, null).magnitude < FAINTEST_COMET;
+  });
+
+const cometsAt = (
+  comets: Comet[],
+  timeMs: number,
+  latitude: number,
+  longitude: number,
+  elevationM: number,
+): FrameComet[] =>
+  comets
+    .map((comet) => {
+      const state = cometState(comet.elements, timeMs, { latitude, longitude, elevationM });
+      return { comet, ...state, direction: normalize(state.position) };
+    })
+    .sort((a, b) => a.magnitude - b.magnitude);
 
 /** 地面受到的光。天光取四个方位、高度 40° 处的平均亮度，近似半球平均。 */
 function computeLighting(sky: SkyConditions, extinction: Vec3): Lighting {
@@ -162,6 +192,8 @@ const exposureOf = ({ viewing, manualExposure, exposureEv }: SceneState, luminan
 export function createFrameBuilder() {
   const skyAt = memoizeLast(computeSky);
   const gainsAt = memoizeLast(whiteBalanceGains);
+  const brightCometsOn = memoizeLast(brightComets);
+  const cometsNow = memoizeLast(cometsAt);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   return (
@@ -170,7 +202,8 @@ export function createFrameBuilder() {
     now: number,
   ): FrameState => {
     const { pointing, destination, layers, terrain, timeMs, viewing } = state;
-    const { latitude, longitude, elevationM } = siteOf(state);
+    const site = siteOf(state);
+    const { latitude, longitude, elevationM } = site;
     const sky = skyAt(timeMs, latitude, longitude, elevationM);
     const viewOf = ({ azimuth, altitude, fov }: SkyPointing) =>
       frameView(
@@ -181,9 +214,11 @@ export function createFrameBuilder() {
     const view = viewOf(pointing);
     const skyline = terrain.skyline ?? PLAIN;
     const luminance = meter(sky, view);
+    const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
     return {
       ...sky,
       ...canvas,
+      site,
       view,
       destination: destination && viewOf(destination),
       skyline,
@@ -193,6 +228,12 @@ export function createFrameBuilder() {
       whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
       animateStars: viewing === 'eye' && !reducedMotion.matches,
       layers,
+      comets: layers.comets
+        ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)
+        : NO_COMETS,
+      catalog: state.catalog.items,
+      selection: state.selection,
+      panels: state.panels,
       timeMs,
       now,
     };

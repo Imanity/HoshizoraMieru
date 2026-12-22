@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { flyToCelestial, useScene } from '../state/scene.ts';
+import { flyToObject, useScene } from '../state/scene.ts';
 import { SearchButton } from './search.tsx';
 import { FAVORITES, visibilityOf } from './targets.ts';
 
@@ -25,7 +25,7 @@ export function GotoBar() {
             className="chip"
             data-hidden={hidden[i]}
             title={hidden[i] ? `${name}此刻在地平线或山体之下` : `前往${name}`}
-            onClick={() => flyToCelestial(target.directionAt(useScene.getState()), target.fov)}
+            onClick={() => flyToObject(target)}
           >
             {name}
           </button>

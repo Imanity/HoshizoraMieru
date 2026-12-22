@@ -1,5 +1,10 @@
 import type { Object3D } from 'three';
+import type { CatalogObject } from '../core/astro/catalog.ts';
+import type { Comet, CometState } from '../core/astro/comet.ts';
 import type { BodyId, BodyState } from '../core/astro/ephemeris.ts';
+import type { Site } from '../core/astro/horizontal.ts';
+import type { SkyObject } from '../core/astro/sky-object.ts';
+import type { Box } from '../core/layout/labels.ts';
 import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import { type ViewFrame, viewRadius } from '../core/optics/projection.ts';
@@ -12,6 +17,12 @@ export interface FrameBody extends BodyState {
   id: BodyId;
   /** 地平坐标系中的视方向，含大气折射 */
   apparent: Vec3;
+}
+
+export interface FrameComet extends CometState {
+  comet: Comet;
+  /** J2000 */
+  direction: Vec3;
 }
 
 /** 照亮地面的三种光，线性 RGB，lx */
@@ -33,12 +44,19 @@ export interface FrameState {
   width: number;
   height: number;
   pixelRatio: number;
+  site: Site;
   /** J2000 → 地平坐标系 */
   celestial: Mat3;
   airDensity: number;
   atmosphere: Atmosphere;
   sky: SkyConditions;
   bodies: Record<BodyId, FrameBody>;
+  /** 亮度足以在长焦下看到的彗星，由亮到暗 */
+  comets: FrameComet[];
+  catalog: CatalogObject[];
+  selection: SkyObject | null;
+  /** 界面占用的区域，CSS 像素 */
+  panels: Box[];
   lighting: Lighting;
   skyline: Skyline;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
@@ -71,6 +89,7 @@ export const RENDER_ORDER = {
   showpieces: 20,
   diffuseLight: 50,
   stars: 100,
+  comets: 105,
   planets: 110,
   planetDiscs: 115,
   sun: 120,

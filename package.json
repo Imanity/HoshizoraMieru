@@ -22,6 +22,7 @@
     "data:survey-maps": "node tools/build-survey-maps.ts",
     "data:showpieces": "node tools/build-showpieces.ts",
     "data:catalog": "node tools/build-catalog.ts",
+    "data:constellations": "node tools/build-constellations.ts",
     "data:moon": "node tools/build-moon.ts",
     "calibrate:dss": "node tools/calibrate-dss.ts && node tools/calibrate-dss-halo.ts",
     "data:horizons": "node tools/build-horizons-fixture.ts"

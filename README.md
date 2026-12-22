@@ -2,7 +2,7 @@
 
 星空预览与拍摄规划 web app：给定机位和时间，看到那里真实的天空，并据此规划拍摄。
 
-目前可以选择机位与时间，查看白天、晨昏与夜晚的天空、银河、日月行星和真实山脊线，搜索天体并放大到月面与深空影像，并按相机参数或肉眼观感显示。进度见 [路线图](docs/roadmap.md)。
+目前可以选择机位与时间，查看白天、晨昏与夜晚的天空、银河、日月行星和真实山脊线，搜索天体并放大到月面与深空影像，标注星座、天体与彗星并查看其升落时刻，并按相机参数或肉眼观感显示。进度见 [路线图](docs/roadmap.md)。
 
 **在线使用**：<https://imanity.github.io/HoshizoraMieru/>
 
@@ -24,6 +24,8 @@ pnpm dev
 | 转动视角           | 拖动，或方向键                     |
 | 缩放               | 滚轮、双指，或 `+` `-`             |
 | 搜索天体           | `/`                                |
+| 查看天体信息       | 点击天体或其名称；点击空白处取消   |
+| 开关图层与标注     | 右上角「图层」                     |
 | 朝向北、东、南、西 | `N` `E` `S` `W`                    |
 | 播放或暂停时间     | 空格                               |
 | 分享               | 复制网址，其中包含机位、时间与视角 |
@@ -34,6 +36,7 @@ pnpm dev
 
 - `public/data/stars.bin` 与 `stars/` 由 [HYG](https://codeberg.org/astronexus/hyg) 与 [AT-HYG](https://codeberg.org/astronexus/athyg) 生成，沿用 CC BY-SA 4.0。
 - `public/data/catalog.json` 由 HYG、[OpenNGC](https://github.com/mattiaverga/OpenNGC) 与 [Stellarium](https://github.com/Stellarium/stellarium) 的中国星官数据生成，沿用 CC BY-SA 4.0。
+- `public/data/constellations.json` 由 Stellarium 的 modern 星座连线生成，沿用 CC BY-SA 4.0。
 - `public/data/dss-plate.jpg`、`dss-resolved.jpg`、`nebulae.jpg` 由 DSS 影像生成，沿用 CC BY-NC-SA 4.0。
 - `public/data/showpieces/` 由 SDSS DR9 生成，经 CDS 的 HiPS（ODbL-1.0）取得，使用时须署名 SDSS。
 - `public/data/milky-way.jpg`、`moon-albedo.jpg`、`moon-slope.jpg` 由 NASA/GSFC Scientific Visualization Studio 的素材生成，使用时须署名。

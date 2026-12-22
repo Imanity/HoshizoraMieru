@@ -14,6 +14,9 @@ const ZOOM_MS = 90;
 /** 按住方向键时每毫秒转过的视场比例 */
 const STEER_SPEED = 0.0007;
 const KEY_ZOOM = 1.3;
+/** 按下后移动不超过此距离（像素）、时长不超过此值（ms）为点击 */
+const TAP_DISTANCE = 6;
+const TAP_DURATION_MS = 400;
 
 const STEER_KEYS: Record<string, [x: number, y: number]> = {
   ArrowLeft: [-1, 0],
@@ -56,6 +59,8 @@ export class SkyControls {
   private held: Vec3 = [1, 0, 0];
   private readonly steering = new Set<string>();
   private lastMove = 0;
+  /** 单指按下的位置与时刻；移动过远或出现第二指后作废 */
+  private tap: { at: Point; since: number } | null = null;
   /** 方位与高度的角速度，弧度/ms */
   private velocity: Point = [0, 0];
   private targetFov: number | null = null;
@@ -64,6 +69,7 @@ export class SkyControls {
   constructor(
     private readonly element: HTMLElement,
     private readonly invalidate: () => void,
+    private readonly onTap: (point: Point) => void,
   ) {
     const options = { signal: this.events.signal };
     element.addEventListener('pointerdown', this.onPointerDown, options);
@@ -207,7 +213,9 @@ export class SkyControls {
     this.element.setPointerCapture(event.pointerId);
     this.interrupt();
     this.targetFov = null;
-    this.pointers.set(event.pointerId, [event.offsetX, event.offsetY]);
+    const at: Point = [event.offsetX, event.offsetY];
+    this.pointers.set(event.pointerId, at);
+    this.tap = this.pointers.size === 1 ? { at, since: event.timeStamp } : null;
     this.regrip();
     this.lastMove = event.timeStamp;
   };
@@ -215,6 +223,12 @@ export class SkyControls {
   private readonly onPointerMove = (event: PointerEvent) => {
     if (!this.pointers.has(event.pointerId)) return;
     this.pointers.set(event.pointerId, [event.offsetX, event.offsetY]);
+    if (this.tap) {
+      const [x, y] = this.tap.at;
+      // 手指难免轻微晃动，确定是拖动之前画面不跟随
+      if (Math.hypot(event.offsetX - x, event.offsetY - y) <= TAP_DISTANCE) return;
+      this.tap = null;
+    }
     const previousSpread = this.spread;
     this.readPointers();
     const before = useScene.getState().pointing;
@@ -240,6 +254,13 @@ export class SkyControls {
 
   private readonly onPointerUp = (event: PointerEvent) => {
     this.pointers.delete(event.pointerId);
+    if (
+      this.tap &&
+      event.type === 'pointerup' &&
+      event.timeStamp - this.tap.since < TAP_DURATION_MS
+    )
+      this.onTap(this.tap.at);
+    this.tap = null;
     this.regrip();
     if (event.timeStamp - this.lastMove > 60) this.velocity = [0, 0];
     this.invalidate();

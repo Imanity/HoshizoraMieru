@@ -1,4 +1,5 @@
-import { fromLonLat, RAD, type Vec3 } from '../math/vec3.ts';
+import { fromLonLat, RAD } from '../math/vec3.ts';
+import { fixedObject, type SkyObject } from './sky-object.ts';
 
 export const KINDS = [
   '恒星',
@@ -11,6 +12,7 @@ export const KINDS = [
   '星系群',
   '太阳系',
   '天区',
+  '彗星',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -27,22 +29,28 @@ export type CatalogRow = [
   sizeArcmin: number | null,
 ];
 
-export interface CelestialObject {
-  names: string[];
-  kind: Kind;
-  direction: Vec3;
-  magnitude: number | null;
-  /** 长轴，弧度 */
-  size: number | null;
-}
+const STAR_FOV = 8 * RAD;
+const [MIN_FOV, MAX_FOV] = [0.1 * RAD, 60 * RAD];
+/** 大小未知的天体按此估计 */
+const UNKNOWN_SIZE = (10 / 60) * RAD;
 
-export const fromRow = ([names, kind, ra, dec, magnitude, size]: CatalogRow): CelestialObject => ({
-  names,
-  kind: KINDS[kind],
-  direction: fromLonLat(ra * RAD, dec * RAD),
-  magnitude,
-  size: size === null ? null : (size / 60) * RAD,
-});
+/** 视场取长轴的 2.5 倍，天体约占画面宽度的四成 */
+const framing = (size: number | null) =>
+  Math.min(MAX_FOV, Math.max(MIN_FOV, 2.5 * (size ?? UNKNOWN_SIZE)));
+
+export type CatalogObject = ReturnType<typeof fromRow>;
+
+export function fromRow([names, kind, ra, dec, magnitude, sizeArcmin]: CatalogRow) {
+  const size = sizeArcmin === null ? null : (sizeArcmin / 60) * RAD;
+  return fixedObject({
+    names,
+    kind: KINDS[kind],
+    direction: fromLonLat(ra * RAD, dec * RAD),
+    magnitude,
+    size,
+    fov: KINDS[kind] === '恒星' ? STAR_FOV : framing(size),
+  });
+}
 
 /** 使「M 31」「m31」「Messier 31」「织女星」「织女」等写法一致 */
 export const normalizeName = (name: string) =>
@@ -66,7 +74,7 @@ function rank(names: string[], query: string) {
 }
 
 /** 按名称查找：完全相同的在前，其次是开头相同、包含；同一档中亮的在前。 */
-export function createSearch<T extends Pick<CelestialObject, 'names' | 'magnitude'>>(objects: T[]) {
+export function createSearch<T extends Pick<SkyObject, 'names' | 'magnitude'>>(objects: T[]) {
   const index = objects.map((object) => ({ object, names: object.names.map(normalizeName) }));
   return (text: string, limit: number) => {
     const query = normalizeName(text);

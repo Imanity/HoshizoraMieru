@@ -1,38 +1,39 @@
-import { Color } from 'three';
-import { RAD } from '../../core/math/vec3.ts';
+import { Color, Matrix3 } from 'three';
+import { ECLIPTIC } from '../../core/astro/ecliptic.ts';
+import type { GridId } from '../../state/scene.ts';
 import type { FrameState, SkyLayer } from '../frame.ts';
 import { createFullscreenMesh } from '../fullscreen.ts';
+import { GRID_TINTS, gridSpacing } from '../grid.ts';
 import grid from '../shaders/grid.frag.glsl?raw';
-import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
+import { GLSL, type SkyUniforms, setRows } from '../sky-uniforms.ts';
 
-const SPACINGS = [30, 15, 10, 5, 2, 1, 0.5, 0.25, 0.1].map((degrees) => degrees * RAD);
-const TINTS = { horizontalGrid: '#8fd6b4', equatorialGrid: '#73adff' };
-
-/** 地平或赤道坐标网格。逐像素反投影，任何视场下线宽都恒定。 */
+/** 地平、赤道或黄道坐标网格。逐像素反投影，任何视场下线宽都恒定。 */
 export class GridLayer implements SkyLayer {
   readonly pass = 'overlay';
   readonly object;
 
   constructor(
-    private readonly id: keyof typeof TINTS,
+    private readonly id: GridId,
     shared: SkyUniforms,
   ) {
+    const fromEquatorial = new Matrix3();
+    if (id === 'eclipticGrid') setRows(fromEquatorial, ECLIPTIC);
     this.object = createFullscreenMesh({
       fragmentShader: `${GLSL.view}\n${GLSL.atmosphere}\n${grid}`,
       transparent: true,
       uniforms: {
         ...shared,
         spacing: { value: 1 },
-        equatorial: { value: id === 'equatorialGrid' },
-        tint: { value: new Color().setStyle(TINTS[id], '') },
+        horizontal: { value: id === 'horizontalGrid' },
+        fromEquatorial: { value: fromEquatorial },
+        tint: { value: new Color(...GRID_TINTS[id].map((value) => value / 255)) },
       },
     });
   }
 
   update({ view, layers }: FrameState) {
     this.object.visible = layers[this.id];
-    this.object.material.uniforms.spacing.value =
-      SPACINGS.find((s) => s < view.fov / 4) ?? SPACINGS.at(-1);
+    this.object.material.uniforms.spacing.value = gridSpacing(view.fov);
     return false;
   }
 

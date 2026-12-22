@@ -1,21 +1,13 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearch } from '../core/astro/catalog.ts';
-import { loadCatalog } from '../data/catalog.ts';
+import type { SkyObject } from '../core/astro/sky-object.ts';
 import { hasModifier, isEditing } from '../state/keyboard.ts';
-import { flyToCelestial, useScene } from '../state/scene.ts';
-import { formatDegrees } from './format.ts';
+import { flyToObject, useScene } from '../state/scene.ts';
+import { formatDegrees, formatMagnitude } from './format.ts';
 import { Icon } from './icons.tsx';
-import {
-  FAVORITES,
-  GALACTIC_CENTER,
-  SOLAR_SYSTEM,
-  type Target,
-  toTarget,
-  visibilityOf,
-} from './targets.ts';
+import { BUILT_IN, FAVORITES, visibilityOf } from './targets.ts';
 
 const MAX_RESULTS = 8;
-const BUILT_IN = [...SOLAR_SYSTEM, GALACTIC_CENTER];
 
 export function SearchButton() {
   const [open, setOpen] = useState(false);
@@ -44,24 +36,20 @@ export function SearchButton() {
   );
 }
 
-/** 天体目录在首次打开搜索时载入；载入前及失败时只能搜索太阳系天体。 */
+/** 目录与彗星载入前及失败时，只能搜索已有的部分。 */
 function useTargets() {
-  const [targets, setTargets] = useState(BUILT_IN);
-  const [status, setStatus] = useState('载入天体目录…');
-  useEffect(() => {
-    let active = true;
-    loadCatalog().then(
-      (objects) => {
-        if (!active) return;
-        setTargets([...BUILT_IN, ...objects.map(toTarget)]);
-        setStatus('');
-      },
-      () => active && setStatus('天体目录未能载入，只能搜索太阳系天体'),
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  const catalog = useScene((s) => s.catalog);
+  const comets = useScene((s) => s.comets);
+  const targets = useMemo(
+    (): SkyObject[] => [...BUILT_IN, ...catalog.items, ...comets.items],
+    [catalog, comets],
+  );
+  const status =
+    catalog.status === 'loading'
+      ? '载入天体目录…'
+      : catalog.status === 'unavailable'
+        ? '天体目录未能载入，只能搜索太阳系天体'
+        : '';
   return { targets, status };
 }
 
@@ -78,8 +66,9 @@ function SearchDialog({ onClose }: { onClose(): void }) {
 
   useEffect(() => dialog.current?.showModal(), []);
 
-  const go = (target: Target) => {
-    flyToCelestial(target.directionAt(useScene.getState()), target.fov);
+  const go = (target: SkyObject) => {
+    useScene.setState({ selection: target });
+    flyToObject(target);
     dialog.current?.close();
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -143,14 +132,14 @@ function SearchDialog({ onClose }: { onClose(): void }) {
 
 function Result(props: {
   id: string;
-  target: Target;
+  target: SkyObject;
   selected: boolean;
   onSelect(): void;
   onHover(): void;
 }) {
-  const { names, kind, magnitude } = props.target;
-  const { altitude, hidden } = visibilityOf(useScene.getState(), props.target);
-  const details = [kind, magnitude !== null && `${magnitude.toFixed(1)} 等`, ...names.slice(1, 4)];
+  const { names, kind } = props.target;
+  const { altitude, hidden, magnitude } = visibilityOf(useScene.getState(), props.target);
+  const details = [kind, magnitude !== null && formatMagnitude(magnitude), ...names.slice(1, 4)];
   return (
     <button
       id={props.id}

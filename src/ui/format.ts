@@ -5,6 +5,9 @@ const DIRECTIONS = ['北', '东北', '东', '东南', '南', '西南', '西', '�
 export const formatDegrees = (radians: number, digits = 1) =>
   `${(radians / RAD).toFixed(digits).replace('-', '−')}°`;
 
+export const formatMagnitude = (magnitude: number) =>
+  `${magnitude.toFixed(1).replace('-', '−')} 等`;
+
 /** 例如 南 180.0° */
 export const formatAzimuth = (azimuth: number) =>
   `${DIRECTIONS[Math.round(azimuth / (45 * RAD)) % 8]} ${formatDegrees(azimuth)}`;

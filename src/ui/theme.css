@@ -136,8 +136,25 @@ select {
 
 /* ---- 机位 ---- */
 
-.place {
+/* 高度随内容变化，标注据此避开面板 */
+.side,
+.corner {
+  align-self: start;
+  max-height: 100%;
+}
+
+.side {
   grid-area: place;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.place {
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -263,6 +280,106 @@ select {
   filter: invert(0.9) hue-rotate(180deg);
 }
 
+/* ---- 选中的天体 ---- */
+
+.object-card {
+  position: relative;
+  width: 272px;
+  max-width: 100%;
+  min-height: 0;
+  padding: 12px 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.object-card h2 {
+  padding-right: 30px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.object-card .aliases {
+  opacity: 0.75;
+}
+
+.position {
+  display: flex;
+  gap: 22px;
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.position small {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.passage {
+  margin-top: 8px;
+}
+
+.passage svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+  background: var(--fill);
+  border-radius: 8px;
+}
+
+.passage-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.passage-ridge {
+  fill: #0c1220;
+  stroke: rgb(169 200 255 / 30%);
+  vector-effect: non-scaling-stroke;
+}
+
+.passage-now {
+  stroke: var(--warm);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.passage-times {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px -6px 2px;
+}
+
+.passage-times button {
+  padding: 2px 6px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.passage-times button:hover {
+  background: var(--fill-hover);
+}
+
+.passage-times small {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 11px;
+}
+
+.card-actions {
+  display: flex;
+  margin-top: 10px;
+}
+
 /* ---- 读数与图层 ---- */
 
 .corner {
@@ -357,6 +474,51 @@ select {
 
 .switch input:checked::after {
   transform: translateX(14px);
+}
+
+.annotations {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.toggles legend {
+  padding: 0 0 6px;
+}
+
+.toggle {
+  padding: 3px 10px;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--fill-hover);
+}
+
+.toggle[aria-pressed="true"] {
+  color: var(--ink);
+  background: rgb(93 139 224 / 42%);
+  border-color: rgb(140 180 255 / 45%);
+}
+
+.toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .exposure {
@@ -708,6 +870,18 @@ select {
   text-decoration: underline;
 }
 
+.credits button {
+  display: none;
+  padding: 4px 10px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: rgb(200 210 230 / 30%);
+  text-underline-offset: 3px;
+  pointer-events: auto;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -746,6 +920,43 @@ select {
   /* 面板向左伸出，不挤压机位卡片 */
   .layers {
     width: 0;
+  }
+
+  /* 信息卡只留文字，让出画面中心；展开其他面板时先收起 */
+  .object-card {
+    width: 236px;
+    padding-block: 10px;
+  }
+
+  .object-card :is(svg:not(.icon), .aliases) {
+    display: none;
+  }
+
+  .position {
+    gap: 14px;
+    margin-top: 4px;
+    font-size: 15px;
+  }
+
+  .position small {
+    display: inline;
+    margin-right: 4px;
+  }
+
+  .card-actions {
+    margin-top: 6px;
+  }
+
+  .hud:has(.corner .panel, .place .panel) .object-card {
+    display: none;
+  }
+
+  .credits button {
+    display: block;
+  }
+
+  .credits[data-open="false"] span {
+    display: none;
   }
 
   .time-row {

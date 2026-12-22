@@ -1,7 +1,11 @@
 import { create } from 'zustand';
+import type { CatalogObject } from '../core/astro/catalog.ts';
+import type { Comet } from '../core/astro/comet.ts';
 import { celestialToHorizontal } from '../core/astro/ephemeris.ts';
 import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import { airDensityRatio, applyRefraction } from '../core/astro/refraction.ts';
+import type { SkyObject } from '../core/astro/sky-object.ts';
+import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
@@ -30,11 +34,22 @@ export interface TerrainState {
   raisedPeaks: number | null;
 }
 
-export type LayerId =
-  'stars' | 'milkyWay' | 'survey' | 'ground' | 'labels' | 'horizontalGrid' | 'equatorialGrid';
+/** 天空与地面 */
+export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
+/** 各类标注；labels 为总开关 */
+export type AnnotationId =
+  'compass' | 'constellations' | 'starNames' | 'solarSystem' | 'deepSky' | 'galacticPlane';
+export type GridId = 'horizontalGrid' | 'equatorialGrid' | 'eclipticGrid';
+export type LayerId = SceneryId | 'labels' | AnnotationId | GridId;
 
 /** 相机：模拟照片；肉眼：模拟现场所见 */
 export type Viewing = 'camera' | 'eye';
+
+/** 异步载入的列表 */
+export interface Loadable<T> {
+  status: 'loading' | 'ready' | 'unavailable';
+  items: T[];
+}
 
 export interface SceneState {
   place: Place;
@@ -54,6 +69,13 @@ export interface SceneState {
   /** 白平衡色温；null 为自动 */
   whiteBalanceK: number | null;
   layers: Record<LayerId, boolean>;
+  /** 恒星与深空天体 */
+  catalog: Loadable<CatalogObject>;
+  comets: Loadable<Comet>;
+  /** 界面占用的区域，CSS 像素；标注会避开 */
+  panels: Box[];
+  /** 正在查看的天体 */
+  selection: SkyObject | null;
   /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
   survey: { pending: number; stalled: boolean };
 }
@@ -80,11 +102,23 @@ export const useScene = create<SceneState>(() => ({
     stars: true,
     milkyWay: true,
     survey: true,
+    comets: true,
     ground: true,
     labels: true,
+    compass: true,
+    constellations: true,
+    starNames: true,
+    solarSystem: true,
+    deepSky: true,
+    galacticPlane: false,
     horizontalGrid: false,
     equatorialGrid: false,
+    eclipticGrid: false,
   },
+  catalog: { status: 'loading', items: [] },
+  comets: { status: 'loading', items: [] },
+  panels: [],
+  selection: null,
   survey: { pending: 0, stalled: false },
 }));
 
@@ -110,8 +144,10 @@ export function apparentPosition(state: Moment, direction: Vec3) {
   return toHorizontal(applyRefraction(horizontal, airDensityRatio(site.elevationM)));
 }
 
-export function flyToCelestial(direction: Vec3, fov: number) {
-  const [azimuth, altitude] = apparentPosition(useScene.getState(), direction);
+export function flyToObject({ sight, fov }: SkyObject) {
+  const state = useScene.getState();
+  const { direction } = sight(state.timeMs, siteOf(state));
+  const [azimuth, altitude] = apparentPosition(state, direction);
   flyTo({ azimuth, altitude, fov });
 }
 

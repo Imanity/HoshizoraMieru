@@ -38,17 +38,19 @@ flowchart TD
 ```
 src/
   core/
-    astro/        坐标变换、日月行星、夜间事件、大气折射
+    astro/        坐标变换、日月行星、彗星、天体的升落、夜间事件、大气折射
+    layout/       标注避让
     time/         机位时区与当地时间
     terrain/      地面轨迹、高程采样、天际线与浮雕
     photometry/   散射与消光、夜天光、银河标定、圆面亮度、极限星等、曝光；以后加入光污染
     optics/       投影、相机视场
     planner/      拱桥拼接、流星模拟、拍摄计划
-  data/           hips / stars / catalog / images / terrain / peaks / base-map / geocoding；以后加入天气、彗星、光污染
+  data/           hips / stars / catalog / constellations / comets / images / terrain / peaks / base-map / geocoding；以后加入天气、光污染
   engine/
     layers/       每个图层一个文件
+    annotations/  画在二维画布上的标注，每类一个文件
     shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
-  state/          场景，以及随它运行的服务：时钟、地形载入、网址同步
+  state/          场景，以及随它运行的服务：时钟、地形与目录载入、网址同步
   ui/
 tools/            构建期数据处理脚本
 public/data/      处理后的静态数据
@@ -73,7 +75,8 @@ flowchart LR
 - `FrameState`：每帧由 `SceneState` 派生的只读快照，包含天球旋转矩阵、日月位置、天空亮度参数。各图层只读它，不各自重复计算。
 - `SkyUniforms`：折射、消光、天空亮度等着色器参数，每帧更新一次，由所有材质共享同一份。物理常数由 TypeScript 注入 GLSL，不在两处各写一遍。
 - `SkyView`：每帧为太阳和月亮各生成一张天空散射查找表，供天空、地景与图层取用。
-- 标注文字画在 WebGL 之上的二维画布里，不受曝光影响，也不占用 React 渲染。
+- 标注文字画在 WebGL 之上的二维画布里，不受曝光影响，也不占用 React 渲染。界面把各面板占用的区域写入 `SceneState.panels`，标注据此避开。
+- `SkyObject`：恒星、深空天体、日月行星、彗星与银心的统一接口，给出名称以及任意时刻的方向、星等与距离。搜索、飞往、标注、点选和信息卡都只依赖它。
 - 高程瓦片的下载、解码与天际线计算在 Web Worker 中进行，不阻塞画面。
 
 图层接口保持最小：
@@ -112,4 +115,4 @@ interface SkyLayer {
 
 ## 部署
 
-产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。体积较大的银河底图、月面贴图、较暗恒星与搜索目录在首次需要时才载入，不进入首屏；光污染网格将按需分块。
+产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。体积较大的银河底图、月面贴图、较暗恒星在首次需要时才载入，天体目录与彗星根数在首屏之后载入；光污染网格将按需分块。

@@ -41,6 +41,15 @@ const GREEK: Record<string, string> = Object.fromEntries(
     .map((pair) => pair.split(':')),
 );
 
+/** 比星官名更通行的称呼，按依巴谷编号 */
+const POPULAR_NAMES: Record<string, string> = {
+  11767: '北极星',
+  30438: '老人星',
+  32349: '天狼星',
+  91262: '织女星',
+  97649: '牛郎星',
+};
+
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
 /** NGC0224 → NGC 224 */
@@ -82,8 +91,10 @@ async function loadStarNames() {
   const { common_names } = JSON.parse(file.toString('utf8')) as {
     common_names: Record<string, { native?: string }[]>;
   };
-  return (hip: string) =>
-    (common_names[`HIP ${hip}`] ?? []).flatMap(({ native }) => (native ? [native] : []));
+  return (hip: string) => [
+    ...(POPULAR_NAMES[hip] ? [POPULAR_NAMES[hip]] : []),
+    ...(common_names[`HIP ${hip}`] ?? []).flatMap(({ native }) => (native ? [native] : [])),
+  ];
 }
 
 /** 天鹅座 α 等写成「α Cyg」；α¹ 的编号在 HYG 中为 Alp-1 */

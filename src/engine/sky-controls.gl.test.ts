@@ -11,7 +11,12 @@ element.style.cssText = `position:fixed;inset:0;width:${WIDTH}px;height:${HEIGHT
 // 合成事件没有真实指针可供捕获
 element.setPointerCapture = () => {};
 document.body.append(element);
-const controls = new SkyControls(element, () => {});
+const taps: [number, number][] = [];
+const controls = new SkyControls(
+  element,
+  () => {},
+  (point) => taps.push(point),
+);
 
 /** 光标处的天空方向，以及画面 */
 const skyAt = (x: number, y: number) => {
@@ -58,6 +63,23 @@ it('双指张开时放大，且两指始终压住原来的天空', () => {
   expect(angleBetween(before, direction) / frame.pixelAngle).toBeLessThan(0.5);
   pointer('pointerup', 1, 600, 400);
   pointer('pointerup', 2, 1000, 400);
+});
+
+it('原地按下抬起为点击，拖动与双指不算', () => {
+  taps.length = 0;
+  pointer('pointerdown', 1, 700, 450);
+  pointer('pointermove', 1, 703, 452);
+  pointer('pointerup', 1, 703, 452);
+  expect(taps).toEqual([[700, 450]]);
+
+  pointer('pointerdown', 1, 700, 450);
+  pointer('pointermove', 1, 760, 450);
+  pointer('pointerup', 1, 700, 450);
+  pointer('pointerdown', 1, 700, 450);
+  pointer('pointerdown', 2, 900, 450);
+  pointer('pointerup', 2, 900, 450);
+  pointer('pointerup', 1, 700, 450);
+  expect(taps).toHaveLength(1);
 });
 
 it('方向键转动视线，焦点在输入框时不响应', () => {

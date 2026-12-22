@@ -11,10 +11,12 @@ import { TONE_CURVE } from '../core/photometry/exposure.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { loadStars } from '../data/stars.ts';
 import { type SceneState, useScene } from '../state/scene.ts';
+import { AnnotationOverlay } from './annotations/annotation-overlay.ts';
 import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
-import type { SkyLayer } from './frame.ts';
+import type { FrameState, SkyLayer } from './frame.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
-import { LabelOverlay } from './label-overlay.ts';
+import { GRID_IDS } from './grid.ts';
+import { CometsLayer } from './layers/comets-layer.ts';
 import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
 import { FaintStarsLayer } from './layers/faint-stars-layer.ts';
 import { GridLayer } from './layers/grid-layer.ts';
@@ -72,7 +74,8 @@ export class SkyEngine {
   });
   private readonly flatCamera = new OrthographicCamera();
   private readonly buildFrame = createFrameBuilder();
-  private readonly labels = new LabelOverlay(this.labelCanvas);
+  private readonly annotations: AnnotationOverlay;
+  private frame: FrameState | null = null;
   private readonly layers: SkyLayer[] = [];
   private readonly controls: SkyControls;
   private readonly resizeObserver: ResizeObserver;
@@ -92,7 +95,8 @@ export class SkyEngine {
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.autoClear = false;
 
-    this.controls = new SkyControls(container, this.invalidate);
+    this.annotations = new AnnotationOverlay(this.labelCanvas, this.invalidate);
+    this.controls = new SkyControls(container, this.invalidate, this.select);
     this.addLayers();
     void this.addStars();
 
@@ -125,14 +129,14 @@ export class SkyEngine {
     this.addLayer(new DiffuseLightLayer(this.uniforms, this.invalidate));
     this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));
     this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
+    this.addLayer(new CometsLayer(this.uniforms));
     this.addLayer(new PlanetsLayer(this.uniforms));
     for (const id of PLANET_IDS) this.addLayer(new PlanetDiscLayer(id, this.uniforms));
     this.addLayer(new SunLayer(this.uniforms));
     this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
     this.addLayer(new SkyGlowLayer(this.uniforms));
     this.addLayer(new GroundLayer(this.uniforms));
-    this.addLayer(new GridLayer('horizontalGrid', this.uniforms));
-    this.addLayer(new GridLayer('equatorialGrid', this.uniforms));
+    for (const id of GRID_IDS) this.addLayer(new GridLayer(id, this.uniforms));
   }
 
   private async addStars() {
@@ -148,6 +152,11 @@ export class SkyEngine {
 
   private readonly invalidate = () => {
     if (!this.disposed) this.frameRequest ||= requestAnimationFrame(this.render);
+  };
+
+  private readonly select = (point: [x: number, y: number]) => {
+    if (!this.frame) return;
+    useScene.setState({ selection: this.annotations.objectAt(point, this.frame) });
   };
 
   private readonly resize = () => {
@@ -168,6 +177,7 @@ export class SkyEngine {
     const { width, height } = this.canvas;
     const size = { width, height, pixelRatio: this.renderer.getPixelRatio() };
     const frame = this.buildFrame(useScene.getState(), size, now);
+    this.frame = frame;
     applyView(this.camera, frame.view);
     updateSkyUniforms(this.uniforms, frame);
     const animating = this.layers.map((layer) => layer.update(frame)).some(Boolean);
@@ -182,10 +192,10 @@ export class SkyEngine {
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.toneMapping, this.flatCamera);
     this.renderer.render(this.scenes.overlay, this.camera);
-    this.labels.draw(frame);
+    const fading = this.annotations.draw(frame);
 
     // 在绘制之后清零，避免本帧内的状态写入重复排队
     this.frameRequest = 0;
-    if (moving || animating) this.invalidate();
+    if (moving || animating || fading) this.invalidate();
   };
 }
