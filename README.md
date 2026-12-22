@@ -1,0 +1,34 @@
+# HoshizoraMieru
+
+星空预览与拍摄规划 web app：给定机位和时间，看到那里真实的天空，并据此规划拍摄。
+
+目前可以选择机位与时间，查看白天、晨昏与夜晚的天空、银河、日月行星和真实山脊线，放大到月面与深空影像，并按相机参数或肉眼观感显示。进度见 [路线图](docs/roadmap.md)。
+
+## 运行
+
+需要 Node 24 与 pnpm。
+
+```
+pnpm install
+pnpm dev
+```
+
+然后打开 http://localhost:5173 。全部命令见 [AGENTS.md](AGENTS.md#命令)。
+
+## 操作
+
+| 操作               | 方式                               |
+| ------------------ | ---------------------------------- |
+| 转动视角           | 拖动，或方向键                     |
+| 缩放               | 滚轮、双指，或 `+` `-`             |
+| 朝向北、东、南、西 | `N` `E` `S` `W`                    |
+| 播放或暂停时间     | 空格                               |
+| 分享               | 复制网址，其中包含机位、时间与视角 |
+
+## 许可证
+
+代码采用 [MIT](LICENSE) 许可证。**数据不在其内**，各依原许可证，其中 DSS 影像仅限非商业使用：
+
+- `public/data/stars.bin` 由 [HYG Database](https://codeberg.org/astronexus/hyg) 生成，沿用 CC BY-SA 4.0。
+- `public/data/milky-way.jpg`、`moon-albedo.jpg`、`moon-slope.jpg` 由 NASA/GSFC Scientific Visualization Studio 的素材生成，使用时须署名。
+- 运行时访问的影像、地形、地图与地名服务见 [数据源](docs/evaluation.md#数据源)。

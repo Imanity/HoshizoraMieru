@@ -1,0 +1,77 @@
+import type { Object3D } from 'three';
+import type { BodyId, BodyState } from '../core/astro/ephemeris.ts';
+import type { Mat3 } from '../core/math/mat3.ts';
+import type { Vec3 } from '../core/math/vec3.ts';
+import type { ViewFrame } from '../core/optics/projection.ts';
+import type { Atmosphere } from '../core/photometry/atmosphere.ts';
+import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
+import type { Skyline } from '../core/terrain/skyline.ts';
+import type { LayerId, Viewing } from '../state/scene.ts';
+
+export interface FrameBody extends BodyState {
+  id: BodyId;
+  /** 地平坐标系中的视方向，含大气折射 */
+  apparent: Vec3;
+}
+
+/** 照亮地面的三种光，线性 RGB，lx */
+export interface Lighting {
+  /** 天空漫射光在水平面上的照度 */
+  skylight: Vec3;
+  /** 垂直于光线方向的照度 */
+  sunlight: Vec3;
+  moonlight: Vec3;
+}
+
+/** 每帧的只读快照，各图层只读它，不各自重复推导。 */
+export interface FrameState {
+  /** 视线，地平坐标系 */
+  view: ViewFrame;
+  /** 画布尺寸，物理像素 */
+  width: number;
+  height: number;
+  pixelRatio: number;
+  /** J2000 → 地平坐标系 */
+  celestial: Mat3;
+  airDensity: number;
+  atmosphere: Atmosphere;
+  sky: SkyConditions;
+  bodies: Record<BodyId, FrameBody>;
+  lighting: Lighting;
+  skyline: Skyline;
+  /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
+  clearance: [sun: number, moon: number];
+  viewing: Viewing;
+  /** 亮度（cd/m²）→ 色调映射输入 */
+  exposure: number;
+  /** 各通道的白平衡增益 */
+  whiteBalance: Vec3;
+  /** 是否播放星点闪烁：仅肉眼模式，且系统未要求减少动态效果 */
+  animateStars: boolean;
+  layers: Record<LayerId, boolean>;
+  /** 场景时间，UTC 毫秒 */
+  timeMs: number;
+  /** 动画时间，毫秒 */
+  now: number;
+}
+
+export interface SkyLayer {
+  /** celestial 写入 HDR 缓冲；overlay 在色调映射之后绘制，不受曝光影响 */
+  readonly pass: 'celestial' | 'overlay';
+  readonly object: Object3D;
+  /** 返回 true 表示动画未结束，需要继续绘制 */
+  update(frame: FrameState): boolean;
+  dispose(): void;
+}
+
+/** celestial 内由远及近的绘制顺序；巡天瓦片使用 0–9 */
+export const RENDER_ORDER = {
+  diffuseLight: 50,
+  stars: 100,
+  planets: 110,
+  planetDiscs: 115,
+  sun: 120,
+  moon: 130,
+  skyGlow: 200,
+  ground: 300,
+};

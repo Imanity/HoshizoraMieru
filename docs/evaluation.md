@@ -1,0 +1,100 @@
+# 可行性评估
+
+评估日期：2026-12-22，M1 期间（2026-12-23）更新了地形、地图与地名搜索。标「已实测」的结论来自在开发机上的请求结果。
+
+## 结论
+
+**整体可行，纯前端即可实现，不需要自建后端。** 所需的运行时数据源都允许浏览器跨域访问，或可以在构建期预处理成静态文件。
+
+有两个前提：
+
+1. **项目必须是非商业的**（已确认，见 [D9](decisions.md)）。深空影像、光污染图集和天气接口的免费条款都限制商用。
+2. **「真实」需要定义。** 肉眼和相机看到的星空差别很大，因此设计成两种显示模式，共用同一套物理模型（见 [rendering.md](rendering.md)）。
+
+## 需求逐项评估
+
+| 需求                     | 可行性 | 做法                                         | 主要难点                                                |
+| ------------------------ | ------ | -------------------------------------------- | ------------------------------------------------------- |
+| 全景星空、太阳位置、交互 | 高     | 星表 + `astronomy-engine` + 自研 WebGL2 渲染 | 广角与长焦共用一套投影                                  |
+| 长焦看深空天体细节       | 高     | 按视场流式加载 HiPS 巡天瓦片                 | 影像与星点、大气的亮度衔接                              |
+| 尽可能真实               | 中     | 以物理亮度为单位的 HDR 管线                  | 调校量大，需要与实拍对照                                |
+| 光污染开关               | 高     | 天顶亮度图集 + 方向性光穹模型                | 图集是 2015 年前后的数据，部分地区已过时                |
+| 云图与天气开关           | 中     | 分层云量预报驱动程序化云层                   | 预报只有云量，**云的具体形状和位置是示意**              |
+| 天体标注开关             | 高     | 星座、深空、银河、行星、彗星图层             | 标注避让；彗星亮度预测本身不可靠                        |
+| 流星雨堆栈预览           | 高     | 按 ZHR 与辐射点高度做随机模拟                | 相机实际能拍到的数量不确定性大                          |
+| 单张取景范围             | 高     | 直线投影画框                                 | 无                                                      |
+| 银河拱桥 m×n             | 高     | 由拱桥轨迹自动求解并叠加预览                 | 拱顶接近天顶时常规行列排布失效                          |
+| 流星雨单机规划           | 中     | 统一的「拍摄计划」时间轴                     | 交互设计，见 [shooting-planner.md](shooting-planner.md) |
+
+## 数据源
+
+### 运行时直接访问（已实测可跨域）
+
+| 用途                   | 来源                                           | 许可证 / 限制                                              | 实测                                                            |
+| ---------------------- | ---------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| 深空彩色影像           | DSS2 color HiPS，全天，最高 9 级（约 0.8″/px） | HiPS 为 ODbL-1.0；**底层 DSS 为 CC BY-NC-SA 4.0**          | CDS 约 1.1–1.4 s/张；IRSA 镜像约 0.7 s/张；ESAC 约 2.1–2.5 s/张 |
+| 更高分辨率影像（可选） | Pan-STARRS DR1 color HiPS，约 0.2″/px          | ODbL-1.0，覆盖 78% 天区，缺南天                            | 可用                                                            |
+| 云量、能见度预报       | Open-Meteo Forecast，低/中/高云分层，16 天     | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名 | 约 1.1 s                                                        |
+| 气溶胶（通透度）       | Open-Meteo Air Quality                         | 同上                                                       | 约 1.1 s                                                        |
+| 历史云量               | Open-Meteo Archive                             | 同上                                                       | 约 1.1 s                                                        |
+| 地名搜索               | OpenStreetMap Nominatim                        | ODbL，需署名；每秒至多 1 次，**禁止输入联想**              | 中文小地名可靠，搜「理塘」结果正确                              |
+| 静止卫星云图           | NASA GIBS：Himawari、GOES 红外                 | 需署名 NASA GIBS                                           | 约 0.7 s；图层列表里没有 Meteosat，欧洲和非洲缺覆盖             |
+| 彗星轨道根数           | MPC `CometEls.txt`                             | 需署名 MPC                                                 | 约 168 KB，3.3 s                                                |
+| 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）      | 汇集 151 个开放许可的来源，署名 © Mapterhorn               | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s               |
+| 机位选择底图           | OpenFreeMap 矢量瓦片，dark 样式                | 数据为 ODbL，需署名                                        | 可用；原样式过暗，由 `data/base-map.ts` 提亮                    |
+| 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层    | 同上                                                       | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap             |
+
+瓦片以 IRSA 为首选、CDS 为备用。CDS 的 `alaskybis` 镜像在开发机上连接超时，不采用。
+
+### 构建期处理成静态文件
+
+| 用途           | 来源                                    | 许可证                      | 说明                                                                                           |
+| -------------- | --------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------- |
+| 亮星与星名     | HYG Database（已迁至 Codeberg）         | CC BY-SA 4.0                | 首屏星表                                                                                       |
+| 较暗恒星       | Gaia DR3                                | 需署名 ESA/Gaia/DPAC        | 官方查询接口**没有**跨域头，只能构建期下载并切块                                               |
+| 银河底图       | NASA SVS Deep Star Maps 2020            | 需署名 NASA/GSFC SVS、Gaia  | 线性 HDR，且已剔除亮星，适合与星表叠加；采用 4K 版，处理后 2.7 MB；8K 版 137 MB，16K 版 434 MB |
+| 月面           | NASA SVS CGI Moon Kit（LRO）            | 需署名 NASA/GSFC SVS        | 反照率与高程，处理后共 4.7 MB                                                                  |
+| 深空天体目录   | OpenNGC                                 | CC BY-SA 4.0                | 尺寸、星等、类型、别名                                                                         |
+| 星座连线与边界 | d3-celestial 或 Stellarium modern       | BSD-3-Clause / CC BY-SA 4.0 | 二选一                                                                                         |
+| 流星雨参数     | IMO 2027 Meteor Shower Calendar         | 事实数据，注明出处          | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
+| 光污染         | New World Atlas 2015（Falchi 等，2016） | **CC BY-NC 4.0**            | 2.9 GB GeoTIFF，30″ 网格，天顶亮度                                                             |
+
+### 排除的来源
+
+- **Mellinger 银河全景**：效果很好，但标注「All rights reserved」。改用 NASA Deep Star Maps。
+- **CDS 的 Gaia 星表分块服务**：开发机无法连接，不能作为运行时依赖。
+- **Open-Meteo Geocoding**：中文小地名不可靠，搜「理塘」返回广西贵港。
+
+### 依赖库
+
+`astronomy-engine`（MIT，太阳、月球、行星位置与升落事件）、`three`（MIT）、`maplibre-gl`（BSD-3-Clause）、`@photostructure/tz-lookup`（CC0，由坐标查时区）、`@mapbox/vector-tile` 与 `pbf`（BSD-3-Clause，解码山峰数据；MapLibre 本就依赖它们）。Aladin Lite 是 LGPL，只参考其思路，不复制代码。
+
+## 风险
+
+| 风险                             | 影响                       | 应对                                                     |
+| -------------------------------- | -------------------------- | -------------------------------------------------------- |
+| DSS 底片拼板色差、亮星云核心过曝 | 深空画面出现色块或缺少细节 | M0 已证实亮度可以衔接；M3 拉平背景，过曝目标改用其他影像 |
+| 巡天瓦片服务慢或不可用           | 长焦画面模糊               | 双镜像切换、逐级模糊到清晰、浏览器缓存                   |
+| 光污染图集过时                   | 城市周边亮度偏差           | 允许输入 Bortle 等级或实测 SQM 覆盖                      |
+| 预报不等于实况                   | 用户误信云的位置           | 界面标明「云量为预报、形状为示意」，并显示更新时间       |
+| 流星数量估计误差大               | 用户期望落空               | 显示区间而不是单一数字，并列出假设                       |
+| 集成显卡或手机性能不足           | 掉帧                       | 分级画质；大气每帧只算两张小查找表                       |
+| 高程数据削平尖峰                 | 幺妹峰仰角曾偏低 0.84°     | 已用山峰海拔修正，见 [rendering.md](rendering.md#地形)   |
+| 地图坐标系不一致                 | 机位偏移数百米             | 全程使用 WGS-84；若改用国内底图，须在接入层转换 GCJ-02   |
+
+## 尚未核实
+
+- 光污染图集 GeoTIFF 的实际下载方式。许可证已由 DataCite 元数据确认；数据页未能读到内容，检索结果提到可能需要填表申请。
+- IMO 日历是否允许整表转载。计划只提取参数并注明出处。
+
+## 主要出处
+
+- [DSS 数据使用条款（MAST）](https://archive.stsci.edu/dss/copyright.html)、[DSS2 color HiPS 元数据](https://alasky.cds.unistra.fr/DSS/DSSColor/properties)
+- [Open-Meteo 条款](https://open-meteo.com/en/terms)、[定价与限额](https://open-meteo.com/en/pricing)
+- [光污染图集 DOI](https://doi.org/10.5880/GFZ.1.4.2016.001)、[NASA Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/)
+- [IMO 2027 流星雨日历](https://www.imo.net/files/meteor-shower/cal2027.pdf)、[MPC 彗星根数](https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt)
+- [OpenNGC](https://github.com/mattiaverga/OpenNGC)、[HYG Database](https://codeberg.org/astronexus/hyg)、[astronomy-engine](https://github.com/cosinekitty/astronomy)
+- [Mapterhorn 数据来源](https://mapterhorn.com/attribution)、[OpenFreeMap](https://openfreemap.org)、[Nominatim 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
+- [NASA CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/)、[Noll 等 2012 夜天光模型](https://arxiv.org/abs/1205.2003)、[Crumey 2014 可见阈值](https://arxiv.org/abs/1405.4209)、[Thejll 等 2014 地照颜色](https://arxiv.org/abs/1401.1994)
+- [Patat 等 2006 晨昏亮度](https://arxiv.org/abs/astro-ph/0604128)、[Mallama 等 2017 行星星等与颜色](https://arxiv.org/pdf/1609.05048)
+- [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

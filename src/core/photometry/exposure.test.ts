@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import {
+  autoExposure,
+  autoWhiteBalance,
+  cameraExposure,
+  meterLuminance,
+  whiteBalanceGains,
+} from './exposure.ts';
+import { NATURAL_SKY } from './sky-brightness.ts';
+
+describe('曝光', () => {
+  it('自动曝光使夜空幽暗、白天明亮，且显示亮度随场景单调上升', () => {
+    const shown = [NATURAL_SKY, 0.01, 1, 100, 4000].map((l) => l * autoExposure(l));
+    expect(shown[0]).toBeCloseTo(0.04, 5);
+    expect(shown[4]).toBeCloseTo(0.3, 5);
+    expect(shown).toEqual([...shown].sort((a, b) => a - b));
+  });
+
+  it('符合「阳光 16 法则」：f/16、1/100 秒、ISO 100 拍摄日照下的灰卡，接近中间灰', () => {
+    const gray = (0.18 * 1.0e5) / Math.PI;
+    const shown = gray * cameraExposure({ iso: 100, aperture: 16, shutterS: 1 / 100 });
+    expect(shown).toBeGreaterThan(0.18 / 1.5);
+    expect(shown).toBeLessThan(0.18 * 1.5);
+  });
+
+  it('常用星空参数拍摄自然夜空，亮度约为自动曝光的一半到两倍', () => {
+    const shown = NATURAL_SKY * cameraExposure({ iso: 6400, aperture: 2.8, shutterS: 25 });
+    expect(shown / 0.04).toBeGreaterThan(0.5);
+    expect(shown / 0.04).toBeLessThan(2);
+  });
+
+  it('广角时月亮不影响测光，放大后以月面为准', () => {
+    const moon = { luminance: 3000, angularRadius: 0.0045, separation: 0 };
+    expect(meterLuminance([1e-3], [moon], 1.5) / 1e-3).toBeLessThan(1.2);
+    expect(meterLuminance([1e-3], [moon], 0.04)).toBeCloseTo(3000, 3);
+  });
+});
+
+describe('白平衡', () => {
+  it('日光下不改变颜色，灰色亮度始终不变', () => {
+    expect(whiteBalanceGains(5500)).toEqual([1, 1, 1].map((v) => expect.closeTo(v, 6)));
+    const [r, g, b] = whiteBalanceGains(3500);
+    expect(0.2126 * r + 0.7152 * g + 0.0722 * b).toBeCloseTo(1, 6);
+    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r);
+  });
+
+  it('自动白平衡随亮度由夜间过渡到日光', () => {
+    expect(autoWhiteBalance(1e-4)).toBeLessThan(4000);
+    expect(autoWhiteBalance(1e3)).toBe(5500);
+  });
+});

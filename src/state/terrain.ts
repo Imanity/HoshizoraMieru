@@ -1,0 +1,32 @@
+import { loadTerrain } from '../data/terrain.ts';
+import { type Place, useScene } from './scene.ts';
+
+/** 机位变化时载入四周地形，返回停止函数。 */
+export function runTerrain() {
+  let controller = new AbortController();
+
+  const load = async ({ latitude, longitude }: Place) => {
+    controller.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    try {
+      const terrain = await loadTerrain(latitude, longitude, signal);
+      if (!signal.aborted) useScene.setState({ terrain: { status: 'ready', ...terrain } });
+    } catch (error) {
+      if (signal.aborted) return;
+      console.warn('地形载入失败，退回平地', error);
+      useScene.setState({
+        terrain: { status: 'unavailable', elevationM: 0, skyline: null, raisedPeaks: null },
+      });
+    }
+  };
+
+  void load(useScene.getState().place);
+  const unsubscribe = useScene.subscribe((state, previous) => {
+    if (state.place !== previous.place) void load(state.place);
+  });
+  return () => {
+    unsubscribe();
+    controller.abort();
+  };
+}

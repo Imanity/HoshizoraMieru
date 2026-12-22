@@ -1,0 +1,186 @@
+import {
+  HalfFloatType,
+  NoToneMapping,
+  OrthographicCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+import { TONE_CURVE } from '../core/photometry/exposure.ts';
+import { DSS2_COLOR } from '../data/hips.ts';
+import { loadStars } from '../data/stars.ts';
+import { useScene } from '../state/scene.ts';
+import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
+import type { SkyLayer } from './frame.ts';
+import { createFullscreenMesh } from './fullscreen.ts';
+import { LabelOverlay } from './label-overlay.ts';
+import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
+import { GridLayer } from './layers/grid-layer.ts';
+import { GroundLayer } from './layers/ground-layer.ts';
+import { MoonLayer } from './layers/moon-layer.ts';
+import { PLANET_IDS } from './layers/planet-colors.ts';
+import { PlanetDiscLayer } from './layers/planet-disc-layer.ts';
+import { PlanetsLayer } from './layers/planets-layer.ts';
+import { SkyGlowLayer } from './layers/sky-glow-layer.ts';
+import { StarsLayer } from './layers/stars-layer.ts';
+import { SunLayer } from './layers/sun-layer.ts';
+import { SurveyLayer } from './layers/survey-layer.ts';
+import { createFrameBuilder } from './scene-frame.ts';
+import toneMapping from './shaders/tone-mapping.frag.glsl?raw';
+import { applyView, createSkyCamera } from './sky-camera.ts';
+import { SkyControls } from './sky-controls.ts';
+import { createSkyUniforms, updateSkyUniforms } from './sky-uniforms.ts';
+import { SkyView } from './sky-view.ts';
+
+const MAX_PIXEL_RATIO = 2;
+/** 高分屏本身足够细密，不再叠加多重采样 */
+const SAMPLES = devicePixelRatio >= 2 ? 0 : 4;
+
+/** 画面静止时不重绘；状态变化或异步资源到达时由 invalidate 唤醒。 */
+export class SkyEngine {
+  private readonly canvas = document.createElement('canvas');
+  private readonly labelCanvas = document.createElement('canvas');
+  private readonly renderer: WebGLRenderer;
+  private readonly camera = createSkyCamera();
+  private readonly scenes = { celestial: new Scene(), overlay: new Scene() };
+  private readonly target = new WebGLRenderTarget(1, 1, {
+    type: HalfFloatType,
+    depthBuffer: false,
+    samples: SAMPLES,
+  });
+  private readonly uniforms = createSkyUniforms();
+  private readonly skyView = new SkyView(this.uniforms);
+  private readonly bloom = new Bloom();
+  private readonly toneMapping = createFullscreenMesh({
+    defines: {
+      CONTRAST: TONE_CURVE.contrast.toFixed(3),
+      MIDDLE_GRAY: TONE_CURVE.middleGray.toFixed(3),
+    },
+    fragmentShader: toneMapping,
+    uniforms: {
+      radiance: { value: this.target.texture },
+      bloom: { value: this.bloom.texture },
+      scatter: { value: 0 },
+      levels: { value: BLOOM_LEVELS },
+      whiteBalance: { value: new Vector3() },
+      exposure: this.uniforms.exposure,
+      eye: this.uniforms.eye,
+    },
+  });
+  private readonly flatCamera = new OrthographicCamera();
+  private readonly buildFrame = createFrameBuilder();
+  private readonly labels = new LabelOverlay(this.labelCanvas);
+  private readonly layers: SkyLayer[] = [];
+  private readonly controls: SkyControls;
+  private readonly resizeObserver: ResizeObserver;
+  private readonly unsubscribe: () => void;
+  private frameRequest = 0;
+  private lastFrame = 0;
+  private disposed = false;
+
+  constructor(private readonly container: HTMLElement) {
+    container.append(this.canvas, this.labelCanvas);
+    this.renderer = new WebGLRenderer({
+      canvas: this.canvas,
+      antialias: false,
+      depth: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.toneMapping = NoToneMapping;
+    this.renderer.autoClear = false;
+
+    this.controls = new SkyControls(container, this.invalidate);
+    this.addLayers();
+    void this.addStars();
+
+    this.unsubscribe = useScene.subscribe(this.invalidate);
+    this.resizeObserver = new ResizeObserver(this.resize);
+    this.resizeObserver.observe(container);
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.frameRequest);
+    this.unsubscribe();
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    for (const layer of this.layers) layer.dispose();
+    this.skyView.dispose();
+    this.bloom.dispose();
+    this.target.dispose();
+    this.renderer.dispose();
+    this.canvas.remove();
+    this.labelCanvas.remove();
+  }
+
+  private addLayers() {
+    const reportPending = (pendingTiles: number) => {
+      if (useScene.getState().pendingTiles !== pendingTiles) useScene.setState({ pendingTiles });
+    };
+    this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, reportPending, this.uniforms));
+    this.addLayer(new DiffuseLightLayer(this.uniforms, this.invalidate));
+    this.addLayer(new PlanetsLayer(this.uniforms));
+    for (const id of PLANET_IDS) this.addLayer(new PlanetDiscLayer(id, this.uniforms));
+    this.addLayer(new SunLayer(this.uniforms));
+    this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
+    this.addLayer(new SkyGlowLayer(this.uniforms));
+    this.addLayer(new GroundLayer(this.uniforms));
+    this.addLayer(new GridLayer('horizontalGrid', this.uniforms));
+    this.addLayer(new GridLayer('equatorialGrid', this.uniforms));
+  }
+
+  private async addStars() {
+    const catalog = await loadStars();
+    if (!this.disposed) this.addLayer(new StarsLayer(catalog, this.uniforms));
+  }
+
+  private addLayer(layer: SkyLayer) {
+    this.layers.push(layer);
+    this.scenes[layer.pass].add(layer.object);
+    this.invalidate();
+  }
+
+  private readonly invalidate = () => {
+    if (!this.disposed) this.frameRequest ||= requestAnimationFrame(this.render);
+  };
+
+  private readonly resize = () => {
+    const { clientWidth, clientHeight } = this.container;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
+    this.renderer.setSize(clientWidth, clientHeight, false);
+    this.target.setSize(this.canvas.width, this.canvas.height);
+    this.bloom.resize(this.canvas.width, this.canvas.height);
+    this.invalidate();
+  };
+
+  private readonly render = (now: number) => {
+    // 静止后重新开始时，不把空闲时间算进动画步长
+    const dt = Math.min(50, now - this.lastFrame);
+    this.lastFrame = now;
+    const moving = this.controls.step(now, dt);
+
+    const { width, height } = this.canvas;
+    const size = { width, height, pixelRatio: this.renderer.getPixelRatio() };
+    const frame = this.buildFrame(useScene.getState(), size, now);
+    applyView(this.camera, frame.view);
+    updateSkyUniforms(this.uniforms, frame);
+    const animating = this.layers.map((layer) => layer.update(frame)).some(Boolean);
+
+    this.skyView.render(this.renderer, frame.sky, frame.exposure);
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.clear();
+    this.renderer.render(this.scenes.celestial, this.camera);
+    this.bloom.render(this.renderer, this.target.texture);
+    this.toneMapping.material.uniforms.scatter.value = BLOOM_SCATTER[frame.viewing];
+    this.toneMapping.material.uniforms.whiteBalance.value.set(...frame.whiteBalance);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.toneMapping, this.flatCamera);
+    this.renderer.render(this.scenes.overlay, this.camera);
+    this.labels.draw(frame);
+
+    // 在绘制之后清零，避免本帧内的状态写入重复排队
+    this.frameRequest = 0;
+    if (moving || animating) this.invalidate();
+  };
+}

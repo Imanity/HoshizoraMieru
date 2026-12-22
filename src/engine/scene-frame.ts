@@ -1,0 +1,186 @@
+import {
+  BODY_IDS,
+  type BodyId,
+  celestialToHorizontal,
+  computeBodies,
+} from '../core/astro/ephemeris.ts';
+import { fromHorizontal, type Site, toHorizontal } from '../core/astro/horizontal.ts';
+import { airDensityRatio, applyRefraction } from '../core/astro/refraction.ts';
+import { rotate } from '../core/math/mat3.ts';
+import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
+import { frameView, type ViewFrame } from '../core/optics/projection.ts';
+import { atmosphereAt, transmittance } from '../core/photometry/atmosphere.ts';
+import { fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
+import {
+  autoExposure,
+  autoWhiteBalance,
+  cameraExposure,
+  meterLuminance,
+  whiteBalanceGains,
+} from '../core/photometry/exposure.ts';
+import {
+  type LightSource,
+  type SkyConditions,
+  skyLuminance,
+} from '../core/photometry/sky-brightness.ts';
+import { magnitudeToIlluminance } from '../core/photometry/units.ts';
+import { flatSkyline, type Skyline, skylineAltitude } from '../core/terrain/skyline.ts';
+import { type SceneState, siteOf } from '../state/scene.ts';
+import type { FrameBody, FrameState, Lighting } from './frame.ts';
+
+const PLAIN = flatSkyline(0, 2);
+/** 与 shaders/ground.frag.glsl 的反照率一致 */
+const GROUND_ALBEDO = 0.15;
+
+/** 最近一次参数未变时直接返回上次的结果。 */
+function memoizeLast<A extends unknown[], R>(compute: (...args: A) => R) {
+  let last: { args: A; result: R } | null = null;
+  return (...args: A) => {
+    if (!last || args.some((arg, i) => arg !== last?.args[i]))
+      last = { args, result: compute(...args) };
+    return last.result;
+  };
+}
+
+function computeSky(timeMs: number, latitude: number, longitude: number, elevationM: number) {
+  const site: Site = { latitude, longitude, elevationM };
+  const celestial = celestialToHorizontal(timeMs, site);
+  const airDensity = airDensityRatio(elevationM);
+  const states = computeBodies(timeMs, site);
+  const bodies = Object.fromEntries(
+    BODY_IDS.map((id): [BodyId, FrameBody] => {
+      const apparent = applyRefraction(rotate(celestial, states[id].direction), airDensity);
+      return [id, { id, ...states[id], apparent }];
+    }),
+  ) as Record<BodyId, FrameBody>;
+  const atmosphere = atmosphereAt(elevationM);
+  const source = ({ apparent, magnitude }: FrameBody) => ({ direction: apparent, magnitude });
+  const sky: SkyConditions = {
+    ...atmosphere,
+    elevationM,
+    sun: source(bodies.Sun),
+    moon: source(bodies.Moon),
+  };
+  return {
+    celestial,
+    airDensity,
+    bodies,
+    atmosphere,
+    sky,
+    lighting: computeLighting(sky, atmosphere.extinction),
+  };
+}
+
+/** 地面受到的光。天光取四个方位、高度 40° 处的平均亮度，近似半球平均。 */
+function computeLighting(sky: SkyConditions, extinction: Vec3): Lighting {
+  const samples = [0, 90, 180, 270].map((azimuth) =>
+    skyLuminance(fromHorizontal(azimuth * RAD, 40 * RAD), sky),
+  );
+  const beam = ({ direction, magnitude }: LightSource) =>
+    direction[2] > 0
+      ? (transmittance(direction[2], extinction).map(
+          (t) => t * magnitudeToIlluminance(magnitude),
+        ) as Vec3)
+      : ([0, 0, 0] satisfies Vec3);
+  return {
+    skylight: [0, 1, 2].map(
+      (i) => (Math.PI * samples.reduce((sum, sample) => sum + sample[i], 0)) / samples.length,
+    ) as Vec3,
+    sunlight: beam(sky.sun),
+    moonlight: beam(sky.moon),
+  };
+}
+
+/** 测光方向不低于此高度：更低处的天空不代表整个画面 */
+const LOWEST_METERING = Math.sin(10 * RAD);
+/** 测光点相对画面中心的位置（右、上），以视场为单位 */
+const METERING_POINTS = [
+  [0, 0],
+  [0.3, 0],
+  [-0.3, 0],
+  [0, 0.2],
+  [0, -0.2],
+];
+/** 行星的测光圈占视场的比例：放大到能看出圆面时才对它测光 */
+const PLANET_SPOT = 0.005;
+const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
+
+type Sky = ReturnType<typeof computeSky>;
+
+/** 画面的平均亮度，cd/m²；放大到日月、行星时以它们为准。 */
+function meter({ bodies, sky, lighting }: Sky, { forward, right, up, fov }: ViewFrame) {
+  const disc = ({ apparent, magnitude, angularRadius }: FrameBody, phase = 1) => ({
+    luminance: fullDiscLuminance(magnitude, angularRadius, phase),
+    angularRadius,
+    separation: angleBetween(forward, apparent),
+  });
+  const scene = METERING_POINTS.map(([x, y]) => {
+    const [east, north, height] = combine([1, forward], [x * fov, right], [y * fov, up]);
+    const luminance = skyLuminance(
+      normalize([east, north, Math.max(LOWEST_METERING, height)]),
+      sky,
+    )[1];
+    // 白天的地面可能比天空亮；夜里的地面很暗，不应因此增加曝光
+    return height < 0 ? Math.max(luminance, groundLuminance(lighting)) : luminance;
+  });
+  return meterLuminance(
+    scene,
+    [
+      disc(bodies.Sun),
+      disc(bodies.Moon, lommelSeeligerPhase(bodies.Moon.phaseAngle)),
+      ...PLANETS_WITH_DISC.map((id) => ({ ...disc(bodies[id]), spot: PLANET_SPOT })),
+    ],
+    fov,
+  );
+}
+
+/** 地面的平均亮度，阳光按 60° 入射角计 */
+const groundLuminance = ({ skylight, sunlight }: Lighting) =>
+  (GROUND_ALBEDO * (skylight[1] + sunlight[1] / 2)) / Math.PI;
+
+/** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
+function clearance({ apparent, angularRadius }: FrameBody, skyline: Skyline) {
+  const [azimuth, altitude] = toHorizontal(apparent);
+  const above = altitude - skylineAltitude(skyline, azimuth);
+  return Math.min(1, Math.max(0, 0.5 + above / (2 * angularRadius)));
+}
+
+/** 手动曝光按相机参数，否则按测光结果。 */
+const exposureOf = ({ viewing, manualExposure, exposureEv }: SceneState, luminance: number) =>
+  viewing === 'camera' && manualExposure
+    ? cameraExposure(manualExposure)
+    : autoExposure(luminance, viewing === 'eye') * 2 ** exposureEv;
+
+export function createFrameBuilder() {
+  const skyAt = memoizeLast(computeSky);
+  const gainsAt = memoizeLast(whiteBalanceGains);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  return (
+    state: SceneState,
+    canvas: { width: number; height: number; pixelRatio: number },
+    now: number,
+  ): FrameState => {
+    const { pointing, layers, terrain, timeMs, viewing } = state;
+    const { latitude, longitude, elevationM } = siteOf(state);
+    const sky = skyAt(timeMs, latitude, longitude, elevationM);
+    const forward = fromHorizontal(pointing.azimuth, pointing.altitude);
+    const view = frameView({ forward, fov: pointing.fov, k: 1 }, canvas.width, canvas.height);
+    const skyline = terrain.skyline ?? PLAIN;
+    const luminance = meter(sky, view);
+    return {
+      ...sky,
+      ...canvas,
+      view,
+      skyline,
+      clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
+      viewing,
+      exposure: exposureOf(state, luminance),
+      whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
+      animateStars: viewing === 'eye' && !reducedMotion.matches,
+      layers,
+      timeMs,
+      now,
+    };
+  };
+}

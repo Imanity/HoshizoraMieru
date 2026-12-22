@@ -1,0 +1,51 @@
+{
+  "name": "hoshizora-mieru",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "biome check . && tsc --noEmit",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "data:stars": "node tools/build-stars.ts",
+    "data:scattering": "node tools/build-scattering.ts",
+    "data:milky-way": "node tools/build-milky-way.ts",
+    "data:moon": "node tools/build-moon.ts",
+    "calibrate:dss": "node tools/calibrate-dss.ts",
+    "data:horizons": "node tools/build-horizons-fixture.ts"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "3.0.0",
+    "@photostructure/tz-lookup": "11.8.0",
+    "astronomy-engine": "2.1.19",
+    "healpix-ts": "1.1.0",
+    "maplibre-gl": "6.23.0",
+    "pbf": "5.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "jpeg-js": "0.4.4",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

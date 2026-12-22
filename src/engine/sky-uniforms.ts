@@ -1,0 +1,101 @@
+import { Matrix3, type Texture, Vector2, Vector3 } from 'three';
+import type { Vec3 } from '../core/math/vec3.ts';
+import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
+import { LOWEST_ROOT, MEDIUM } from '../core/photometry/light-path.ts';
+import { ASYMMETRY } from '../core/photometry/phase.ts';
+import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
+import { AIRGLOW } from '../core/photometry/sky-brightness.ts';
+import type { FrameState } from './frame.ts';
+import atmosphere from './shaders/atmosphere.glsl?raw';
+import projection from './shaders/projection.glsl?raw';
+import scattering from './shaders/scattering.glsl?raw';
+import skyBrightness from './shaders/sky-brightness.glsl?raw';
+import view from './shaders/view.glsl?raw';
+
+/** 散射查找表的分辨率：相对方位 × 高度 */
+export const SKY_VIEW_SIZE = [96, 128] as const;
+
+const vector = (values: readonly number[]) => `vec${values.length}(${values.join(', ')})`;
+/** 指数形式一定是合法的 GLSL 浮点字面量 */
+const literal = (value: number | Vec3) =>
+  typeof value === 'number' ? value.toExponential(8) : vector(value);
+
+/** 物理常数只在 core 中定义一次，由此注入着色器 */
+const constants = Object.entries({ PI: Math.PI, ASYMMETRY, LOWEST_ROOT, ...MEDIUM })
+  .map(([name, value]) => `#define ${name} ${literal(value)}`)
+  .concat(
+    `#define VIEW_STEPS ${VIEW_STEPS}`,
+    `#define SKY_VIEW_SIZE ivec2(${SKY_VIEW_SIZE.join(', ')})`,
+    // 按列填入原矩阵的行，因此使用时左乘：颜色 * TO_SRGB
+    `#define TO_SRGB mat3(${TO_SRGB.map(vector).join(', ')})`,
+  )
+  .join('\n');
+
+/** 供各图层着色器引用的公共片段，前者是后者的依赖 */
+export const GLSL = {
+  constants,
+  atmosphere,
+  scattering: `${constants}\n${scattering}`,
+  skyBrightness: `${constants}\n${atmosphere}\n${skyBrightness}`,
+  view: `${projection}\n${view}`,
+};
+
+const texture = () => ({ value: null as Texture | null });
+
+/** 所有图层共享的 uniform，每帧只更新一次。各材质引用同一组对象。 */
+export const createSkyUniforms = () => ({
+  exposure: { value: 1 },
+  /** 肉眼模式 */
+  eye: { value: false },
+  pixelAngle: { value: 1 },
+  viewport: { value: new Vector2() },
+  halfExtent: { value: new Vector2() },
+  k: { value: 1 },
+  viewBasis: { value: new Matrix3() },
+  celestial: { value: new Matrix3() },
+  airDensity: { value: 1 },
+  extinction: { value: new Vector3() },
+  rayleighDepth: { value: new Vector3() },
+  aerosolDepth: { value: new Vector3() },
+  haze: { value: new Vector3() },
+  sunDirection: { value: new Vector3() },
+  moonDirection: { value: new Vector3() },
+  /** 散射查找表，由 SkyView 每帧重绘 */
+  sunSmooth: texture(),
+  sunAerosol: texture(),
+  moonSmooth: texture(),
+  moonAerosol: texture(),
+  clearance: { value: new Vector2(1, 1) },
+  airglow: { value: new Vector3(...AIRGLOW) },
+  skylight: { value: new Vector3() },
+  sunlight: { value: new Vector3() },
+  moonlight: { value: new Vector3() },
+});
+
+export type SkyUniforms = ReturnType<typeof createSkyUniforms>;
+
+export const setRows = (matrix: Matrix3, [a, b, c]: [Vec3, Vec3, Vec3]) =>
+  matrix.set(...a, ...b, ...c);
+
+export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
+  const { view, atmosphere: air, sky } = frame;
+  uniforms.exposure.value = frame.exposure;
+  uniforms.eye.value = frame.viewing === 'eye';
+  uniforms.pixelAngle.value = view.pixelAngle;
+  uniforms.viewport.value.set(frame.width, frame.height);
+  uniforms.halfExtent.value.set(...view.halfExtent);
+  uniforms.k.value = view.k;
+  setRows(uniforms.viewBasis.value, [view.right, view.up, view.forward]).transpose();
+  setRows(uniforms.celestial.value, frame.celestial);
+  uniforms.airDensity.value = frame.airDensity;
+  uniforms.extinction.value.set(...air.extinction);
+  uniforms.rayleighDepth.value.set(...air.rayleigh).divideScalar(MAGNITUDES_PER_DEPTH);
+  uniforms.aerosolDepth.value.set(...air.aerosol).divideScalar(MAGNITUDES_PER_DEPTH);
+  uniforms.haze.value.set(...air.haze);
+  uniforms.sunDirection.value.set(...sky.sun.direction);
+  uniforms.moonDirection.value.set(...sky.moon.direction);
+  uniforms.clearance.value.set(...frame.clearance);
+  uniforms.skylight.value.set(...frame.lighting.skylight);
+  uniforms.sunlight.value.set(...frame.lighting.sunlight);
+  uniforms.moonlight.value.set(...frame.lighting.moonlight);
+}

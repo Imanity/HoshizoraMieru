@@ -1,0 +1,33 @@
+import react from '@vitejs/plugin-react';
+import { playwright } from '@vitest/browser-playwright';
+import { defineConfig } from 'vitest/config';
+
+/** 固定使用软件渲染，使本机与没有显卡的 CI 结果一致。 */
+const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+
+export default defineConfig({
+  plugins: [react()],
+  optimizeDeps: { include: ['three', 'zustand', 'healpix-ts'] },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: { name: 'core', include: ['src/**/*.test.ts'], exclude: ['**/*.gl.test.ts'] },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'gl',
+          include: ['src/**/*.gl.test.ts'],
+          browser: {
+            enabled: true,
+            headless: true,
+            screenshotFailures: false,
+            provider: playwright({ launchOptions: { channel: 'chrome', args: SOFTWARE_GL } }),
+            instances: [{ browser: 'chromium' }],
+          },
+        },
+      },
+    ],
+  },
+});

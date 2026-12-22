@@ -1,0 +1,94 @@
+import type { Vec3 } from '../math/vec3.ts';
+import { NATURAL_SKY } from './sky-brightness.ts';
+import { temperatureToLinearRgb } from './star-color.ts';
+
+/** 测光亮度与它应当显示成的线性亮度：夜空保持幽暗，白天明亮，中间按对数过渡。 */
+const NIGHT = { luminance: NATURAL_SKY, level: 0.04 };
+const DAY = { luminance: 4000, level: 0.3 };
+/** 肉眼在暗夜中看到的天空比长曝光照片更暗 */
+const EYE_NIGHT_LEVEL = 0.012;
+
+/** 测光亮度（cd/m²）→ 曝光系数 */
+export function autoExposure(luminance: number, eye = false) {
+  const level = eye ? EYE_NIGHT_LEVEL : NIGHT.level;
+  const slope = Math.log(DAY.level / level) / Math.log(DAY.luminance / NIGHT.luminance);
+  return (level * (luminance / NIGHT.luminance) ** slope) / luminance;
+}
+
+/**
+ * 照片的影调曲线：中间灰不变，反差略微加大，颜色也随之更饱和。
+ * 人更喜欢反差略高于实景的画面，幂指数约 1.25（Poynton, The Rehabilitation of Gamma）。
+ */
+export const TONE_CURVE = { contrast: 1.25, middleGray: 0.18 };
+
+export interface CameraSettings {
+  iso: number;
+  /** 光圈值，例如 2.8 */
+  aperture: number;
+  shutterS: number;
+}
+
+/** 镜头透过率、渐晕与像场角的综合系数，ISO 12232 的取值 */
+const LENS_FACTOR = 0.65;
+
+/**
+ * 相机参数 → 曝光系数。按 ISO 12232 的标准输出感光度，也是相机厂商标注 ISO 的方式：
+ * 像面曝光量为 10/ISO lx·s 时，输出为中间灰。
+ */
+export const cameraExposure = ({ iso, aperture, shutterS }: CameraSettings) =>
+  (TONE_CURVE.middleGray * LENS_FACTOR * shutterS * iso) / (10 * aperture ** 2);
+
+/**
+ * 白天按日光白平衡；夜空偏黄红（气辉），天顶约相当于 3900 K，
+ * 取稍低的值，使较低处气辉更强的天空也接近中性，与摄影常用的 3400–4000 K 相符。
+ */
+const DAYLIGHT_K = 5500;
+const NIGHT_K = 3700;
+
+/**
+ * 自动白平衡的色温：从无月暗夜到 10 cd/m²（日落后不久）按亮度的对数过渡到日光。
+ * 满月夜因此约为 4100 K，恰好是月光自身的色温。
+ */
+export function autoWhiteBalance(luminance: number) {
+  const t = Math.min(1, Math.max(0, (Math.log10(luminance) + 3.5) / 4.5));
+  return NIGHT_K + t * (DAYLIGHT_K - NIGHT_K);
+}
+
+/** 色温 → 各通道增益；日光白平衡下不改变颜色，灰色的亮度始终不变。 */
+export function whiteBalanceGains(kelvin: number): Vec3 {
+  const [white, daylight] = [kelvin, DAYLIGHT_K].map(temperatureToLinearRgb);
+  const gains = white.map((c, i) => daylight[i] / Math.max(0.05, c));
+  const gray = 0.2126 * gains[0] + 0.7152 * gains[1] + 0.0722 * gains[2];
+  return gains.map((gain) => gain / gray) as Vec3;
+}
+
+/** 点测光圈的半径占视场的比例 */
+const SPOT_RADIUS = 0.15;
+/** 圆面占到测光圈的这一比例，就完全以它为准，避免高光过曝 */
+const DOMINANT_AREA = 0.25;
+
+export interface MeteredDisc {
+  luminance: number;
+  angularRadius: number;
+  /** 圆面中心到画面中心的角距离 */
+  separation: number;
+  /** 测光圈半径占视场的比例；行星很小，须用更小的圈才测得到 */
+  spot?: number;
+}
+
+/**
+ * 自动测光：画面各处亮度的对数平均，再计入画面中央的日月、行星。
+ * 广角下日月只占极小面积，几乎不影响曝光；放大到月面时自动压暗，看得清月相。
+ */
+export function meterLuminance(scene: number[], discs: MeteredDisc[], fov: number) {
+  let logLuminance = scene.reduce((sum, value) => sum + Math.log(value), 0) / scene.length;
+  for (const { luminance, angularRadius, separation, spot = SPOT_RADIUS } of discs) {
+    const radius = fov * spot;
+    const area = Math.min(1, (angularRadius / radius) ** 2 / DOMINANT_AREA);
+    const reach = Math.max(radius, fov * SPOT_RADIUS);
+    const overlap = (reach + angularRadius - separation) / (2 * Math.min(reach, angularRadius));
+    const coverage = area * Math.min(1, Math.max(0, overlap));
+    logLuminance += coverage * (Math.log(luminance) - logLuminance);
+  }
+  return Math.exp(logLuminance);
+}

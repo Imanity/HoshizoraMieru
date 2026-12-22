@@ -1,0 +1,78 @@
+import {
+  type MapMouseEvent,
+  Map as MapView,
+  Marker,
+  NavigationControl,
+  setWorkerUrl,
+} from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { useEffect, useRef, useState } from 'react';
+import { RAD } from '../core/math/vec3.ts';
+import { loadBaseMapStyle } from '../data/base-map.ts';
+import { type Place, setPlace, useScene } from '../state/scene.ts';
+
+setWorkerUrl(workerUrl);
+
+const ZOOM = 10;
+
+const toLngLat = ({ latitude, longitude }: Place): [number, number] => [
+  longitude / RAD,
+  latitude / RAD,
+];
+
+const pick = ({ lngLat }: MapMouseEvent) => {
+  const { lat, lng } = lngLat.wrap();
+  setPlace({ name: '地图选点', latitude: lat * RAD, longitude: lng * RAD });
+};
+
+/** 建立地图并让标记跟随机位；返回清理函数。 */
+function showMap(container: HTMLElement, style: Awaited<ReturnType<typeof loadBaseMapStyle>>) {
+  const center = toLngLat(useScene.getState().place);
+  const map = new MapView({
+    container,
+    style,
+    center,
+    zoom: ZOOM,
+    attributionControl: { compact: true },
+  });
+  map.addControl(new NavigationControl({ showCompass: false }));
+  map.on('click', pick);
+  const marker = new Marker({ color: '#ffd9a0' }).setLngLat(center).addTo(map);
+  const unsubscribe = useScene.subscribe(({ place }, previous) => {
+    if (place === previous.place) return;
+    const position = toLngLat(place);
+    marker.setLngLat(position);
+    if (!map.getBounds().contains(position)) map.flyTo({ center: position, zoom: ZOOM });
+  });
+  return () => {
+    unsubscribe();
+    map.remove();
+  };
+}
+
+/** 机位地图：点击选点，机位在别处改变时自动移动过去。 */
+export default function PlaceMap() {
+  const container = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let cleanUp = () => {};
+    loadBaseMapStyle()
+      .then((style) => {
+        if (!cancelled && container.current) cleanUp = showMap(container.current, style);
+      })
+      .catch((error) => {
+        console.warn('底图加载失败', error);
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      cleanUp();
+    };
+  }, []);
+
+  if (failed) return <div className="map map-loading">底图加载失败，仍可搜索或输入坐标</div>;
+  return <div ref={container} className="map" />;
+}

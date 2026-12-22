@@ -1,0 +1,115 @@
+# 架构设计
+
+## 技术栈
+
+| 层         | 选型                                     | 理由                                                          |
+| ---------- | ---------------------------------------- | ------------------------------------------------------------- |
+| 语言与构建 | TypeScript、Vite、pnpm                   | 静态站点，无后端                                              |
+| 界面       | React + Zustand                          | 面板和时间轴较多；状态可在 React 外订阅，渲染循环不经过 React |
+| 渲染       | three.js `WebGLRenderer`（WebGL2）+ GLSL | 见 [决策 D2](decisions.md)                                    |
+| 天文计算   | `astronomy-engine`                       | 覆盖日月行星、升落、月相                                      |
+| 地图       | MapLibre GL                              | 机位选择、光污染和云图叠加；打开面板时才载入                  |
+| 时区       | `@photostructure/tz-lookup`              | 由坐标查时区，离线、体积小                                    |
+| 质量       | Vitest、Biome                            | Biome 同时负责格式化和静态检查                                |
+
+版本由 `package.json` 精确锁定。
+
+## 分层
+
+```mermaid
+flowchart TD
+  ui["ui：面板、时间轴、地图"] --> state["state：场景与拍摄计划"]
+  engine["engine：渲染图层与着色器"] --> state
+  state --> core["core：天文、光度、光学、规划"]
+  state --> data["data：天气、瓦片、星表"]
+  engine --> data
+  data --> core
+  tools["tools：构建期数据处理"] -.->|生成静态文件| data
+```
+
+箭头表示「依赖」。约束只有三条：
+
+1. **`core` 是纯函数**，不依赖 DOM、three.js 或网络，因此全部可以单元测试。
+2. **`engine` 与 `ui` 互不引用**，只通过 `state` 通信；只有组合根 `app.tsx` 同时引用两者。
+3. **外部服务只能经由 `data` 访问**，每个来源一个 provider，负责缓存、超时、降级和署名信息。
+
+## 目录
+
+```
+src/
+  core/
+    astro/        坐标变换、日月行星、夜间事件、大气折射
+    time/         机位时区与当地时间
+    terrain/      地面轨迹、高程采样、天际线与浮雕
+    photometry/   散射与消光、夜天光、银河标定、圆面亮度、极限星等、曝光；以后加入光污染
+    optics/       投影、相机视场
+    planner/      拱桥拼接、流星模拟、拍摄计划
+  data/           hips / stars / images / terrain / peaks / base-map / geocoding；以后加入天气、彗星、光污染
+  engine/
+    layers/       每个图层一个文件
+    shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
+  state/          场景，以及随它运行的服务：时钟、地形载入、网址同步
+  ui/
+tools/            构建期数据处理脚本
+public/data/      处理后的静态数据
+docs/
+```
+
+## 核心数据流
+
+```mermaid
+flowchart LR
+  input["机位、时间、视角、开关"] --> scene["SceneState"]
+  scene --> frame["FrameState（每帧快照）"]
+  frame --> layers["各图层 update"]
+  layers --> hdr["HDR 缓冲"]
+  hdr --> bloom["光晕"]
+  bloom --> tone["曝光与色调映射"]
+  tone --> overlay["标注与画框"]
+```
+
+- `SceneState`：唯一事实来源，可序列化到 URL，便于分享机位和时间。
+  网址写在 `#` 之后，不会发送给服务器，机位只留在用户手中。
+- `FrameState`：每帧由 `SceneState` 派生的只读快照，包含天球旋转矩阵、日月位置、天空亮度参数。各图层只读它，不各自重复计算。
+- `SkyUniforms`：折射、消光、天空亮度等着色器参数，每帧更新一次，由所有材质共享同一份。物理常数由 TypeScript 注入 GLSL，不在两处各写一遍。
+- `SkyView`：每帧为太阳和月亮各生成一张天空散射查找表，供天空、地景与图层取用。
+- 标注文字画在 WebGL 之上的二维画布里，不受曝光影响，也不占用 React 渲染。
+- 高程瓦片的下载、解码与天际线计算在 Web Worker 中进行，不阻塞画面。
+
+图层接口保持最小：
+
+```ts
+interface SkyLayer {
+  readonly pass: 'celestial' | 'overlay'; // 前者计入曝光，后者（网格）不计
+  readonly object: Object3D;
+  update(frame: FrameState): boolean; // 返回 true 表示动画未结束
+  dispose(): void;
+}
+```
+
+新增功能通常等于新增一个图层加一个开关，不需要改动已有图层。
+
+## 统一投影
+
+球极投影和直线投影都等价于**从球心后方 k 处透视单位球**，所以全项目只有一个投影，由参数 k 控制：
+
+- **浏览**（k = 1）：球极投影，广角不会严重拉伸，可以看到完整的银河拱桥。
+- **取景**（k = 0）：直线投影，与普通镜头一致，边缘拉伸也与实拍相同。
+- 两者之间改变 k 即可连续过渡。鱼眼镜头不属于这一族，需要时再单独处理。
+
+实现上只需把 three.js 的透视相机放到视线后方 k 处（`engine/sky-camera.ts`），天球上的顶点使用普通矩阵即可，由 GPU 正确裁剪和插值。逐像素图层（网格、大气）使用反投影 `unproject`，GLSL 与 TypeScript 各一份，由 `projection.gl.test.ts` 在真实浏览器中校验一致。
+
+星点使用实例化四边形，而不是 `gl.POINTS`，避免靠近屏幕边缘时整点消失。
+
+最小视场为 0.1°，足以看清行星圆面，此时单精度误差小于 0.1 像素（有测试保证），因此不需要视线相对坐标。
+
+## 坐标与时间约定
+
+- 天体位置以 J2000（ICRS）为内部基准。**渲染的世界坐标是地平坐标**：x 东、y 北、z 天顶。恒星与影像在着色器中由一个旋转矩阵（岁差、章动、恒星时）转到地平坐标，再加大气折射。
+- 方位角从北向东为正。角度在 `core` 内部一律使用弧度，只在界面边界转换。
+- 内部时间一律为 UTC；**显示使用机位所在时区**，而不是浏览器时区。
+- 经纬度一律为 WGS-84。
+
+## 部署
+
+产物是纯静态文件，可部署到任意静态托管。体积较大的银河底图与月面贴图在首次需要时才载入，不进入首屏；光污染网格将按需分块。

@@ -1,0 +1,29 @@
+import type { IUniform } from 'three';
+import { fullDiscLuminance } from '../../core/photometry/discs.ts';
+import { type FrameBody, type FrameState, RENDER_ORDER } from '../frame.ts';
+import fragmentShader from '../shaders/sun.frag.glsl?raw';
+import type { SkyUniforms } from '../sky-uniforms.ts';
+import { DiscLayer } from './disc-layer.ts';
+
+export class SunLayer extends DiscLayer {
+  constructor(shared: SkyUniforms) {
+    super(
+      'Sun',
+      {
+        fragmentShader,
+        uniforms: { fullLuminance: { value: 0 } },
+        renderOrder: RENDER_ORDER.sun,
+        extent: 1.2,
+      },
+      shared,
+    );
+  }
+
+  protected updateDisc(
+    _: FrameState,
+    { magnitude, angularRadius }: FrameBody,
+    uniforms: Record<string, IUniform>,
+  ) {
+    uniforms.fullLuminance.value = fullDiscLuminance(magnitude, angularRadius, 1);
+  }
+}

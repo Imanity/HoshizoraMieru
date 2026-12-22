@@ -1,0 +1,33 @@
+/** WGS-84 椭球 */
+const SEMI_MAJOR_M = 6_378_137;
+const FLATTENING = 1 / 298.257223563;
+const E2 = FLATTENING * (2 - FLATTENING);
+
+/**
+ * 从某点出发、沿固定方位前进的地面轨迹：距离 → [纬度, 经度]，弧度。
+ * 取通过该点法线的竖直平面与椭球的交线，也就是相机画面中的一条竖线。
+ */
+export function groundTrack(
+  { latitude, longitude }: { latitude: number; longitude: number },
+  azimuth: number,
+) {
+  const [sinLat, cosLat] = [Math.sin(latitude), Math.cos(latitude)];
+  const [sinAz, cosAz] = [Math.sin(azimuth), Math.cos(azimuth)];
+  const w = Math.sqrt(1 - E2 * sinLat * sinLat);
+  const primeVertical = SEMI_MAJOR_M / w;
+  const meridional = (SEMI_MAJOR_M * (1 - E2)) / w ** 3;
+  // 欧拉公式：该方位上的曲率半径
+  const radius = 1 / (cosAz ** 2 / meridional + sinAz ** 2 / primeVertical);
+
+  return (distanceM: number): [latitude: number, longitude: number] => {
+    const theta = distanceM / radius;
+    const forward = radius * Math.sin(theta);
+    const down = radius * (1 - Math.cos(theta));
+    // 以出发点经度为 0 的地心坐标
+    const x = (primeVertical - down) * cosLat - forward * cosAz * sinLat;
+    const y = forward * sinAz;
+    const z = (primeVertical * (1 - E2) - down) * sinLat + forward * cosAz * cosLat;
+    // 地面点离椭球面极近，一次换算即足够精确
+    return [Math.atan2(z, Math.hypot(x, y) * (1 - E2)), longitude + Math.atan2(y, x)];
+  };
+}
