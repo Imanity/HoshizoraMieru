@@ -94,7 +94,8 @@ function SearchDialog({ onClose }: { onClose(): void }) {
     >
       <div className="palette-body">
         <input
-          type="search"
+          type="text" // search 类型会让 Esc 先清空文字，而不是关闭
+          enterKeyHint="search"
           role="combobox"
           aria-expanded={results.length > 0}
           aria-controls="search-results"
