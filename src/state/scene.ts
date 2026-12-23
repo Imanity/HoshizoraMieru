@@ -15,9 +15,11 @@ import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import type { ArchOptions } from '../core/planner/arch.ts';
 import type { Scheme } from '../core/planner/meteor-plan.ts';
 import type { Segment } from '../core/planner/segments.ts';
+import type { ElevationWindow } from '../core/terrain/elevation-map.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
+import type { Snow } from '../data/snow.ts';
 
 export interface SkyPointing {
   /** 方位角、高度角、画面长边视场，弧度 */
@@ -38,6 +40,8 @@ export interface TerrainState {
   /** 机位地面海拔；未载入时按海平面 */
   elevationM: number;
   skyline: Skyline | null;
+  /** 机位四周的高程图，用来推算积雪 */
+  surroundings: ElevationWindow[];
   /** 按实测海拔抬高的山峰数；山峰数据不可用时为 null */
   raisedPeaks: number | null;
 }
@@ -45,7 +49,7 @@ export interface TerrainState {
 /** 天空与地面 */
 export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
 /** 现场条件 */
-export type ConditionId = 'lightPollution' | 'weather' | 'meteors';
+export type ConditionId = 'lightPollution' | 'snow' | 'weather' | 'meteors';
 /** 各类标注；labels 为总开关 */
 export type AnnotationId =
   | 'compass'
@@ -70,6 +74,8 @@ export type Viewing = 'camera' | 'eye';
 /** 已存到本机的机位 */
 export interface SavedPlace extends Place {
   savedAtMs: number;
+  /** 当时积雪未能载入，其余内容完整 */
+  withoutSnow?: boolean;
 }
 
 export interface OfflineState {
@@ -143,6 +149,8 @@ export interface SceneState {
   atlas: Loadable<Atlas | null>;
   /** 手动指定的天顶亮度（SQM 读数）；null 为按图集估计 */
   skyQuality: number | null;
+  /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
+  snow: Loadable<Snow | null>;
   forecast: Loadable<Forecast | null>;
   /** 往年同期的云量，时间超出预报范围时使用 */
   climate: Loadable<PastCover | null>;
@@ -172,6 +180,7 @@ const LOADING_TERRAIN: TerrainState = {
   status: 'loading',
   elevationM: 0,
   skyline: null,
+  surroundings: [],
   raisedPeaks: null,
 };
 
@@ -195,6 +204,7 @@ export const useScene = create<SceneState>(() => ({
     comets: true,
     ground: true,
     lightPollution: true,
+    snow: true,
     weather: false,
     meteors: false,
     labels: true,
@@ -213,6 +223,7 @@ export const useScene = create<SceneState>(() => ({
   comets: { status: 'loading', items: [] },
   atlas: { status: 'loading', items: null },
   skyQuality: null,
+  snow: { status: 'loading', items: null },
   forecast: { status: 'loading', items: null },
   climate: { status: 'loading', items: null },
   meteorSpan: 'night',

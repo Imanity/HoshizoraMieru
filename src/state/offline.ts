@@ -6,14 +6,23 @@ import {
 } from '../data/offline.ts';
 import { forgetPlace, forgetUnfinished, keepPlace } from '../data/place-cache.ts';
 import { retry } from '../data/retry.ts';
+import { loadSnow } from '../data/snow.ts';
 import { loadTerrain } from '../data/terrain.ts';
 import { loadForecast } from '../data/weather.ts';
-import { type OfflineState, type Place, type SavedPlace, useScene } from './scene.ts';
+import {
+  type OfflineState,
+  type Place,
+  type SavedPlace,
+  type SceneState,
+  useScene,
+} from './scene.ts';
 import { isRecord, recall, remember } from './storage.ts';
 
 const KEY = 'hoshizora:places';
 /** 一个机位的地形、山峰与天气；实测平原 4–8 MB，山区 12–14 MB，按山区计 */
 const PLACE_BYTES = 14e6;
+/** 积雪的影像，实测 1–4 MB */
+const SNOW_BYTES = 3e6;
 /** 1 Mbps 下也能下完 */
 const SAVE_TIMEOUT_MS = 300_000;
 /** 约 6 米，大于网址中坐标的舍入误差 */
@@ -31,7 +40,7 @@ export const savedAs = (places: SavedPlace[], place: Place) =>
   places.find((saved) => isAt(saved, place)) ?? null;
 
 /** 保存一个机位还需下载的字节数，约数 */
-export const bytesToSave = async () => (await missingBytes()) + PLACE_BYTES;
+export const bytesToSave = async () => (await missingBytes()) + PLACE_BYTES + SNOW_BYTES;
 
 const isWithin = (value: unknown, limit: number) =>
   typeof value === 'number' && Math.abs(value) <= limit;
@@ -58,22 +67,58 @@ function setPlaces(places: SavedPlace[]) {
   remember(KEY, JSON.stringify(places));
 }
 
-async function download(place: Place) {
+const isSnowSettled = ({ layers, terrain, snow }: SceneState) =>
+  !layers.snow || terrain.status === 'unavailable' || snow.status !== 'loading';
+
+/** 画面也在载入这里的积雪时，等它载完便可直接取用，不必同时下载两遍。 */
+function untilSnowSettles(signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (isSnowSettled(useScene.getState())) return resolve();
+    const unsubscribe = useScene.subscribe((state) => {
+      if (!isSnowSettled(state)) return;
+      unsubscribe();
+      resolve();
+    });
+    signal.addEventListener(
+      'abort',
+      () => {
+        unsubscribe();
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+}
+
+async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   const appBytes = await missingBytes();
-  const report = (doneBytes: number) => update({ progress: doneBytes / (appBytes + PLACE_BYTES) });
+  const total = appBytes + PLACE_BYTES + SNOW_BYTES;
+  const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
-  return keepPlace(place, async (keepIn) => {
+  let withoutSnow = false;
+  const savedAtMs = await keepPlace(place, async (keepIn) => {
     const keepTerrain = async () => {
       const terrain = await loadTerrain({ ...place, keepIn }, signal, (fraction) =>
         report(appBytes + fraction * PLACE_BYTES),
       );
       if (terrain.raisedPeaks === null) throw new Error('山峰数据未能载入');
+      return terrain;
     };
     // 依次进行：一项失败时，没有另一项还在写入。重试时已留存的瓦片不会重新下载
     await retry(() => loadForecast(place, signal, keepIn), signal);
-    await retry(keepTerrain, signal);
+    const terrain = await retry(keepTerrain, signal);
+    const period = { kind: 'latest' } as const;
+    try {
+      await untilSnowSettles(signal);
+      await loadSnow({ ...place, ...terrain, period, keepIn }, signal);
+    } catch (error) {
+      // 影像目录是第三方的公益服务，不因它停用而让出行前无法保存
+      console.warn('积雪未能保存', error);
+      withoutSnow = true;
+    }
   });
+  return { savedAtMs, withoutSnow };
 }
 
 /** 保存当前机位，供没有网络时使用；已保存的则更新。 */
@@ -87,9 +132,9 @@ export async function saveCurrentPlace() {
   try {
     // 请浏览器不要在空间紧张时清除；未获准也可以继续
     await navigator.storage.persist();
-    const savedAtMs = await download(target);
-    const others = useScene.getState().offline.places.filter((saved) => !isAt(saved, place));
-    setPlaces([...others, { ...target, savedAtMs }]);
+    const saved = await download(target);
+    const others = useScene.getState().offline.places.filter((other) => !isAt(other, place));
+    setPlaces([...others, { ...target, ...saved }]);
   } catch (error) {
     console.warn('机位未能保存', error);
     update({ failed: true });

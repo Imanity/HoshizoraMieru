@@ -1,5 +1,12 @@
 import { ElevationGrid, type Peak, type TileLoader } from './elevation-grid.ts';
-import { metersPerPixel, TERRAIN_TILE_SIZE as SIZE, toPixel } from './mercator.ts';
+import {
+  type MapWindow,
+  metersPerPixel,
+  TERRAIN_TILE_SIZE as SIZE,
+  toPixel,
+  windowAround,
+  windowAxes,
+} from './mercator.ts';
 import {
   computeSkyline,
   type ElevationLevel,
@@ -17,6 +24,18 @@ const EYE_HEIGHT_M = 2;
 const AZIMUTH_COUNT = 3600;
 /** 死海湖岸；更低的数值是海底地形 */
 const LOWEST_LAND_M = -430;
+
+/**
+ * 判断积雪所用的三幅高程图，由近到远逐幅放粗，间距与卫星影像的各级分辨率一致。
+ * 更远的山大多已融入空气透视。
+ */
+export const EXTENTS = [
+  { radiusM: 6_000, spacingM: 20 },
+  { radiusM: 24_000, spacingM: 80 },
+  { radiusM: 160_000, spacingM: 320 },
+];
+/** 其中用来分析雪线的一幅：范围足以包含各种海拔与坡向，又不至于跨越不同的气候 */
+export const REGION = 1;
 
 /** 由近到远逐级放粗，使各处的角分辨率大致相同。 */
 function rings(latitude: number) {
@@ -48,12 +67,47 @@ function touchesRing(dx: number, dy: number, from: number, to: number) {
   return near <= to && far >= from;
 }
 
+/** 一幅高程图，逐行排列，单位为米 */
+export interface ElevationWindow extends MapWindow {
+  spacingM: number;
+  heights: Int16Array;
+}
+
 export interface Terrain {
   /** 机位地面海拔，米 */
   elevationM: number;
   skyline: Skyline;
+  /** 机位四周的高程图，由近到远 */
+  surroundings: ElevationWindow[];
   /** 按实测海拔抬高的山峰数；山峰数据不可用时为 null */
   raisedPeaks: number | null;
+}
+
+/** 由各级高程数据绘制一幅高程图，每格取覆盖它的最精细的一级。 */
+function drawElevations(
+  latitude: number,
+  longitude: number,
+  { radiusM, spacingM }: (typeof EXTENTS)[number],
+  levels: ElevationLevel[],
+): ElevationWindow {
+  const window = windowAround(latitude, longitude, radiusM, spacingM);
+  const { longitudes, latitudes } = windowAxes(window);
+  const { size } = window;
+  const heights = new Int16Array(size * size);
+  latitudes.forEach((lat, y) => {
+    longitudes.forEach((lon, x) => {
+      const distance = Math.hypot(x - size / 2, y - size / 2) * spacingM;
+      for (const { toM, sample } of levels) {
+        // 墨卡托比例随纬度略有变化，留出余量
+        if (distance > 1.2 * toM) continue;
+        const elevationM = sample(lat, lon);
+        if (Number.isNaN(elevationM)) continue;
+        heights[y * size + x] = Math.round(elevationM);
+        return;
+      }
+    });
+  });
+  return { ...window, spacingM, heights };
 }
 
 /**
@@ -105,5 +159,8 @@ export async function surveyTerrain(
   }));
   const viewpoint = { latitude, longitude, eyeElevationM: elevationM + EYE_HEIGHT_M };
   const skyline = computeSkyline(viewpoint, elevationLevels, AZIMUTH_COUNT);
-  return { elevationM, skyline, raisedPeaks };
+  const surroundings = EXTENTS.map((extent) =>
+    drawElevations(latitude, longitude, extent, elevationLevels),
+  );
+  return { elevationM, skyline, surroundings, raisedPeaks };
 }

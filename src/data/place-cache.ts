@@ -10,7 +10,7 @@ const LOADED_AT = 'x-loaded-at';
 export const KEPT_MARGIN_M = 2_000;
 /** 在这个距离内可以借用已保存机位的天气；预报的网格约 10 km */
 const NEARBY_M = 5_000;
-/** 已有留存的内容时，不为更新等太久：野外常有「有信号但不通」的情况 */
+/** 已有留存的内容时，不为更新等太久：野外常有「有信号但不通」的情况。分多次下载的内容可以另定 */
 const PATIENCE_MS = 5_000;
 /** 保存通常几秒到一两分钟，这么久还没有完成便是中断了 */
 const ABANDONED_MS = 600_000;
@@ -46,8 +46,8 @@ async function findKept(key: string, near?: Point) {
   return null;
 }
 
-/** 记下载入时间，以便界面说明内容有多旧 */
-async function stamp(response: Response) {
+/** 记下载入时间，以便判断内容有多旧 */
+export async function stamp(response: Response) {
   const headers = { [LOADED_AT]: String(Date.now()) };
   return new Response(await response.blob(), { status: response.status, headers });
 }
@@ -75,6 +75,7 @@ export async function latestFirst(
   near: Point,
   request: () => Promise<Response>,
   keepIn?: string,
+  patienceMs = PATIENCE_MS,
 ) {
   const kept = await findKept(key, near);
   if (keepIn || !kept) {
@@ -84,7 +85,7 @@ export async function latestFirst(
   }
   try {
     const expired = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error('等待超时')), PATIENCE_MS);
+      setTimeout(() => reject(new Error('等待超时')), patienceMs);
     });
     const response = await stamp(await Promise.race([request(), expired]));
     await keep(kept.name, key, response);

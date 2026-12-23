@@ -1,6 +1,6 @@
 /** WGS-84 椭球 */
-const SEMI_MAJOR_M = 6_378_137;
-const FLATTENING = 1 / 298.257223563;
+export const SEMI_MAJOR_M = 6_378_137;
+export const FLATTENING = 1 / 298.257223563;
 const E2 = FLATTENING * (2 - FLATTENING);
 
 /**

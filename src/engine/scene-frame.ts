@@ -22,7 +22,12 @@ import {
   type SkyState,
   skyStateAt,
 } from '../core/photometry/sky-state.ts';
-import { flatSkyline, type Skyline, skylineAltitude } from '../core/terrain/skyline.ts';
+import {
+  flatSkyline,
+  groundIndexAt,
+  type Skyline,
+  skylineAltitude,
+} from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import { skyglowOf } from '../state/light-pollution.ts';
 import { cameraOf } from '../state/meteor-plan.ts';
@@ -36,6 +41,7 @@ import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoi
 const PLAIN = flatSkyline(0, 2);
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
 const GROUND_ALBEDO = 0.15;
+const SNOW_ALBEDO = 0.8;
 
 const computeSky = (
   timeMs: number,
@@ -90,7 +96,12 @@ const PLANET_SPOT = 0.005;
 const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
 
 /** 画面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
-function meter({ bodies, celestial, sky, lighting }: SkyState, view: ViewFrame) {
+function meter(
+  { bodies, celestial, sky, lighting }: SkyState,
+  view: ViewFrame,
+  skyline: Skyline,
+  snow: Uint8Array | null,
+) {
   const { forward, right, up, fov } = view;
   const disc = ({ apparent, magnitude, angularRadius }: SkyBody, phase = 1) => ({
     luminance: fullDiscLuminance(magnitude, angularRadius, phase),
@@ -106,8 +117,10 @@ function meter({ bodies, celestial, sky, lighting }: SkyState, view: ViewFrame) 
         (conditions) => skyLuminance(direction, conditions)[1],
       ),
     );
-    // 白天的地面可能比天空亮；夜里的地面很暗，不应因此增加曝光
-    return height < 0 ? Math.max(luminance, groundLuminance(lighting)) : luminance;
+    // 白天的地面、月光下的雪可能比天空亮；其余时候地面很暗，不应因此增加曝光
+    const ground = groundIndexAt(skyline, ...toHorizontal(normalize([east, north, height])));
+    if (ground === null) return luminance;
+    return Math.max(luminance, groundLuminance(lighting, (snow?.[ground] ?? 0) / 255));
   });
   const cores = SHOWPIECES.map(({ center, core: { angularRadius, luminance } }) => ({
     luminance: luminance + scene[0],
@@ -126,9 +139,11 @@ function meter({ bodies, celestial, sky, lighting }: SkyState, view: ViewFrame) 
   );
 }
 
-/** 地面的平均亮度，阳光按 60° 入射角计 */
-const groundLuminance = ({ skylight, sunlight }: Lighting) =>
-  (GROUND_ALBEDO * (skylight[1] + sunlight[1] / 2)) / Math.PI;
+/** 地面的平均亮度，日光与月光按 60° 入射角计；snow 为被雪覆盖的比例 */
+const groundLuminance = ({ skylight, sunlight, moonlight }: Lighting, snow: number) =>
+  ((GROUND_ALBEDO + snow * (SNOW_ALBEDO - GROUND_ALBEDO)) *
+    (skylight[1] + (sunlight[1] + moonlight[1]) / 2)) /
+  Math.PI;
 
 /** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
 function clearance({ apparent, angularRadius }: SkyBody, skyline: Skyline) {
@@ -181,7 +196,8 @@ export function createFrameBuilder() {
     const { viewpoint, moving } = transition(state, canvas, now);
     const view = viewFrom(viewpoint, canvas);
     const skyline = terrain.skyline ?? PLAIN;
-    const luminance = meter(sky, view);
+    const snow = (layers.snow && state.snow.items?.cover) || null;
+    const luminance = meter(sky, view, skyline, snow);
     const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
     return {
       ...sky,
@@ -192,6 +208,7 @@ export function createFrameBuilder() {
       destination: destination && goalOf(viewpoint, destination, canvas),
       shots: state.framing ? shotsIn(state, viewpoint.finder) : null,
       skyline,
+      snow,
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,
       cameraBody,

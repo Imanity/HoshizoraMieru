@@ -23,6 +23,16 @@ export const WEATHER_CREDIT = {
     'Weather data by Open-Meteo.com. Contains Copernicus Atmosphere Monitoring Service information. Generated using Copernicus Climate Change Service information.',
 };
 
+/** 显示积雪的地方都要注明 */
+export const SNOW_CREDIT = {
+  use: '积雪',
+  name: 'Copernicus Sentinel-2，欧盟与 ESA；Element 84 与 AWS 提供存档',
+  url: 'https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice',
+  terms: '开放数据，须按年份署名',
+  changes: '取地物分类中的积雪，由多日影像拼成；云与阴影遮住的部分为推算',
+  statement: 'Contains modified Copernicus Sentinel data [2018–present].',
+};
+
 export const CREDITS: { title: string; credits: Credit[] }[] = [
   {
     title: '星空影像',
@@ -148,6 +158,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         terms: '各依原许可证，见链接中的清单',
         changes: '峰顶按 OpenStreetMap 的海拔抬高',
       },
+      SNOW_CREDIT,
       {
         use: '地图、山峰与地名',
         name: '© OpenStreetMap 贡献者',

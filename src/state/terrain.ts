@@ -16,7 +16,13 @@ export function runTerrain() {
       if (signal.aborted) return;
       console.warn('地形载入失败，退回平地', error);
       useScene.setState({
-        terrain: { status: 'unavailable', elevationM: 0, skyline: null, raisedPeaks: null },
+        terrain: {
+          status: 'unavailable',
+          elevationM: 0,
+          skyline: null,
+          surroundings: [],
+          raisedPeaks: null,
+        },
       });
     }
   };

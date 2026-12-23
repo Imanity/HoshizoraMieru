@@ -3,7 +3,9 @@ import { RAD } from '../core/math/vec3.ts';
 import {
   formatAzimuth,
   formatCoordinates,
+  formatDates,
   formatDuration,
+  formatElevation,
   formatRange,
   parseCoordinates,
 } from './format.ts';
@@ -20,6 +22,18 @@ it.each([
   [3900, '1 小时 5 分'],
 ])('时长 %d 秒写作 %s', (seconds, expected) => {
   expect(formatDuration(seconds)).toBe(expected);
+});
+
+it('日期范围不重复写年份', () => {
+  const [november, december] = [Date.UTC(2026, 10, 14), Date.UTC(2026, 11, 19)];
+  expect(formatDates(november, december)).toBe('2026/11/14 至 12/19');
+  expect(formatDates(december, december)).toBe('2026/12/19');
+  expect(formatDates(december, Date.UTC(2027, 0, 3))).toBe('2026/12/19 至 2027/1/3');
+});
+
+it('推算的海拔取到 50 m', () => {
+  expect(formatElevation(3904)).toBe('3,900 m');
+  expect(formatElevation(982)).toBe('1,000 m');
 });
 
 it('坐标带半球字母', () => {

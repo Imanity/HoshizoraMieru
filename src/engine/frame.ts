@@ -89,6 +89,8 @@ export interface FrameState {
   panels: Box[];
   lighting: Lighting;
   skyline: Skyline;
+  /** 浮雕各像素被雪覆盖的比例，0–255；不显示积雪时为 null */
+  snow: Uint8Array | null;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];
   viewing: Viewing;

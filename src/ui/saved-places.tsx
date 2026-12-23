@@ -54,6 +54,7 @@ function SavingNote() {
     return (
       <>
         {formatMoment(current.savedAtMs)} 保存，没有网络也能使用。
+        {current.withoutSnow && '其中积雪未能载入。'}
         {online && (
           <button type="button" className="text-button" onClick={saveCurrentPlace}>
             更新
@@ -63,7 +64,7 @@ function SavingNote() {
     );
   if (!online)
     return places.length > 0
-      ? '没有网络，只有已保存的机位及其两公里内有山脊线与天气预报。'
+      ? '没有网络，只有已保存的机位及其两公里内有山脊线、积雪与天气预报。'
       : '没有网络，也没有保存过的机位，山脊线与天气预报暂不可用。';
   return <SizeNote />;
 }
@@ -77,7 +78,7 @@ function SizeNote() {
   return (
     <>
       {bytes !== null && `约需下载 ${Math.round(bytes / 1e6)} MB，`}
-      之后没有网络也能看这里的星空、山脊线与天气预报。
+      之后没有网络也能看这里的星空、山脊线、积雪与天气预报。
       {isSafariTab &&
         'Safari 会清除七天没有打开的网站，请先「添加到主屏幕」，再从主屏幕打开并保存。'}
     </>

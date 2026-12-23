@@ -6,7 +6,10 @@ import {
   GLSL3,
   LinearFilter,
   Mesh,
+  type PixelFormat,
+  RedFormat,
   RepeatWrapping,
+  RGBAFormat,
   ShaderMaterial,
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
@@ -51,8 +54,9 @@ function createGeometry({ azimuthCount, foot, top }: Skyline) {
   return geometry;
 }
 
-function createReliefTexture({ azimuthCount, relief }: Skyline) {
-  const texture = new DataTexture(relief, azimuthCount, RELIEF_ROWS);
+/** 与浮雕逐像素对应的贴图 */
+function createTexture(data: Uint8Array, azimuthCount: number, format: PixelFormat) {
+  const texture = new DataTexture(data, azimuthCount, RELIEF_ROWS, format);
   texture.wrapS = RepeatWrapping;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
@@ -60,11 +64,14 @@ function createReliefTexture({ azimuthCount, relief }: Skyline) {
   return texture;
 }
 
-/** 真实地形：天际线由网格给出，坡面明暗与空气透视由浮雕纹理给出。 */
+const noSnow = () => new DataTexture(new Uint8Array(1), 1, 1, RedFormat);
+
+/** 真实地形：天际线由网格给出，坡面明暗、积雪与空气透视由贴图给出。 */
 export class GroundLayer implements SkyLayer {
   readonly pass = 'celestial';
   readonly object: Mesh<BufferGeometry, ShaderMaterial>;
   private skyline: Skyline | null = null;
+  private snow: Uint8Array | null = null;
 
   constructor(shared: SkyUniforms) {
     const material = new ShaderMaterial({
@@ -75,7 +82,7 @@ export class GroundLayer implements SkyLayer {
       },
       vertexShader,
       fragmentShader: `${GLSL.skyBrightness}\n${fragmentShader}`,
-      uniforms: { ...shared, relief: { value: null } },
+      uniforms: { ...shared, relief: { value: null }, snow: { value: noSnow() } },
       side: DoubleSide,
       transparent: true, // 与其他图层一起按 renderOrder 排序
       depthTest: false,
@@ -86,13 +93,20 @@ export class GroundLayer implements SkyLayer {
     this.object.renderOrder = RENDER_ORDER.ground;
   }
 
-  update({ skyline, layers }: FrameState) {
+  update({ skyline, snow, layers }: FrameState) {
+    const { uniforms } = this.object.material;
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
       this.disposeTerrain();
       this.skyline = skyline;
       this.object.geometry = createGeometry(skyline);
-      this.object.material.uniforms.relief.value = createReliefTexture(skyline);
+      uniforms.relief.value = createTexture(skyline.relief, skyline.azimuthCount, RGBAFormat);
+    }
+    if (snow !== this.snow) {
+      uniforms.snow.value.dispose();
+      this.snow = snow;
+      uniforms.snow.value = snow ? createTexture(snow, skyline.azimuthCount, RedFormat) : noSnow();
+      uniforms.snow.value.needsUpdate = true;
     }
     return false;
   }
@@ -104,6 +118,7 @@ export class GroundLayer implements SkyLayer {
 
   dispose() {
     this.disposeTerrain();
+    this.object.material.uniforms.snow.value.dispose();
     this.object.material.dispose();
   }
 }

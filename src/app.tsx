@@ -5,6 +5,7 @@ import { runLightPollution } from './state/light-pollution.ts';
 import { runOffline } from './state/offline.ts';
 import { restoreCameras, saveCameras } from './state/plan-storage.ts';
 import { runSkyObjects } from './state/sky-objects.ts';
+import { runSnow } from './state/snow.ts';
 import { runTerrain } from './state/terrain.ts';
 import { syncUrl } from './state/url.ts';
 import { runWeather } from './state/weather.ts';
@@ -50,6 +51,7 @@ export function App() {
       saveCameras(),
       runClock(),
       runTerrain(),
+      runSnow(),
       runLightPollution(),
       runWeather(),
       runSkyObjects(),

@@ -6,6 +6,10 @@ class FakeCache {
     return this.entries.get(key)?.clone();
   }
   async put(key: string, response: Response) {
+    // 与浏览器一致：键按网址解析，只接受 http(s)
+    const { protocol } = new URL(key, 'https://example.test');
+    if (!protocol.startsWith('http'))
+      throw new TypeError(`Request scheme '${protocol}' is unsupported`);
     this.entries.set(key, response);
   }
   async delete(key: string) {

@@ -5,6 +5,7 @@ import { setPlace, useScene } from '../state/scene.ts';
 import { formatCoordinates, parseCoordinates } from './format.ts';
 import { Icon } from './icons.tsx';
 import { SavedPlaces } from './saved-places.tsx';
+import { SnowReport } from './snow-report.tsx';
 
 // 地图库体积较大，打开面板时才载入
 const PlaceMap = lazy(() => import('./place-map.tsx'));
@@ -40,6 +41,7 @@ export function PlacePanel() {
             <PlaceMap />
           </Suspense>
           <PeakNote />
+          <SnowNote />
           <button
             type="button"
             className="icon-button close"
@@ -72,6 +74,10 @@ function PeakNote() {
         : `四周 ${raisedPeaks} 座峰顶已按 OpenStreetMap 的海拔抬高，峰顶形状为推测。`}
     </p>
   );
+}
+
+function SnowNote() {
+  return useScene((s) => s.layers.snow) && <SnowReport />;
 }
 
 function PlaceSearch() {

@@ -20,6 +20,21 @@ export const formatMoment = (timeMs: number) =>
     minute: '2-digit',
   });
 
+/** UTC 日期范围，如 2026/11/14 至 12/19；跨年时两端都写年份 */
+export function formatDates(fromMs: number, toMs: number) {
+  const [from, to] = [fromMs, toMs].map((timeMs) => {
+    const date = new Date(timeMs);
+    return { year: date.getUTCFullYear(), day: `${date.getUTCMonth() + 1}/${date.getUTCDate()}` };
+  });
+  const start = `${from.year}/${from.day}`;
+  if (fromMs === toMs) return start;
+  return `${start} 至 ${from.year === to.year ? '' : `${to.year}/`}${to.day}`;
+}
+
+/** 推算出的海拔，取到 50 m：更细的位数没有意义 */
+export const formatElevation = (elevationM: number) =>
+  `${(Math.round(elevationM / 50) * 50).toLocaleString('zh-CN')} m`;
+
 export const formatPercent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /** 粗略的范围，保留两位有效数字，例如 120–300；上下限相同时只写一个数 */

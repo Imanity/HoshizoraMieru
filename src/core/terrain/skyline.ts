@@ -20,7 +20,7 @@ export interface Skyline {
   top: Float32Array;
   /**
    * 地表浮雕，[RELIEF_ROWS × 方位 × RGBA]，首行为 foot，末行为 top，其间均匀取样：
-   * R、G 为法线的东、北分量（−1..1 → 0..255），B 为距离的对数（见 encodeDistance），A 未使用。
+   * R、G 为法线的东、北分量（−1..1 → 0..255），B 为距离的对数，A 为 B 舍入掉的部分（见 encodeDistance）。
    */
   relief: Uint8Array;
 }
@@ -51,8 +51,16 @@ export function apparentAltitude(eyeElevationM: number, elevationM: number, dist
 }
 
 const encodeSigned = (value: number) => Math.round((value * 0.5 + 0.5) * 255);
-const encodeDistance = (distanceM: number) =>
-  Math.round((255 * Math.log(distanceM / NEAREST_M)) / Math.log(FARTHEST_M / NEAREST_M));
+const LOG_RANGE = Math.log(FARTHEST_M / NEAREST_M);
+
+/** 着色只需要第一个字节，误差约 1.6%；定位地面点还要第二个，误差在万分之一以内 */
+function encodeDistance(distanceM: number) {
+  const code = (255 * Math.log(distanceM / NEAREST_M)) / LOG_RANGE;
+  const coarse = Math.round(code);
+  return [coarse, Math.round((code - coarse + 0.5) * 255)];
+}
+const decodeDistance = (coarse: number, fine: number) =>
+  NEAREST_M * Math.exp(((coarse + fine / 255 - 0.5) / 255) * LOG_RANGE);
 
 interface Step {
   distance: number;
@@ -114,7 +122,7 @@ export function computeSkyline(
     top[a] = highest;
 
     let v = 0;
-    let texel = [0, 0, 0];
+    let texel = [0, 0, 0, 0];
     for (let row = 0, last = -1; row < RELIEF_ROWS; row++) {
       // 不能用 foot：它舍入为单精度后可能略高于首点，使首行错取到远处
       const altitude = altitudes[0] + (row / (RELIEF_ROWS - 1)) * (highest - altitudes[0]);
@@ -122,13 +130,29 @@ export function computeSkyline(
       if (v !== last) {
         const { distance, level } = steps[visible[v]];
         const [east, north] = surfaceNormal(level, ...track(distance));
-        texel = [encodeSigned(east), encodeSigned(north), encodeDistance(distance)];
+        texel = [encodeSigned(east), encodeSigned(north), ...encodeDistance(distance)];
         last = v;
       }
       relief.set(texel, (row * azimuthCount + a) * 4);
     }
   }
   return { azimuthCount, foot, top, relief };
+}
+
+/** 逐一访问浮雕各像素对应的地面点，index 为像素序号。同一方位上相邻像素可能是同一点。 */
+export function visitGround(
+  { azimuthCount, relief }: Skyline,
+  viewpoint: Pick<Viewpoint, 'latitude' | 'longitude'>,
+  visit: (index: number, distanceM: number, latitude: number, longitude: number) => void,
+) {
+  for (let a = 0; a < azimuthCount; a++) {
+    const track = groundTrack(viewpoint, (2 * Math.PI * a) / azimuthCount);
+    for (let row = 0; row < RELIEF_ROWS; row++) {
+      const index = row * azimuthCount + a;
+      const distanceM = decodeDistance(relief[index * 4 + 2], relief[index * 4 + 3]);
+      visit(index, distanceM, ...track(distanceM));
+    }
+  }
 }
 
 /** 无高程数据时的平地。 */
@@ -138,6 +162,15 @@ export const flatSkyline = (elevationM: number, eyeHeightM: number) =>
     [{ fromM: NEAREST_M, toM: FARTHEST_M, spacingM: 2000, sample: () => elevationM }],
     120,
   );
+
+/** 某方向上看到的地面在浮雕中的像素序号；在天际线以上时为 null。 */
+export function groundIndexAt(skyline: Skyline, azimuth: number, altitude: number) {
+  const { azimuthCount, foot, top } = skyline;
+  const a = Math.floor(((azimuth / (2 * Math.PI)) % 1) * azimuthCount);
+  if (altitude > top[a]) return null;
+  const height = Math.max(0, altitude - foot[a]) / (top[a] - foot[a] || 1);
+  return Math.round(height * (RELIEF_ROWS - 1)) * azimuthCount + a;
+}
 
 /** 某方位的天际线视高度，弧度。 */
 export function skylineAltitude({ azimuthCount, top }: Skyline, azimuth: number) {
