@@ -19,6 +19,8 @@ export interface Weather {
 export interface Forecast {
   startMs: number;
   hours: Weather[];
+  /** 下载的时间；没有网络时可能是几天前 */
+  loadedAtMs: number;
 }
 
 type Series = (number | null)[];
@@ -39,7 +41,11 @@ function hourlyDrift(speed: number, fromDegrees: number): Horizontal {
 }
 
 /** 解析预报；末尾缺少云量的几小时舍去。空气质量取自另一接口，可以缺失。 */
-export function parseForecast(weather: ForecastReply, air: ForecastReply | null): Forecast {
+export function parseForecast(
+  weather: ForecastReply,
+  air: ForecastReply | null,
+  loadedAtMs: number,
+): Forecast {
   const { hourly } = weather;
   const end = hourly.time.findIndex((_, i) => COVER_FIELDS.some((id) => hourly[id][i] === null));
   const times = hourly.time.slice(0, end < 0 ? undefined : end);
@@ -65,7 +71,7 @@ export function parseForecast(weather: ForecastReply, air: ForecastReply | null)
       aerosolDepth: depths.get(time) ?? null,
     };
   });
-  return { startMs: times[0] * 1000, hours };
+  return { startMs: times[0] * 1000, hours, loadedAtMs };
 }
 
 /** 各层随机重叠时的总云量 */

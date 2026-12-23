@@ -22,7 +22,7 @@ const weather: ForecastReply = {
 const air: ForecastReply = { hourly: { time, aerosol_optical_depth: [0.1, 0.3, null, null] } };
 
 it('逐时数据之间线性插值，云随风移动', () => {
-  const at = weatherAt(parseForecast(weather, air), START_S * 1000 + HOUR_MS / 2);
+  const at = weatherAt(parseForecast(weather, air, 0), START_S * 1000 + HOUR_MS / 2);
   expect(at?.cover[0]).toBeCloseTo(0.5);
   expect(at?.cover[1]).toBeCloseTo(0.2);
   expect(at?.visibilityM).toBeCloseTo(15000);
@@ -33,14 +33,14 @@ it('逐时数据之间线性插值，云随风移动', () => {
 });
 
 it('末尾没有云量的时段与预报之外都没有结果', () => {
-  const forecast = parseForecast(weather, air);
+  const forecast = parseForecast(weather, air, 0);
   expect(weatherAt(forecast, START_S * 1000 - 1)).toBeNull();
   expect(weatherAt(forecast, START_S * 1000 + 2 * HOUR_MS)?.cover[0]).toBeCloseTo(0.5);
   expect(weatherAt(forecast, START_S * 1000 + 2.5 * HOUR_MS)).toBeNull();
 });
 
 it('缺少的气溶胶与能见度保持为空，不以别的数值代替', () => {
-  const forecast = parseForecast(weather, null);
+  const forecast = parseForecast(weather, null, 0);
   expect(weatherAt(forecast, START_S * 1000)?.aerosolDepth).toBeNull();
   expect(weatherAt(forecast, START_S * 1000 + 1.5 * HOUR_MS)?.visibilityM).toBeNull();
 });

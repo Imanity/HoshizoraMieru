@@ -56,12 +56,16 @@ export interface Terrain {
   raisedPeaks: number | null;
 }
 
-/** 载入机位四周的高程，用已知山峰修正后计算天际线。 */
+/**
+ * 载入机位四周的高程，用已知山峰修正后计算天际线。
+ * marginM 为多载入的宽度：保存供离线使用时，在这个范围内移动机位也不缺瓦片。
+ */
 export async function surveyTerrain(
   latitude: number,
   longitude: number,
   loader: TileLoader,
   peaks: Promise<Peak[] | null>,
+  marginM = 0,
 ): Promise<Terrain> {
   const levels = rings(latitude).map((ring) => ({ ...ring, grid: new ElevationGrid(ring.zoom) }));
   await Promise.all(
@@ -70,8 +74,8 @@ export async function surveyTerrain(
       // 墨卡托比例随纬度变化，两侧留出余量；另加 2 像素供双线性插值。最近一级还要覆盖机位自身
       const [narrow, wide] = scaleRange(latitude, toM);
       const [from, to] = [
-        i === 0 ? 0 : (narrow * fromM) / spacingM - 2,
-        (wide * toM) / spacingM + 2,
+        i === 0 ? 0 : (narrow * fromM - marginM) / spacingM - 2,
+        (wide * toM + marginM) / spacingM + 2,
       ];
       const [tx, ty] = [Math.floor(cx / SIZE), Math.floor(cy / SIZE)];
       const reach = Math.ceil(to / SIZE);

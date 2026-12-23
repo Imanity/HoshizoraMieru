@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
 import { useScene } from './scene.ts';
-import { formatHash, parseHash } from './url.ts';
+import { formatHash, parseHash, resumeFrom } from './url.ts';
 
 const scene = {
   ...useScene.getState(),
@@ -29,5 +29,27 @@ describe('网址中的场景', () => {
   it('忽略缺失或越界的字段', () => {
     expect(parseHash('')).toEqual({});
     expect(parseHash('#lat=95&lon=10&t=abc&az=10&alt=20')).toEqual({});
+  });
+});
+
+describe('从上次离开的地方继续', () => {
+  const now = Date.UTC(2027, 7, 13, 6);
+  const resume = (session: string) =>
+    Object.fromEntries(new URLSearchParams(resumeFrom(session, now).slice(1)));
+
+  it('只看天空时保留机位，不停在过去的时间', () => {
+    expect(resume('#lat=31&lon=103&t=2027-08-13T05:00Z')).toEqual({ lat: '31', lon: '103' });
+  });
+
+  it('尚未结束的计划连同时间一起保留', () => {
+    const plan = '#lat=31&t=2027-08-12T20:00Z&plan=meteors&seg=p_2030_2105';
+    expect(resume(plan)).toEqual(Object.fromEntries(new URLSearchParams(plan.slice(1))));
+  });
+
+  it('过期的计划只保留构图，不套用到另一夜', () => {
+    expect(resume('#t=2027-08-01T20:00Z&plan=meteors&f=24&seg=p_2030_2105')).toEqual({
+      plan: 'meteors',
+      f: '24',
+    });
   });
 });

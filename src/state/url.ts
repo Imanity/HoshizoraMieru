@@ -2,9 +2,13 @@ import { nextDarkTime } from '../core/astro/night.ts';
 import { RAD } from '../core/math/vec3.ts';
 import { addPlan, applyPlan } from './plan-url.ts';
 import { type Place, type SceneState, setPlace, siteOf, useScene } from './scene.ts';
+import { recall, remember } from './storage.ts';
 
 /** 连续操作结束后再写入，浏览器会限制过于频繁的历史记录更新 */
 const WRITE_DELAY_MS = 400;
+const SESSION_KEY = 'hoshizora:session';
+/** 拍摄计划的时间过去这么久后，不再停留在那一夜 */
+const PLAN_EXPIRES_MS = 12 * 3_600_000;
 
 const degrees = (radians: number, digits: number) => (radians / RAD).toFixed(digits);
 
@@ -77,20 +81,37 @@ function applyHash() {
   return rest;
 }
 
+/**
+ * 上次离开时的网址片段 → 这次打开的起点。从主屏幕打开时没有网址参数，机位与计划由此恢复。
+ * 时间只为尚未结束的计划保留，否则会停在过去的某一夜。
+ */
+export function resumeFrom(session: string, nowMs: number) {
+  const parameters = new URLSearchParams(session.replace(/^#/, ''));
+  const planned = parameters.has('plan') && Date.parse(parameters.get('t') ?? '');
+  if (!planned || planned < nowMs - PLAN_EXPIRES_MS)
+    for (const key of ['t', 'seg']) parameters.delete(key);
+  return `#${parameters}`;
+}
+
 /** 由网址恢复场景，并让网址跟随场景变化；返回停止函数。没有指定时间时，从当晚天黑开始。 */
 export function syncUrl() {
+  const session = recall(SESSION_KEY);
+  if (session && location.hash.length <= 1)
+    history.replaceState(null, '', resumeFrom(session, Date.now()));
   if (applyHash().timeMs === undefined) {
     const state = useScene.getState();
     useScene.setState({ timeMs: nextDarkTime(Date.now(), siteOf(state)) });
   }
+  remember(SESSION_KEY, formatHash(useScene.getState()));
   let timer = 0;
   const unsubscribe = useScene.subscribe((state, previous) => {
     if (WRITTEN.every((key) => state[key] === previous[key])) return;
     window.clearTimeout(timer);
-    timer = window.setTimeout(
-      () => history.replaceState(null, '', formatHash(useScene.getState())),
-      WRITE_DELAY_MS,
-    );
+    timer = window.setTimeout(() => {
+      const hash = formatHash(useScene.getState());
+      history.replaceState(null, '', hash);
+      remember(SESSION_KEY, hash);
+    }, WRITE_DELAY_MS);
   });
   window.addEventListener('hashchange', applyHash);
   return () => {

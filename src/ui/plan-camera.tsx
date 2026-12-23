@@ -11,9 +11,8 @@ import { cameraOf } from '../state/meteor-plan.ts';
 import { changeCamera, changePlan, FOCAL_LENGTH_RANGE_MM } from '../state/plan.ts';
 import { useScene } from '../state/scene.ts';
 import { ApertureChoice, changeSettings, SHUTTER_S, ShutterChoice } from './camera-settings.tsx';
-import { Choice, NumberField, Segmented } from './controls.tsx';
+import { Choice, NumberField, SavedItem, Segmented } from './controls.tsx';
 import { FORMATS, formatCamera, formatDegrees, formatOf, formatShutter } from './format.ts';
-import { Icon } from './icons.tsx';
 
 const CUSTOM = '自定义';
 const MEGAPIXELS = [12, 16, 20, 24, 26, 32, 45, 61, 100];
@@ -147,26 +146,15 @@ function SavedCameras({ camera }: { camera: CameraSetup }) {
   return (
     <fieldset className="toggles" aria-label="常用组合">
       {saved.map((other) => (
-        <span key={`${formatCamera(other)} ${other.sensor.megapixels}`} className="saved">
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={isSame(other, camera)}
-            onClick={() => changeCamera(other)}
-          >
-            {formatCamera(other)}
-          </button>
-          <button
-            type="button"
-            className="remove"
-            aria-label={`删除 ${formatCamera(other)}`}
-            onClick={() =>
-              useScene.setState({ savedCameras: saved.filter((item) => item !== other) })
-            }
-          >
-            <Icon name="close" />
-          </button>
-        </span>
+        <SavedItem
+          key={`${formatCamera(other)} ${other.sensor.megapixels}`}
+          label={formatCamera(other)}
+          active={isSame(other, camera)}
+          onChoose={() => changeCamera(other)}
+          onRemove={() =>
+            useScene.setState({ savedCameras: saved.filter((item) => item !== other) })
+          }
+        />
       ))}
       {!isSaved && (
         <button

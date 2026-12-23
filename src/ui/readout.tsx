@@ -1,5 +1,6 @@
 import { type SceneState, useScene } from '../state/scene.ts';
 import { formatAzimuth, formatDegrees, formatFov } from './format.ts';
+import { useOnline } from './online.ts';
 
 /** 夜空还缺什么；重要的先说 */
 function loadingNote({ sources, survey }: SceneState) {
@@ -14,7 +15,8 @@ function loadingNote({ sources, survey }: SceneState) {
 /** 视线方向与视场。 */
 export function Readout() {
   const { azimuth, altitude, fov } = useScene((s) => s.pointing);
-  const note = useScene(loadingNote);
+  const online = useOnline();
+  const note = useScene(loadingNote) || (online ? '' : '没有网络');
   return (
     <dl className="readout">
       <div className="readout-main">

@@ -1,26 +1,22 @@
+import type { TileLoader } from '../core/terrain/elevation-grid.ts';
 import { surveyTerrain } from '../core/terrain/elevation-map.ts';
 import { TERRAIN_TILE_SIZE } from '../core/terrain/mercator.ts';
 import { loadPeaks } from './peaks.ts';
-import { createQueue } from './queue.ts';
+import { KEPT_MARGIN_M, keptFirst } from './place-cache.ts';
 import type { TerrainReply, TerrainRequest } from './terrain.ts';
 
 const TILES = 'https://tiles.mapterhorn.com';
 const TIMEOUT_MS = 20_000;
 const ATTEMPTS = 2;
 
-/** 一个机位有近百块瓦片：同时下载会在慢网络下互相拖到超时 */
-const enqueue = createQueue(12);
-
-/** 返回瓦片图像；公海没有瓦片（404），返回 null。 */
-async function fetchTile(zoom: number, x: number, y: number) {
+/** 公海没有瓦片，答复为 404 */
+async function request(url: string) {
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetch(`${TILES}/${zoom}/${x}/${y}.webp`, {
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (response.status === 404) return null;
-      if (!response.ok) throw new Error(`${response.status} ${response.url}`);
-      return await response.blob();
+      const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!response.ok && response.status !== 404) throw new Error(`${response.status} ${url}`);
+      // 内容也在这里读完，中途断开才会重试
+      return new Response(await response.blob(), { status: response.status });
     } catch (error) {
       if (attempt === ATTEMPTS) throw error;
     }
@@ -28,10 +24,11 @@ async function fetchTile(zoom: number, x: number, y: number) {
 }
 
 /** Terrarium 编码：海拔 = R·256 + G + B/256 − 32768 */
-async function loadTile(zoom: number, x: number, y: number) {
-  const tile = await enqueue(() => fetchTile(zoom, x, y));
-  if (!tile) return new Float32Array(TERRAIN_TILE_SIZE ** 2);
-  const image = await createImageBitmap(tile, {
+async function loadTile(zoom: number, x: number, y: number, keepIn?: string) {
+  const url = `${TILES}/${zoom}/${x}/${y}.webp`;
+  const tile = await keptFirst(url, () => request(url), keepIn);
+  if (!tile.ok) return new Float32Array(TERRAIN_TILE_SIZE ** 2);
+  const image = await createImageBitmap(await tile.blob(), {
     colorSpaceConversion: 'none',
     premultiplyAlpha: 'none',
   });
@@ -47,14 +44,23 @@ async function loadTile(zoom: number, x: number, y: number) {
   );
 }
 
-self.onmessage = async ({ data: { latitude, longitude } }: MessageEvent<TerrainRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<TerrainRequest>) => {
+  const { latitude, longitude, keepIn } = data;
+  const marginM = keepIn ? KEPT_MARGIN_M : 0;
   let reply: TerrainReply;
   try {
-    const peaks = loadPeaks(latitude, longitude).catch((error) => {
+    const peaks = loadPeaks(latitude, longitude, keepIn).catch((error) => {
       console.warn('山峰数据载入失败，尖峰可能偏低', error);
       return null;
     });
-    reply = { terrain: await surveyTerrain(latitude, longitude, loadTile, peaks) };
+    let [started, finished] = [0, 0];
+    const loader: TileLoader = async (zoom, x, y) => {
+      started++;
+      const tile = await loadTile(zoom, x, y, keepIn);
+      self.postMessage({ progress: ++finished / started } satisfies TerrainReply);
+      return tile;
+    };
+    reply = { terrain: await surveyTerrain(latitude, longitude, loader, peaks, marginM) };
   } catch (error) {
     reply = { error: String(error) };
   }

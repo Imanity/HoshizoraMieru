@@ -1,5 +1,7 @@
 /** 几个面板共用的表单控件 */
 
+import { Icon } from './icons.tsx';
+
 export function Segmented<T extends string>({
   label,
   options,
@@ -100,5 +102,29 @@ export function NumberField(props: {
         {unit}
       </span>
     </label>
+  );
+}
+
+/** 已保存的一项：点击换用，可删除 */
+export function SavedItem({
+  label,
+  active,
+  onChoose,
+  onRemove,
+}: {
+  label: string;
+  active: boolean;
+  onChoose(): void;
+  onRemove(): void;
+}) {
+  return (
+    <span className="saved">
+      <button type="button" className="toggle" aria-pressed={active} onClick={onChoose}>
+        {label}
+      </button>
+      <button type="button" className="remove" aria-label={`删除 ${label}`} onClick={onRemove}>
+        <Icon name="close" />
+      </button>
+    </span>
   );
 }

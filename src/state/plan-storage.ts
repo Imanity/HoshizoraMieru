@@ -1,12 +1,10 @@
 import type { CameraSetup } from '../core/optics/camera.ts';
 import { useScene } from './scene.ts';
+import { isRecord, recall, remember } from './storage.ts';
 
 const KEY = 'cameras';
 
 const isPositive = (value: unknown) => typeof value === 'number' && value > 0 && value < 1e5;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const isCamera = (value: unknown): value is CameraSetup =>
   isRecord(value) &&
@@ -26,7 +24,7 @@ export function parseCameras(text: string): { current?: CameraSetup; saved: Came
 }
 
 function readCameras() {
-  const text = localStorage.getItem(KEY);
+  const text = recall(KEY);
   if (!text) return;
   const { current, saved } = parseCameras(text);
   useScene.setState(({ plan }) => ({
@@ -37,7 +35,7 @@ function readCameras() {
 
 /** 恢复上次使用的相机与常用组合。 */
 export function restoreCameras() {
-  // 浏览器可能禁用存储，内容也可能损坏，此时照常使用，只是不能记住
+  // 内容可能损坏，此时照常使用
   try {
     readCameras();
   } catch (error) {
@@ -49,10 +47,6 @@ export function restoreCameras() {
 export function saveCameras() {
   return useScene.subscribe(({ plan, savedCameras }, previous) => {
     if (plan.camera === previous.plan.camera && savedCameras === previous.savedCameras) return;
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ current: plan.camera, saved: savedCameras }));
-    } catch (error) {
-      console.warn('未能保存相机组合', error);
-    }
+    remember(KEY, JSON.stringify({ current: plan.camera, saved: savedCameras }));
   });
 }

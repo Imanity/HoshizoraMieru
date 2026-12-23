@@ -11,6 +11,15 @@ export const formatDegrees = (radians: number, digits = 1) =>
 export const formatMagnitude = (magnitude: number) =>
   `${magnitude.toFixed(1).replace('-', '−')} 等`;
 
+/** 设备所在地的日期与时刻，如 12/23 14:05 */
+export const formatMoment = (timeMs: number) =>
+  new Date(timeMs).toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
 export const formatPercent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /** 粗略的范围，保留两位有效数字，例如 120–300；上下限相同时只写一个数 */

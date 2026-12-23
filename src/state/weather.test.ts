@@ -11,6 +11,7 @@ const HOUR_MS = 3_600_000;
 /** 云量 cover 的三天预报，自当天零点起 */
 const forecastOf = (cover: number): Forecast => ({
   startMs: NOON - 12 * HOUR_MS,
+  loadedAtMs: Date.now(),
   hours: Array.from({ length: 72 }, () => ({
     cover: [cover, 0, 0],
     drift: [
@@ -31,6 +32,8 @@ let stop: () => void;
 beforeEach(() => {
   vi.useFakeTimers({ now: NOON });
   vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('addEventListener', vi.fn());
+  vi.stubGlobal('removeEventListener', vi.fn());
   vi.mocked(loadForecast).mockReset().mockResolvedValue(forecastOf(0.4));
   vi.mocked(loadPastCover)
     .mockReset()

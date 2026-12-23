@@ -1,0 +1,114 @@
+import {
+  canWorkOffline,
+  keepAppFiles,
+  missingBytes,
+  registerServiceWorker,
+} from '../data/offline.ts';
+import { forgetPlace, forgetUnfinished, keepPlace } from '../data/place-cache.ts';
+import { loadTerrain } from '../data/terrain.ts';
+import { loadForecast } from '../data/weather.ts';
+import { type OfflineState, type Place, type SavedPlace, useScene } from './scene.ts';
+import { isRecord, recall, remember } from './storage.ts';
+
+const KEY = 'hoshizora:places';
+/** 一个机位的地形、山峰与天气；实测平原 4–8 MB，山区 12–14 MB，按山区计 */
+const PLACE_BYTES = 14e6;
+/** 1 Mbps 下也能下完 */
+const SAVE_TIMEOUT_MS = 300_000;
+/** 约 6 米，大于网址中坐标的舍入误差 */
+const SAME_POSITION = 1e-6;
+
+const update = (change: Partial<OfflineState>) =>
+  useScene.setState(({ offline }) => ({ offline: { ...offline, ...change } }));
+
+const isAt = (a: Place, b: Place) =>
+  Math.abs(a.latitude - b.latitude) < SAME_POSITION &&
+  Math.abs(a.longitude - b.longitude) < SAME_POSITION;
+
+/** 已保存的机位中，与此处相同的一个 */
+export const savedAs = (places: SavedPlace[], place: Place) =>
+  places.find((saved) => isAt(saved, place)) ?? null;
+
+/** 保存一个机位还需下载的字节数，约数 */
+export const bytesToSave = async () => (await missingBytes()) + PLACE_BYTES;
+
+const isWithin = (value: unknown, limit: number) =>
+  typeof value === 'number' && Math.abs(value) <= limit;
+
+const isSavedPlace = (value: unknown): value is SavedPlace =>
+  isRecord(value) &&
+  typeof value.name === 'string' &&
+  typeof value.savedAtMs === 'number' &&
+  isWithin(value.latitude, Math.PI / 2) &&
+  isWithin(value.longitude, Math.PI);
+
+/** 存储的文本 → 其中可识别的机位；内容可能来自旧版本或已损坏 */
+export function parsePlaces(text: string | null): SavedPlace[] {
+  try {
+    const stored: unknown = JSON.parse(text ?? '[]');
+    return Array.isArray(stored) ? stored.filter(isSavedPlace) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setPlaces(places: SavedPlace[]) {
+  update({ places });
+  remember(KEY, JSON.stringify(places));
+}
+
+async function download(place: Place) {
+  const appBytes = await missingBytes();
+  const report = (doneBytes: number) => update({ progress: doneBytes / (appBytes + PLACE_BYTES) });
+  await keepAppFiles(report);
+  const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
+  return keepPlace(place, async (keepIn) => {
+    // 依次进行：一项失败时，没有另一项还在写入
+    await loadForecast(place, signal, keepIn);
+    const terrain = await loadTerrain({ ...place, keepIn }, signal, (fraction) =>
+      report(appBytes + fraction * PLACE_BYTES),
+    );
+    if (terrain.raisedPeaks === null) throw new Error('山峰数据未能载入');
+  });
+}
+
+/** 保存当前机位，供没有网络时使用；已保存的则更新。 */
+export async function saveCurrentPlace() {
+  const { place, offline } = useScene.getState();
+  if (offline.progress !== null) return;
+  // 沿用原来的坐标，新的内容才能取代旧的
+  const former = savedAs(offline.places, place);
+  const target = { ...(former ?? place), name: place.name };
+  update({ progress: 0, failed: false });
+  try {
+    // 请浏览器不要在空间紧张时清除；未获准也可以继续
+    await navigator.storage.persist();
+    const savedAtMs = await download(target);
+    const others = useScene.getState().offline.places.filter((saved) => !isAt(saved, place));
+    setPlaces([...others, { ...target, savedAtMs }]);
+  } catch (error) {
+    console.warn('机位未能保存', error);
+    update({ failed: true });
+  } finally {
+    update({ progress: null });
+  }
+}
+
+export async function forgetSavedPlace(place: SavedPlace) {
+  setPlaces(useScene.getState().offline.places.filter((saved) => saved !== place));
+  await forgetPlace(place);
+}
+
+/** 恢复保存的机位；首屏数据到齐后再留存应用本身，以免争抢带宽。返回停止函数。 */
+export function runOffline() {
+  if (!canWorkOffline) return () => {};
+  const places = parsePlaces(recall(KEY));
+  update({ available: true, places });
+  forgetUnfinished(places).catch((error) => console.warn('未能清理中断的保存', error));
+  const unsubscribe = useScene.subscribe(({ sources }) => {
+    if (sources.milkyWay === 'loading') return;
+    unsubscribe();
+    registerServiceWorker().catch((error) => console.warn('未能启用离线使用', error));
+  });
+  return unsubscribe;
+}

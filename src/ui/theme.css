@@ -250,6 +250,11 @@ select {
   font-size: 12px;
 }
 
+.saved-places {
+  display: grid;
+  gap: 6px;
+}
+
 .message:empty {
   display: none;
 }
@@ -289,6 +294,8 @@ select {
 .map-loading {
   display: grid;
   place-items: center;
+  padding: 12px;
+  border-radius: 10px;
   color: var(--ink-dim);
   background: var(--fill);
 }

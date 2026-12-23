@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SkyEngine } from './engine/sky-engine.ts';
 import { runClock } from './state/clock.ts';
 import { runLightPollution } from './state/light-pollution.ts';
+import { runOffline } from './state/offline.ts';
 import { restoreCameras, saveCameras } from './state/plan-storage.ts';
 import { runSkyObjects } from './state/sky-objects.ts';
 import { runTerrain } from './state/terrain.ts';
@@ -53,6 +54,7 @@ export function App() {
       runWeather(),
       runSkyObjects(),
       runShortcuts(),
+      runOffline(),
     ];
     return () => {
       for (const stop of stops) stop();

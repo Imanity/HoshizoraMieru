@@ -67,6 +67,21 @@ export type MeteorAlignment = 'stars' | 'ground';
 /** 相机：模拟照片；肉眼：模拟现场所见 */
 export type Viewing = 'camera' | 'eye';
 
+/** 已存到本机的机位 */
+export interface SavedPlace extends Place {
+  savedAtMs: number;
+}
+
+export interface OfflineState {
+  /** 浏览器支持离线使用 */
+  available: boolean;
+  places: SavedPlace[];
+  /** 正在保存时的进度，0–1 */
+  progress: number | null;
+  /** 上一次保存没有成功 */
+  failed: boolean;
+}
+
 export type LoadStatus = 'loading' | 'ready' | 'unavailable';
 
 /** 异步载入的内容；未就绪时 items 为空 */
@@ -140,6 +155,7 @@ export interface SceneState {
   plan: ShootingPlan;
   /** 常用的相机与镜头组合 */
   savedCameras: CameraSetup[];
+  offline: OfflineState;
   /** 在天空中显示画框 */
   framing: boolean;
   /** 画面换成相机所见 */
@@ -218,6 +234,7 @@ export const useScene = create<SceneState>(() => ({
     edited: null,
   },
   savedCameras: [],
+  offline: { available: false, places: [], progress: null, failed: false },
   framing: false,
   viewfinder: false,
   selection: null,

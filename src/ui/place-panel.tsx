@@ -4,6 +4,7 @@ import { type FoundPlace, searchPlaces } from '../data/geocoding.ts';
 import { setPlace, useScene } from '../state/scene.ts';
 import { formatCoordinates, parseCoordinates } from './format.ts';
 import { Icon } from './icons.tsx';
+import { SavedPlaces } from './saved-places.tsx';
 
 // 地图库体积较大，打开面板时才载入
 const PlaceMap = lazy(() => import('./place-map.tsx'));
@@ -34,6 +35,7 @@ export function PlacePanel() {
       {open && (
         <section id="place-panel" className="panel" aria-label="选择机位">
           <PlaceSearch />
+          <SavedPlaces />
           <Suspense fallback={<div className="map map-loading">载入地图…</div>}>
             <PlaceMap />
           </Suspense>
@@ -93,7 +95,11 @@ function PlaceSearch() {
       setResults(found);
       setMessage(found.length ? '' : '没有找到，可直接在地图上点选');
     } catch {
-      setMessage('搜索服务暂时不可用，可直接在地图上点选');
+      setMessage(
+        navigator.onLine
+          ? '搜索服务暂时不可用，可直接在地图上点选'
+          : '搜索地名需要网络，可以输入坐标',
+      );
     }
   };
 
@@ -105,7 +111,8 @@ function PlaceSearch() {
         choose('当前位置', coords.latitude, coords.longitude);
       },
       () => setMessage('无法获取位置，请检查浏览器的定位权限'),
-      { timeout: 10_000 },
+      // 没有网络时手机只能依靠 GPS，刚开机时要等较久
+      { enableHighAccuracy: true, timeout: 30_000 },
     );
   };
 

@@ -25,6 +25,9 @@ const interpolate = memoizeLast((forecast: Forecast, timeMs: number) =>
 export const weatherOf = ({ forecast, timeMs }: Pick<SceneState, 'forecast' | 'timeMs'>) =>
   forecast.items && interpolate(forecast.items, timeMs);
 
+/** 预报久未更新，多半是没有网络；其间已有数次重试 */
+export const isStale = ({ loadedAtMs }: Forecast) => Date.now() - loadedAtMs > 2 * REFRESH_MS;
+
 /** 需要历史数据：时间不在预报范围内，或没有预报 */
 export const isBeyondForecast = ({
   forecast: { status, items },
@@ -49,14 +52,14 @@ function pastYears(timeMs: number) {
 export function runWeather() {
   let forecastRequest = new AbortController();
   let climateRequest = new AbortController();
-  let loadedAt = 0;
+  let requested = false;
   let settling = 0;
 
   const refreshForecast = async () => {
     forecastRequest.abort();
     forecastRequest = new AbortController();
     const { signal } = forecastRequest;
-    loadedAt = Date.now();
+    requested = true;
     try {
       const items = await loadForecast(useScene.getState().place, signal);
       if (!signal.aborted) useScene.setState({ forecast: { status: 'ready', items } });
@@ -93,7 +96,7 @@ export function runWeather() {
     // 不论图层是否打开，过时的内容都要清除，进行中的请求也不再有用
     if (newPlace) {
       forecastRequest.abort();
-      loadedAt = 0;
+      requested = false;
       useScene.setState({ forecast: LOADING });
     }
     if (newPlace || newDay) {
@@ -102,20 +105,23 @@ export function runWeather() {
     }
     if (!state.layers.weather) return;
     const opened = !previous.layers.weather;
-    if (loadedAt === 0 || (opened && state.forecast.status === 'unavailable'))
-      void refreshForecast();
+    if (!requested || (opened && state.forecast.status === 'unavailable')) void refreshForecast();
     if (isBeyondForecast(state) && (opened || newDay || !isBeyondForecast(previous))) {
       window.clearTimeout(settling);
       settling = window.setTimeout(loadClimate, SETTLE_MS);
     }
   });
-  const timer = window.setInterval(() => {
-    if (useScene.getState().layers.weather && Date.now() - loadedAt > REFRESH_MS)
-      void refreshForecast();
-  }, REFRESH_MS / 4);
+  const refreshStale = () => {
+    const { layers, forecast } = useScene.getState();
+    const loadedAtMs = forecast.items?.loadedAtMs ?? 0;
+    if (layers.weather && Date.now() - loadedAtMs > REFRESH_MS) void refreshForecast();
+  };
+  const timer = window.setInterval(refreshStale, REFRESH_MS / 4);
+  window.addEventListener('online', refreshStale);
   return () => {
     unsubscribe();
     window.clearInterval(timer);
+    window.removeEventListener('online', refreshStale);
     window.clearTimeout(settling);
     forecastRequest.abort();
     climateRequest.abort();

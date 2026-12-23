@@ -4,9 +4,9 @@ import type { Weather } from '../core/weather/forecast.ts';
 import { WEATHER_CREDIT } from '../data/credits.ts';
 import { artificialSky } from '../state/light-pollution.ts';
 import { useScene } from '../state/scene.ts';
-import { CLIMATE, clearChanceOf, isBeyondForecast, weatherOf } from '../state/weather.ts';
+import { CLIMATE, clearChanceOf, isBeyondForecast, isStale, weatherOf } from '../state/weather.ts';
 import { Slider } from './controls.tsx';
-import { formatPercent } from './format.ts';
+import { formatMoment, formatPercent } from './format.ts';
 import { LayerSwitch } from './layer-switch.tsx';
 import { MeteorReport } from './meteors.tsx';
 
@@ -65,7 +65,7 @@ function SkyQuality() {
 }
 
 function WeatherReport() {
-  const status = useScene((s) => s.forecast.status);
+  const { status, items } = useScene((s) => s.forecast);
   const weather = useScene(weatherOf);
   const beyond = useScene(isBeyondForecast);
   return (
@@ -73,6 +73,11 @@ function WeatherReport() {
       {status === 'loading' && <p className="message">载入预报…</p>}
       {status === 'unavailable' && <p className="message">天气预报未能载入，画面按晴空显示。</p>}
       {weather && <Forecast weather={weather} />}
+      {items && isStale(items) && (
+        <p className="message">
+          <strong>预报下载于 {formatMoment(items.loadedAtMs)}</strong>，此后未能更新。
+        </p>
+      )}
       {beyond && <Climate />}
       <p className="message">
         天气数据来自 <a href={WEATHER_CREDIT.url}>Open-Meteo.com</a>

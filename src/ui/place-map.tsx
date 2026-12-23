@@ -80,7 +80,13 @@ export default function PlaceMap() {
     };
   }, []);
 
-  if (failed) return <div className="map map-loading">底图加载失败，仍可搜索或输入坐标</div>;
+  if (failed)
+    return (
+      <p className="map-loading">
+        {navigator.onLine ? '底图加载失败，仍可搜索' : '没有网络，地图不可用。仍可使用定位'}
+        或输入坐标
+      </p>
+    );
   return (
     <>
       <div ref={container} className="map" />
