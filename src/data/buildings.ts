@@ -1,17 +1,12 @@
 import type { Massing } from '../core/buildings/massing.ts';
 import type { Townscape } from '../core/buildings/obstacles.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
-import type { GroundLevel } from '../core/terrain/ground-levels.ts';
-
-/** 楼脚的高度由最细一级地形求得 */
-export type BaseLevel = Pick<
-  GroundLevel,
-  'zoom' | 'left' | 'top' | 'size' | 'heights' | 'eyeElevationM'
->;
+import type { LoweredTerrain } from '../core/terrain/elevation-map.ts';
+import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 
 export interface BuildingRequest extends Point {
-  /** 不给出时只下载，不生成形体 */
-  level?: BaseLevel;
+  /** 楼脚立在这样的地形上；不给出时只下载，不生成形体 */
+  levels?: LevelHeights[];
   /** 多载入的宽度，供随后移动，米 */
   marginM: number;
   /** 正在保存机位时，存入的缓存 */
@@ -33,8 +28,14 @@ export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
   guessed: number;
 }
 
+/** 建筑，以及去掉楼高以后的地形；地形不必修正时为 null */
+export interface Town {
+  buildings: Buildings;
+  lowered: LoweredTerrain | null;
+}
+
 export type BuildingReply = { id: number } & (
-  | { buildings: Buildings | null }
+  | { town: Town | null }
   | { progress: number }
   | { error: string }
 );
@@ -53,7 +54,7 @@ export function loadBuildings(
 ) {
   worker ??= new Worker(new URL('./buildings.worker.ts', import.meta.url), { type: 'module' });
   const [target, id] = [worker, ++requests];
-  return new Promise<Buildings | null>((resolve, reject) => {
+  return new Promise<Town | null>((resolve, reject) => {
     const finish = (settle: () => void) => {
       target.removeEventListener('message', receive);
       target.removeEventListener('error', fail);
@@ -62,8 +63,7 @@ export function loadBuildings(
     const receive = ({ data }: MessageEvent<BuildingReply>) => {
       if (data.id !== id) return;
       if ('progress' in data) onProgress(data.progress);
-      else
-        finish(() => ('error' in data ? reject(new Error(data.error)) : resolve(data.buildings)));
+      else finish(() => ('error' in data ? reject(new Error(data.error)) : resolve(data.town)));
     };
     const fail = (event: ErrorEvent) => finish(() => reject(new Error(event.message)));
     target.addEventListener('message', receive);

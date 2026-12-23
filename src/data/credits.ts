@@ -187,7 +187,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         name: '© Mapterhorn，汇集各国的开放高程数据',
         url: 'https://mapterhorn.com/attribution',
         terms: '各依原许可证，见链接中的清单',
-        changes: '峰顶按 OpenStreetMap 的海拔抬高',
+        changes: '峰顶按 OpenStreetMap 的海拔抬高；城市中混入的楼高已去掉',
       },
       GROUND_IMAGERY_CREDIT,
       BUILDING_CREDIT,

@@ -1,15 +1,20 @@
+import { type BuildingBulk, bareGround } from './bare-ground.ts';
 import { ElevationGrid, type Peak, type TileLoader, wrapTile } from './elevation-grid.ts';
 import {
   cutWindow,
+  decodeElevations,
+  type ElevationWindow,
   EYE_HEIGHT_M,
+  encodeHeights,
   encodeLevel,
   FARTHEST_ZOOM,
   type GroundLevel,
+  type LevelHeights,
   NEAREST_ZOOM,
   sampler,
 } from './ground-levels.ts';
 import { type GroundImagery, imageryTiles } from './imagery-tiles.ts';
-import { metersPerPixel, TERRAIN_TILE_SIZE as SIZE, toPixel } from './mercator.ts';
+import { metersPerPixel, TERRAIN_TILE_SIZE as SIZE, toMercator, toPixel } from './mercator.ts';
 import {
   computeSkyline,
   type ElevationLevel,
@@ -17,6 +22,11 @@ import {
   NEAREST_M,
   type Skyline,
 } from './skyline.ts';
+
+interface Point {
+  latitude: number;
+  longitude: number;
+}
 
 /** 每一级覆盖的半径，以瓦片边长计。越大越清晰，下载量按平方增长 */
 const RING_RADIUS_TILES = 1;
@@ -108,30 +118,62 @@ export async function surveyTerrain(
   const raise = (peak: Peak) => levels.filter(({ grid }) => grid.raise(peak)).length > 0;
   const raisedPeaks = (await peaks)?.filter(raise).length ?? null;
 
-  const raw = levels[0].grid.sample(latitude, longitude);
-  const elevationM = raw < LOWEST_LAND_M ? 0 : raw;
-  if (Number.isNaN(elevationM)) throw new Error('机位处没有高程数据');
-  // 海面以海拔 0 计；机位本身在洼地时保留负海拔
-  const floor = Math.min(0, elevationM);
   const windows = levels.map(({ grid, zoom }) => cutWindow(grid, zoom, latitude, longitude));
-  for (const { elevations } of windows)
-    elevations.forEach((value, i) => {
-      // 缺少瓦片处为 NaN，也取下限
-      if (!(value > floor)) elevations[i] = floor;
-    });
-  const elevationLevels: ElevationLevel[] = levels.map(({ fromM, toM, spacingM }, i) => ({
-    fromM,
-    toM,
-    spacingM,
-    sample: sampler(windows[i]),
-  }));
-  const viewpoint = { latitude, longitude, eyeElevationM: elevationM + EYE_HEIGHT_M };
-  const skyline = computeSkyline(viewpoint, elevationLevels, AZIMUTH_COUNT);
+  const { elevationM, viewpoint, skyline } = lookAround(windows, { latitude, longitude });
   return {
     elevationM,
     skyline,
     levels: windows.map((window) => encodeLevel(window, viewpoint.eyeElevationM)),
     imagery: imageryTiles(skyline, viewpoint),
     raisedPeaks,
+  };
+}
+
+/** 由各级高程求机位的海拔与天际线；低于下限与缺少数据之处，在原处改为下限 */
+function lookAround(windows: ElevationWindow[], { latitude, longitude }: Point) {
+  const raw = sampler(windows[0])(...toMercator(latitude, longitude));
+  const elevationM = raw < LOWEST_LAND_M ? 0 : raw;
+  if (Number.isNaN(elevationM)) throw new Error('机位处没有高程数据');
+  // 海面以海拔 0 计；机位本身在洼地时保留负海拔
+  const floor = Math.min(0, elevationM);
+  for (const { elevations } of windows)
+    elevations.forEach((value, i) => {
+      // 缺少瓦片处为 NaN，也取下限
+      if (!(value > floor)) elevations[i] = floor;
+    });
+  const levels: ElevationLevel[] = rings(latitude).map(({ fromM, toM, spacingM }, i) => ({
+    fromM,
+    toM,
+    spacingM,
+    sample: sampler(windows[i]),
+  }));
+  const viewpoint = { latitude, longitude, eyeElevationM: elevationM + EYE_HEIGHT_M };
+  return { elevationM, viewpoint, skyline: computeSkyline(viewpoint, levels, AZIMUTH_COUNT) };
+}
+
+/** 去掉楼高以后，地形中有变化的部分 */
+export interface LoweredTerrain extends Pick<Terrain, 'elevationM' | 'skyline'> {
+  /** 由近到远；只有最近的一级重新计算了法线与天光 */
+  levels: (Pick<GroundLevel, 'eyeElevationM' | 'heights' | 'highestM'> & Partial<GroundLevel>)[];
+}
+
+/** 去掉混在高程中的楼高，见 bare-ground.ts；几乎没有改动时为 null */
+export function lowerTowns(
+  levels: LevelHeights[],
+  bulk: BuildingBulk,
+  site: Point,
+): LoweredTerrain | null {
+  const windows = levels.map((level) => ({ ...level, elevations: decodeElevations(level) }));
+  const elevations = bareGround(windows[0], bulk);
+  if (!elevations) return null;
+  windows[0].elevations = elevations;
+  const { elevationM, viewpoint, skyline } = lookAround(windows, site);
+  const { eyeElevationM } = viewpoint;
+  return {
+    elevationM,
+    skyline,
+    levels: windows.map((window, i) =>
+      i === 0 ? encodeLevel(window, eyeElevationM) : encodeHeights(window, eyeElevationM),
+    ),
   };
 }

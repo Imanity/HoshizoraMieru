@@ -15,11 +15,15 @@ import { silhouetteOf } from '../core/buildings/silhouette.ts';
 import { fromHalf } from '../core/math/half-float.ts';
 import { RAD } from '../core/math/vec3.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
+import { BuildingBulk } from '../core/terrain/bare-ground.ts';
+import { lowerTowns } from '../core/terrain/elevation-map.ts';
 import { eastNorthOf } from '../core/terrain/geodesy.ts';
+import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import { fromMercator, metersPerPixel, toMercator, worldSize } from '../core/terrain/mercator.ts';
 import { EARTH_RADIUS_M, REFRACTION_COEFFICIENT } from '../core/terrain/skyline.ts';
 import { BUILDING_ZOOM, loadBuildingTile, parseTile } from './building-tiles.ts';
-import type { BaseLevel, BuildingReply, BuildingRequest, Buildings } from './buildings.ts';
+import type { BuildingReply, BuildingRequest, Town } from './buildings.ts';
+import { includesBuildings } from './elevation-tiles.ts';
 import { retry } from './retry.ts';
 
 const TILES = 2 ** BUILDING_ZOOM;
@@ -119,49 +123,74 @@ function seedOf(id: string) {
   return ((Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d) >>> 0) % 4096) / 4096;
 }
 
-/** 某块瓦片附近的地面有多低，相对眼睛；范围以瓦片坐标给出 */
-function lowestGround(level: BaseLevel, tile: Tile, extent: number, ring: Ring, latitude: number) {
+/** 瓦片中的轮廓在一级地形中的外接矩形：[西, 东, 北, 南]，单位为格 */
+function boundsIn(level: LevelHeights, tile: Tile, extent: number, ring: Ring) {
   const scale = worldSize(level.zoom) / TILES / extent;
-  const margin = AROUND_M / metersPerPixel(latitude, level.zoom);
-  const range = (values: number[], origin: number, start: number) =>
-    [Math.min(...values) * scale - margin, Math.max(...values) * scale + margin].map((value) =>
-      Math.min(level.size - 1, Math.max(0, Math.floor(value + origin * scale * extent - start))),
-    );
-  const [x0, x1] = range(
-    ring.map(({ x }) => x),
-    tile.x,
-    level.left,
-  );
-  const [y0, y1] = range(
-    ring.map(({ y }) => y),
-    tile.y,
-    level.top,
-  );
+  const [x, y] = [tile.x * scale * extent - level.left, tile.y * scale * extent - level.top];
+  const bounds = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  const [across, down] = [[...bounds], [...bounds]];
+  for (const corner of ring) {
+    across[0] = Math.min(across[0], corner.x);
+    across[1] = Math.max(across[1], corner.x);
+    down[0] = Math.min(down[0], corner.y);
+    down[1] = Math.max(down[1], corner.y);
+  }
+  return [...across.map((v) => v * scale + x), ...down.map((v) => v * scale + y)];
+}
+
+/** 轮廓四周的地面有多低，相对眼睛 */
+function lowestGround(level: LevelHeights, [west, east, north, south]: number[]) {
+  const margin = AROUND_M / level.spacingM;
+  const cell = (value: number) => Math.min(level.size - 1, Math.max(0, Math.floor(value)));
   let lowest = Number.POSITIVE_INFINITY;
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++)
+  for (let y = cell(north - margin); y <= cell(south + margin); y++)
+    for (let x = cell(west - margin); x <= cell(east + margin); x++)
       lowest = Math.min(lowest, fromHalf(level.heights[y * level.size + x]));
   return lowest;
 }
 
-/** 各栋建筑大致的占地面积，m² */
-function areasOf(layer: VectorTileLayer | undefined, latitude: number) {
-  return featuresOf(layer).map((feature) => {
+/** 各块瓦片中的建筑，以及大致的占地面积，m² */
+const footprintsOf = (tile: Tile, layer: VectorTileLayer | undefined, latitude: number) =>
+  featuresOf(layer).map((feature) => {
     const [outer] = feature.loadGeometry();
-    return areaOf([outer]) * (tileWidth(latitude) / feature.extent) ** 2;
+    const areaM2 = areaOf([outer]) * (tileWidth(latitude) / feature.extent) ** 2;
+    return { tile, feature, outer, areaM2 };
   });
+
+/** 地形中混有楼高时将其去掉 */
+function lowerTerrain(
+  footprints: ReturnType<typeof footprintsOf>,
+  city: number,
+  levels: LevelHeights[],
+  site: Point,
+) {
+  const [nearest] = levels;
+  const bulk = new BuildingBulk(nearest);
+  for (const { tile, feature, outer, areaM2 } of footprints) {
+    const tags = tagsOf(feature);
+    const heightM = statedHeight(tags) ?? guessHeight(tags.class, areaM2, city, 0.5);
+    const [west, east, north, south] = boundsIn(nearest, tile, feature.extent, outer);
+    bulk.add(west, east, north, south, areaM2 * heightM);
+  }
+  return lowerTowns(levels, bulk, site);
 }
 
 function survey(
   { tiles, reachM }: Awaited<ReturnType<typeof loadTiles>>,
   site: Point,
-  level: BaseLevel,
-): Buildings {
+  levels: LevelHeights[],
+  bumpy: boolean,
+): Town {
   const builder = new MassBuilder();
   const builtUp = new BuiltUpMap();
   const toLocal = eastNorthOf(site);
   const layersOf = tiles.map(({ data }) => (data.byteLength > 0 ? parseTile(data) : {}));
-  const city = cityLikeness(layersOf.flatMap(({ building }) => areasOf(building, site.latitude)));
+  const footprints = layersOf.flatMap(({ building }, i) =>
+    footprintsOf(tiles[i], building, site.latitude),
+  );
+  const city = cityLikeness(footprints.map(({ areaM2 }) => areaM2));
+  const lowered = bumpy ? lowerTerrain(footprints, city, levels, site) : null;
+  const level = { ...levels[0], ...lowered?.levels[0] };
   const towers: Tower[] = [];
 
   /** 分成部件的楼；跨在几块瓦片上时只算一栋 */
@@ -195,7 +224,7 @@ function survey(
         ),
       );
       if (pieces[0].length < 3) continue;
-      const ground = lowestGround(level, tile, extent, pieces[0], site.latitude);
+      const ground = lowestGround(level, boundsIn(level, tile, extent, pieces[0]));
       const rings = pieces
         .filter((ring) => ring.length > 2)
         .map((ring, i) =>
@@ -265,7 +294,7 @@ function survey(
   }
   const { latitude, longitude } = site;
   const { wallOwners, ...massing } = builder.finish();
-  return {
+  const buildings = {
     ...massing,
     ...extentOf(massing.walls),
     ...townscapeOf(silhouetteOf({ ...massing, wallOwners }), towers),
@@ -275,27 +304,36 @@ function survey(
     count: towers.length,
     guessed: towers.filter(({ guessed }) => guessed).length,
   };
+  return { buildings, lowered };
 }
+
+/** 其中的大块数据，交给主线程时不必复制 */
+const buffersOf = ({ buildings, lowered }: Town) =>
+  [
+    buildings.walls,
+    buildings.wallTints,
+    buildings.roofs,
+    buildings.roofNormals,
+    buildings.roofTints,
+    ...Object.values(buildings.silhouette),
+    buildings.builtUp,
+    ...(lowered?.levels ?? []).flatMap(({ heights, normals, sky }) => [
+      heights,
+      ...(normals && sky ? [normals, sky] : []),
+    ]),
+  ].map(({ buffer }) => buffer as ArrayBuffer);
 
 self.onmessage = async ({ data }: MessageEvent<{ id: number; request: BuildingRequest }>) => {
   const { id, request } = data;
   const post = (reply: BuildingReply, transfer: Transferable[] = []) =>
     self.postMessage(reply, { transfer });
   try {
+    const { latitude, longitude, levels, keepIn } = request;
     const tiles = await loadTiles(request, (progress) => post({ id, progress }));
-    const buildings = request.level ? survey(tiles, request, request.level) : null;
-    const buffers = buildings
-      ? [
-          buildings.walls,
-          buildings.wallTints,
-          buildings.roofs,
-          buildings.roofNormals,
-          buildings.roofTints,
-          ...Object.values(buildings.silhouette),
-          buildings.builtUp,
-        ].map(({ buffer }) => buffer as ArrayBuffer)
-      : [];
-    post({ id, buildings }, buffers);
+    // 旧的离线机位没有留存这一项；无从得知时不修正
+    const bumpy = await includesBuildings(latitude, longitude, keepIn).catch(() => false);
+    const town = levels ? survey(tiles, request, levels, bumpy) : null;
+    post({ id, town }, town ? buffersOf(town) : []);
   } catch (error) {
     post({ id, error: String(error) });
   }

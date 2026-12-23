@@ -5,11 +5,11 @@ import { isNearby, reportDownload, type SceneState, useScene } from './scene.ts'
 const wantedGround = ({ terrain, layers }: SceneState) =>
   layers.buildings && terrain.status === 'ready' ? terrain.ground : null;
 
-/** 地形就绪后载入四周的建筑：楼脚的高度取自地形。返回停止函数。 */
+/** 地形就绪后载入四周的建筑：楼脚的高度取自地形，地形又要按建筑修正。返回停止函数。 */
 export function runBuildings() {
   let controller = new AbortController();
-  /** 现有的建筑所依据的地形 */
-  let built: object | null = null;
+  /** 现有的建筑所依据的地形，已去掉混在其中的楼高 */
+  let built: SceneState['terrain']['ground'] = null;
 
   const load = async (state: SceneState) => {
     controller.abort();
@@ -21,12 +21,21 @@ export function runBuildings() {
     const report = (fraction: number) => reportDownload('buildings', fraction);
     report(0);
     try {
-      const [{ zoom, left, top, size, heights, eyeElevationM }] = ground.levels;
-      const level = { zoom, left, top, size, heights, eyeElevationM };
-      const items = await loadBuildings({ ...state.place, level, marginM: 0 }, signal, report);
-      if (signal.aborted) return;
-      built = ground;
-      useScene.setState({ buildings: { status: 'ready', items } });
+      const levels = ground.levels.map(({ normals: _, sky: __, ...level }) => level);
+      const town = await loadBuildings({ ...state.place, levels, marginM: 0 }, signal, report);
+      if (signal.aborted || !town) return;
+      const { lowered } = town;
+      const buildings = { status: 'ready', items: town.buildings } as const;
+      if (lowered) {
+        const levels = ground.levels.map((level, i) => ({ ...level, ...lowered.levels[i] }));
+        built = { ...ground, levels };
+        const { elevationM, skyline } = lowered;
+        const terrain = { ...state.terrain, elevationM, skyline, ground: built };
+        useScene.setState({ buildings, terrain });
+      } else {
+        built = ground;
+        useScene.setState({ buildings });
+      }
     } catch (error) {
       if (signal.aborted) return;
       console.warn('建筑未能载入', error);

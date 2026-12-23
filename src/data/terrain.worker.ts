@@ -1,21 +1,12 @@
 import type { TileLoader } from '../core/terrain/elevation-grid.ts';
 import { surveyTerrain, terrainTiles } from '../core/terrain/elevation-map.ts';
 import { TERRAIN_TILE_SIZE } from '../core/terrain/mercator.ts';
+import { elevationTileUrl, requestElevations } from './elevation-tiles.ts';
 import { loadPeaks } from './peaks.ts';
 import { keep, keptFirst } from './place-cache.ts';
 import type { TerrainReply, TerrainRequest } from './terrain.ts';
 
-const TILES = 'https://tiles.mapterhorn.com';
-const TIMEOUT_MS = 20_000;
 const ATTEMPTS = 2;
-
-/** 公海没有瓦片，答复为 404 */
-async function request(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!response.ok && response.status !== 404) throw new Error(`${response.status} ${url}`);
-  // 内容也在这里读完，中途断开才会重试
-  return new Response(await response.blob(), { status: response.status });
-}
 
 /** Terrarium 编码：海拔 = R·256 + G + B/256 − 32768 */
 async function decode(tile: Response) {
@@ -37,13 +28,11 @@ async function decode(tile: Response) {
   return elevations;
 }
 
-const urlOf = (zoom: number, x: number, y: number) => `${TILES}/${zoom}/${x}/${y}.webp`;
-
 async function loadTile(zoom: number, x: number, y: number, keepIn?: string) {
-  const url = urlOf(zoom, x, y);
+  const url = elevationTileUrl(zoom, x, y);
   for (let attempt = 1; ; attempt++) {
     try {
-      const tile = await keptFirst(url, () => request(url));
+      const tile = await keptFirst(url, () => requestElevations(url));
       const elevations = await decode(tile.clone());
       // 解不开的内容不能留在保存的机位里
       if (keepIn) await keep(keepIn, url, tile);
@@ -77,8 +66,8 @@ function survey({ latitude, longitude, marginM, keepIn }: TerrainRequest) {
 /** 只下载，由浏览器留存；不占用解码与计算的时间 */
 async function preload({ latitude, longitude, marginM }: TerrainRequest) {
   const load = counted((zoom: number, x: number, y: number) => {
-    const url = urlOf(zoom, x, y);
-    return keptFirst(url, () => request(url));
+    const url = elevationTileUrl(zoom, x, y);
+    return keptFirst(url, () => requestElevations(url));
   });
   const tiles = terrainTiles(latitude, longitude, marginM);
   await Promise.all([

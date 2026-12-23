@@ -31,6 +31,9 @@ export interface GroundLevel extends MapWindow {
   sky: Uint8Array;
 }
 
+/** 只有高低，不含供绘制的法线与天光 */
+export type LevelHeights = Omit<GroundLevel, 'normals' | 'sky'>;
+
 /** 一级高程，未编码 */
 export interface ElevationWindow extends MapWindow {
   spacingM: number;
@@ -151,9 +154,8 @@ function drawSky({ size, spacingM, elevations }: ElevationWindow) {
   return sky;
 }
 
-/** 编码成供绘制的一级地形 */
-export function encodeLevel(window: ElevationWindow, eyeElevationM: number): GroundLevel {
-  const { elevations, ...rest } = window;
+/** 海拔换算成与眼睛的高差 */
+export function encodeHeights({ elevations }: ElevationWindow, eyeElevationM: number) {
   const heights = new Uint16Array(elevations.length);
   let highestM = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < heights.length; i++) {
@@ -161,12 +163,25 @@ export function encodeLevel(window: ElevationWindow, eyeElevationM: number): Gro
     heights[i] = toHalf(height);
     if (height > highestM) highestM = height;
   }
+  return { eyeElevationM, heights, highestM };
+}
+
+/** 编码成供绘制的一级地形 */
+export function encodeLevel(window: ElevationWindow, eyeElevationM: number): GroundLevel {
+  const { elevations: _, ...rest } = window;
   const [normals, sky] = [drawNormals(window), drawSky(window)];
-  return { ...rest, eyeElevationM, heights, highestM, normals, sky };
+  return { ...rest, ...encodeHeights(window, eyeElevationM), normals, sky };
+}
+
+/** 编码的逆运算 */
+export function decodeElevations({ heights, eyeElevationM }: LevelHeights) {
+  const elevations = new Float32Array(heights.length);
+  for (let i = 0; i < heights.length; i++) elevations[i] = eyeElevationM + fromHalf(heights[i]);
+  return elevations;
 }
 
 /** 某处地面相对眼睛的高度，取覆盖此处的最细一级；都不覆盖时为 0 */
-export function groundHeightAt(levels: GroundLevel[], latitude: number, longitude: number) {
+export function groundHeightAt(levels: LevelHeights[], latitude: number, longitude: number) {
   for (const { zoom, left, top, size, heights } of levels) {
     const [x, y] = toPixel(latitude, longitude, zoom);
     const [column, row] = [Math.floor(x) - left, Math.floor(y) - top];
