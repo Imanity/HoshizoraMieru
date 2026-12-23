@@ -66,8 +66,15 @@ vec3 beamTo(vec3 direction, float illuminance, vec2 offset, float height, float 
   return light * besideBuildings(vec3(offset, height - dot(offset, offset) * CURVE), direction);
 }
 
-/** 空气透视：远处逐渐融入同方位地平线附近的天空；日月被山挡住时，其间的空气也在阴影里 */
+/** 远处融入多高处的天空，以仰角的正弦计 */
+const vec2 AIR_HEIGHT = vec2(0.002, 0.02);
+
+/**
+ * 空气透视：远处逐渐融入同方位地平线附近的天空；日月被山挡住时，其间的空气也在阴影里。
+ * 紧贴地平线的远楼取它背后的天空：其间的空气只是整条视线的一段，不会比背后更亮。
+ */
 vec3 throughAir(vec3 light, vec3 direction, float range) {
-  vec3 airlight = exposedSky(normalize(vec3(direction.xy, 0.02)), clearance);
+  float height = clamp(direction.z, AIR_HEIGHT.x, AIR_HEIGHT.y);
+  vec3 airlight = exposedSky(normalize(vec3(direction.xy, height)), clearance);
   return mix(airlight, light, exp(-haze * range));
 }
