@@ -1,25 +1,11 @@
 import { type Comet, cometState } from '../core/astro/comet.ts';
-import {
-  BODY_IDS,
-  type BodyId,
-  celestialToHorizontal,
-  computeBodies,
-} from '../core/astro/ephemeris.ts';
-import { fromHorizontal, type Site, toHorizontal } from '../core/astro/horizontal.ts';
-import { airDensityRatio, applyRefraction } from '../core/astro/refraction.ts';
+import { toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
 import { rotate } from '../core/math/mat3.ts';
-import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
+import { angleBetween, combine, normalize, RAD } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
 import { cameraView } from '../core/optics/camera.ts';
 import type { ViewFrame } from '../core/optics/projection.ts';
-import {
-  type Atmosphere,
-  aerosolScaleOf,
-  atmosphereAt,
-  transmittance,
-} from '../core/photometry/atmosphere.ts';
-import { beamThroughClouds, shadeUnder } from '../core/photometry/clouds.ts';
 import { fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
 import {
   autoExposure,
@@ -28,92 +14,36 @@ import {
   meterLuminance,
   whiteBalanceGains,
 } from '../core/photometry/exposure.ts';
-import { buildSkyglow, type Skyglow } from '../core/photometry/light-pollution.ts';
-import type { Atlas } from '../core/photometry/pollution-atlas.ts';
+import type { Skyglow } from '../core/photometry/light-pollution.ts';
+import { skyLuminance } from '../core/photometry/sky-brightness.ts';
 import {
-  type LightSource,
-  type SkyConditions,
-  skyLuminance,
-} from '../core/photometry/sky-brightness.ts';
-import { magnitudeToIlluminance } from '../core/photometry/units.ts';
+  type Lighting,
+  type SkyBody,
+  type SkyState,
+  skyStateAt,
+} from '../core/photometry/sky-state.ts';
 import { flatSkyline, type Skyline, skylineAltitude } from '../core/terrain/skyline.ts';
-import { cloudRises } from '../core/weather/cloud-layers.ts';
 import type { Weather } from '../core/weather/forecast.ts';
-import { artificialSky } from '../state/light-pollution.ts';
+import { skyglowOf } from '../state/light-pollution.ts';
+import { meteorStackOf } from '../state/meteors.ts';
 import { shotsOf } from '../state/plan.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
 import { weatherOf } from '../state/weather.ts';
-import type { FrameBody, FrameComet, FrameState, Lighting, Shots } from './frame.ts';
+import type { FrameComet, FrameState, Shots } from './frame.ts';
 import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
 
 const PLAIN = flatSkyline(0, 2);
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
 const GROUND_ALBEDO = 0.15;
 
-const computeSkyglow = (
-  brightness: Atlas | null,
-  latitude: number,
-  longitude: number,
-  elevationM: number,
-) => brightness && buildSkyglow(brightness, { latitude, longitude, elevationM });
-
-function airAt(elevationM: number, weather: Weather | null): Atmosphere {
-  if (!weather) return atmosphereAt(elevationM);
-  const { aerosolDepth, visibilityM } = weather;
-  const scale = aerosolDepth === null ? 1 : aerosolScaleOf(aerosolDepth, elevationM);
-  return atmosphereAt(elevationM, scale, visibilityM ?? undefined);
-}
-
-function computeSky(
+const computeSky = (
   timeMs: number,
   latitude: number,
   longitude: number,
   elevationM: number,
   skyglow: Skyglow | null,
   weather: Weather | null,
-) {
-  const site: Site = { latitude, longitude, elevationM };
-  const celestial = celestialToHorizontal(timeMs, site);
-  const airDensity = airDensityRatio(elevationM);
-  const states = computeBodies(timeMs, site);
-  const bodies = Object.fromEntries(
-    BODY_IDS.map((id): [BodyId, FrameBody] => {
-      const apparent = applyRefraction(rotate(celestial, states[id].direction), airDensity);
-      return [id, { id, ...states[id], apparent }];
-    }),
-  ) as Record<BodyId, FrameBody>;
-  const atmosphere = airAt(elevationM, weather);
-  const source = ({ apparent, magnitude }: FrameBody) => ({ direction: apparent, magnitude });
-  const clear: SkyConditions = {
-    ...atmosphere,
-    elevationM,
-    sun: source(bodies.Sun),
-    moon: source(bodies.Moon),
-    skyglow,
-    clouds: null,
-  };
-  const clearLighting = computeLighting(clear, atmosphere.extinction);
-  const sky: SkyConditions = weather
-    ? {
-        ...clear,
-        clouds: {
-          cover: weather.cover,
-          rises: cloudRises(elevationM),
-          shade: shadeUnder(weather.cover),
-          skylight: clearLighting.skylight,
-        },
-      }
-    : clear;
-  return {
-    celestial,
-    airDensity,
-    bodies,
-    atmosphere,
-    sky,
-    lighting: weather ? computeLighting(sky, atmosphere.extinction) : clearLighting,
-    weather,
-  };
-}
+) => skyStateAt(timeMs, { latitude, longitude, elevationM }, skyglow, weather);
 
 const DAY_MS = 86_400_000;
 const NO_COMETS: FrameComet[] = [];
@@ -144,26 +74,6 @@ const cometsAt = (
     })
     .sort((a, b) => a.magnitude - b.magnitude);
 
-/** 地面受到的光。天光取四个方位、高度 40° 处的平均亮度，近似半球平均。 */
-function computeLighting(sky: SkyConditions, extinction: Vec3): Lighting {
-  const samples = [0, 90, 180, 270].map((azimuth) =>
-    skyLuminance(fromHorizontal(azimuth * RAD, 40 * RAD), sky),
-  );
-  const beam = ({ direction, magnitude }: LightSource): Vec3 => {
-    if (direction[2] <= 0) return [0, 0, 0];
-    const passed = sky.clouds ? beamThroughClouds(sky.clouds.cover, direction[2]) : 1;
-    const illuminance = passed * magnitudeToIlluminance(magnitude);
-    return transmittance(direction[2], extinction).map((t) => t * illuminance) as Vec3;
-  };
-  return {
-    skylight: [0, 1, 2].map(
-      (i) => (Math.PI * samples.reduce((sum, sample) => sum + sample[i], 0)) / samples.length,
-    ) as Vec3,
-    sunlight: beam(sky.sun),
-    moonlight: beam(sky.moon),
-  };
-}
-
 /** 测光方向不低于此高度：更低处的天空不代表整个画面 */
 const LOWEST_METERING = Math.sin(10 * RAD);
 /** 测光点相对画面中心的位置（右、上），以视场为单位 */
@@ -178,12 +88,10 @@ const METERING_POINTS = [
 const PLANET_SPOT = 0.005;
 const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
 
-type Sky = ReturnType<typeof computeSky>;
-
 /** 画面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
-function meter({ bodies, celestial, sky, lighting }: Sky, view: ViewFrame) {
+function meter({ bodies, celestial, sky, lighting }: SkyState, view: ViewFrame) {
   const { forward, right, up, fov } = view;
-  const disc = ({ apparent, magnitude, angularRadius }: FrameBody, phase = 1) => ({
+  const disc = ({ apparent, magnitude, angularRadius }: SkyBody, phase = 1) => ({
     luminance: fullDiscLuminance(magnitude, angularRadius, phase),
     angularRadius,
     separation: angleBetween(forward, apparent),
@@ -222,7 +130,7 @@ const groundLuminance = ({ skylight, sunlight }: Lighting) =>
   (GROUND_ALBEDO * (skylight[1] + sunlight[1] / 2)) / Math.PI;
 
 /** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
-function clearance({ apparent, angularRadius }: FrameBody, skyline: Skyline) {
+function clearance({ apparent, angularRadius }: SkyBody, skyline: Skyline) {
   const [azimuth, altitude] = toHorizontal(apparent);
   const above = altitude - skylineAltitude(skyline, azimuth);
   return Math.min(1, Math.max(0, 0.5 + above / (2 * angularRadius)));
@@ -252,7 +160,6 @@ function shotsIn(state: SceneState): Shots {
 }
 
 export function createFrameBuilder() {
-  const skyglowAt = memoizeLast(computeSkyglow);
   const skyAt = memoizeLast(computeSky);
   const gainsAt = memoizeLast(whiteBalanceGains);
   const brightCometsOn = memoizeLast(brightComets);
@@ -268,11 +175,8 @@ export function createFrameBuilder() {
     const { destination, layers, terrain, timeMs, viewing, cameraBody } = state;
     const site = siteOf(state);
     const { latitude, longitude, elevationM } = site;
-    const skyglow = layers.lightPollution
-      ? skyglowAt(artificialSky(state), latitude, longitude, elevationM)
-      : null;
     const weather = layers.weather ? weatherOf(state) : null;
-    const sky = skyAt(timeMs, latitude, longitude, elevationM, skyglow, weather);
+    const sky = skyAt(timeMs, latitude, longitude, elevationM, skyglowOf(state), weather);
     const { viewpoint, moving } = transition(state, canvas, now);
     const view = viewFrom(viewpoint, canvas);
     const skyline = terrain.skyline ?? PLAIN;
@@ -291,12 +195,14 @@ export function createFrameBuilder() {
       viewing,
       cameraBody,
       exposure: exposureOf(state, luminance),
+      shutterS: state.cameraSettings.shutterS,
       whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
       animateStars: viewing === 'eye' && !reducedMotion.matches,
       layers,
       comets: layers.comets
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)
         : NO_COMETS,
+      meteors: layers.meteors ? meteorStackOf(state) : null,
       catalog: state.catalog.items,
       selection: state.selection,
       panels: state.panels,

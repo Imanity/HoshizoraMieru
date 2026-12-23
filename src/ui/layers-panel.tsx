@@ -22,6 +22,7 @@ const ANNOTATIONS: { id: AnnotationId; label: string }[] = [
   { id: 'starNames', label: '恒星' },
   { id: 'solarSystem', label: '日月行星' },
   { id: 'deepSky', label: '深空天体' },
+  { id: 'radiants', label: '流星雨辐射点' },
   { id: 'galacticPlane', label: '银道银心' },
 ];
 const GRIDS: { id: GridId; label: string }[] = [

@@ -4,7 +4,8 @@ import { rotate } from '../../core/math/mat3.ts';
 import { dot } from '../../core/math/vec3.ts';
 import type { ViewFrame } from '../../core/optics/projection.ts';
 import { fullDiscLuminance, lambertPhase } from '../../core/photometry/discs.ts';
-import { type FrameBody, type FrameState, RENDER_ORDER } from '../frame.ts';
+import type { SkyBody } from '../../core/photometry/sky-state.ts';
+import { type FrameState, RENDER_ORDER } from '../frame.ts';
 import fragmentShader from '../shaders/planet.frag.glsl?raw';
 import type { SkyUniforms } from '../sky-uniforms.ts';
 import { DiscLayer, directionToSun } from './disc-layer.ts';
@@ -30,7 +31,7 @@ const CENTER_TO_MEAN = 1.5;
 const [FADE_START, FADE_END] = [1.5, 3];
 
 /** 圆面的不透明度；其余部分由点光源承担，总亮度不变 */
-export const discWeight = ({ angularRadius }: FrameBody, { pixelAngle }: ViewFrame) =>
+export const discWeight = ({ angularRadius }: SkyBody, { pixelAngle }: ViewFrame) =>
   Math.min(1, Math.max(0, (angularRadius / pixelAngle - FADE_START) / (FADE_END - FADE_START)));
 
 /** 行星圆面：相位、扁率与土星环。 */
@@ -58,7 +59,7 @@ export class PlanetDiscLayer extends DiscLayer {
     );
   }
 
-  protected updateDisc(frame: FrameState, planet: FrameBody, uniforms: Record<string, IUniform>) {
+  protected updateDisc(frame: FrameState, planet: SkyBody, uniforms: Record<string, IUniform>) {
     const { bodies, celestial, layers, timeMs, view } = frame;
     const opacity = layers.stars ? discWeight(planet, view) : 0;
     this.object.visible = opacity > 0;

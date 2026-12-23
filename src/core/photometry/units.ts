@@ -18,3 +18,6 @@ export const illuminanceToMagnitude = (illuminance: number) =>
 
 /** 线性 sRGB 的亮度（或照度） */
 export const luminanceOf = ([r, g, b]: Vec3) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** 只保留颜色，亮度归一为 1 */
+export const tintOf = (color: Vec3) => color.map((channel) => channel / luminanceOf(color)) as Vec3;

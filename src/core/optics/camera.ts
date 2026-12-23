@@ -75,7 +75,7 @@ export function contains(view: ViewFrame, direction: Vec3) {
   );
 }
 
-const pixelPitchUm = ({ widthMm, heightMm, megapixels }: Sensor) =>
+export const pixelPitchUm = ({ widthMm, heightMm, megapixels }: Sensor) =>
   Math.sqrt((widthMm * heightMm) / megapixels);
 
 /**

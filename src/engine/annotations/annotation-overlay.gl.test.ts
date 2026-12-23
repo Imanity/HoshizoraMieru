@@ -15,6 +15,7 @@ const TOGGLES: Record<AnnotationId, string[]> = {
   starNames: ['star'],
   solarSystem: ['body', 'comet'],
   deepSky: ['deep'],
+  radiants: ['radiant'],
   galacticPlane: ['galactic'],
 };
 const IDS = Object.keys(TOGGLES) as AnnotationId[];
@@ -33,7 +34,7 @@ function show(pointing: SkyPointing) {
 const kindsShown = (pointing: SkyPointing) =>
   new Set(show(pointing).labels.map(({ id }) => id.split(':')[0]));
 
-/** 朝南的整片天空，含银心、月亮与各类天体 */
+/** 朝南的整片天空，含银心、月亮、宝瓶座 δ 南支流星雨的辐射点与各类天体 */
 const SOUTH = { azimuth: 180 * RAD, altitude: 25 * RAD, fov: 110 * RAD };
 
 beforeAll(async () => {
@@ -45,7 +46,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  useScene.setState({ timeMs: Date.parse('2027-07-14T14:30:00Z'), selection: null, panels: [] });
+  useScene.setState({ timeMs: Date.parse('2027-08-11T16:30:00Z'), selection: null, panels: [] });
   setLayers({ labels: true, horizontalGrid: false, equatorialGrid: false, eclipticGrid: false });
   only(IDS);
 });
@@ -88,7 +89,7 @@ describe('标注', () => {
   });
 
   it('白天不标出看不见的恒星、星座与深空天体', () => {
-    useScene.setState({ timeMs: Date.parse('2027-07-14T05:00:00Z') });
+    useScene.setState({ timeMs: Date.parse('2027-08-11T05:00:00Z') });
     const kinds = kindsShown({ azimuth: 180 * RAD, altitude: 60 * RAD, fov: 110 * RAD });
     expect(kinds).toContain('body');
     for (const kind of ['star', 'constellation', 'deep']) expect(kinds).not.toContain(kind);

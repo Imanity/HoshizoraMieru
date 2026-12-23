@@ -9,7 +9,7 @@ export default defineConfig({
   // 相对路径，部署在任何子目录下都可用
   base: './',
   plugins: [react()],
-  optimizeDeps: { include: ['three', 'zustand', 'healpix-ts'] },
+  optimizeDeps: { include: ['three', 'zustand', 'healpix-ts', '@photostructure/tz-lookup'] },
   test: {
     projects: [
       {

@@ -1,14 +1,16 @@
 import {
   Body,
   Equator,
+  GeoVector,
   Illumination,
   JupiterMoons,
   Observer,
   Rotation_EQJ_HOR,
   RotationAxis,
 } from 'astronomy-engine';
-import type { Mat3 } from '../math/mat3.ts';
-import { combine, cross, normalize, RAD, type Vec3 } from '../math/vec3.ts';
+import { type Mat3, rotate } from '../math/mat3.ts';
+import { combine, cross, normalize, RAD, toLonLat, type Vec3 } from '../math/vec3.ts';
+import { ECLIPTIC } from './ecliptic.ts';
 import type { Site } from './horizontal.ts';
 
 export const BODY_IDS = [
@@ -67,6 +69,12 @@ export function celestialToHorizontal(timeMs: number, site: Site): Mat3 {
 export function bodyDirection(id: BodyId, timeMs: number, site: Site) {
   const { vec, dist } = Equator(Body[id], new Date(timeMs), toObserver(site), false, true);
   return { direction: normalize([vec.x, vec.y, vec.z]), distanceAu: dist };
+}
+
+/** 太阳的视黄经，J2000，弧度。流星雨的活动以此计时，不受闰年影响。 */
+export function solarLongitude(timeMs: number) {
+  const { x, y, z } = GeoVector(Body.Sun, new Date(timeMs), true);
+  return toLonLat(rotate(ECLIPTIC, [x, y, z]))[0];
 }
 
 export function computeBody(id: BodyId, timeMs: number, site: Site): BodyState {

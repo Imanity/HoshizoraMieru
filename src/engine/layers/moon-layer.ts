@@ -6,7 +6,8 @@ import {
   fullDiscLuminance,
   lommelSeeligerPhase,
 } from '../../core/photometry/discs.ts';
-import { type FrameBody, type FrameState, RENDER_ORDER } from '../frame.ts';
+import type { SkyBody } from '../../core/photometry/sky-state.ts';
+import { type FrameState, RENDER_ORDER } from '../frame.ts';
 import fragmentShader from '../shaders/moon.frag.glsl?raw';
 import { type SkyUniforms, setRows } from '../sky-uniforms.ts';
 import { DiscLayer, directionToSun } from './disc-layer.ts';
@@ -53,7 +54,7 @@ export class MoonLayer extends DiscLayer {
     );
   }
 
-  protected updateDisc(frame: FrameState, moon: FrameBody, uniforms: Record<string, IUniform>) {
+  protected updateDisc(frame: FrameState, moon: SkyBody, uniforms: Record<string, IUniform>) {
     const { bodies, celestial, timeMs, view } = frame;
     const phase = lommelSeeligerPhase(moon.phaseAngle);
     uniforms.fullLuminance.value = fullDiscLuminance(moon.magnitude, moon.angularRadius, phase);

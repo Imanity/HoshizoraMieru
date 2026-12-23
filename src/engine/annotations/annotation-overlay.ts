@@ -13,6 +13,7 @@ import { drawGalacticPlane, galacticLabels } from './galactic-plane.ts';
 import { gridLabels } from './grid-labels.ts';
 import { drawHorizonTicks, horizonLabels } from './horizon-labels.ts';
 import { pickObject } from './pick.ts';
+import { radiantLabels } from './radiants.ts';
 import { drawSelection, selectionLabel } from './selection.ts';
 import { ShotFrames } from './shot-frames.ts';
 import { type Point, SkyProjector } from './sky-projector.ts';
@@ -133,6 +134,7 @@ export class AnnotationOverlay {
       starNames: starLabels(this.catalog.stars),
       solarSystem: (...scene) => [...bodyLabels(...scene), ...cometLabels(...scene)],
       deepSky: deepSkyLabels(this.catalog.deepSky),
+      radiants: radiantLabels,
       galacticPlane: galacticLabels,
     };
     return [

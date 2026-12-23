@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SHOWERS_CREDIT } from '../core/meteors/showers.ts';
 import { BASE_MAP_CREDIT } from '../data/base-map.ts';
 import { CATALOG_CREDIT } from '../data/catalog.ts';
 import { CLOUD_IMAGERY_CREDIT } from '../data/cloud-imagery.ts';
@@ -19,6 +20,7 @@ const CREDITS = [
   { label: '恒星', ...STARS_CREDIT },
   { label: '目录与星座连线', ...CATALOG_CREDIT },
   { label: '彗星', ...COMETS_CREDIT },
+  { label: '流星雨', ...SHOWERS_CREDIT },
   { label: '银河与月面', ...NASA_CREDIT },
   { label: '光污染', ...LIGHT_POLLUTION_CREDIT },
   { label: '天气', ...WEATHER_CREDIT },

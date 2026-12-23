@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { cometSize } from '../../core/astro/comet.ts';
 import { angleBetween, combine, cross, normalize, type Vec3 } from '../../core/math/vec3.ts';
-import { luminanceOf, magnitudeToIlluminance } from '../../core/photometry/units.ts';
+import { magnitudeToIlluminance, tintOf } from '../../core/photometry/units.ts';
 import { type FrameComet, type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
 import fragmentShader from '../shaders/comet.frag.glsl?raw';
 import vertexShader from '../shaders/comet.vert.glsl?raw';
@@ -21,12 +21,6 @@ const FAINTEST = 14;
 const ROWS = 32;
 /** 彗发在画面上不小于此半径，像素；总照度不变 */
 const MIN_COMA_RADIUS = 2;
-
-const brightness = (color: Vec3): Vec3 => {
-  const [r, g, b] = color;
-  const luminance = luminanceOf(color);
-  return [r / luminance, g / luminance, b / luminance];
-};
 
 /** 0..1 上的定积分，中点法 */
 function integrate(f: (x: number) => number) {
@@ -41,10 +35,10 @@ function integrate(f: (x: number) => number) {
  * 彗发因 C₂ 发射略带绿色；离子尾笔直、偏蓝、狭窄；尘埃尾反射阳光而偏黄，宽阔并落后于轨道运动。
  * 长度以经验公式的彗尾长度为单位，width 为尾端半宽与长度之比，share 为相对彗发的总照度。
  */
-const COMA_TINT = brightness([0.72, 1, 0.82]);
+const COMA_TINT = tintOf([0.72, 1, 0.82]);
 const TAILS = [
-  { tint: brightness([0.45, 0.72, 1.4]), length: 1, width: 0.05, lag: 0, share: 0.15 },
-  { tint: brightness([1.08, 1, 0.82]), length: 0.75, width: 0.2, lag: 0.3, share: 0.35 },
+  { tint: tintOf([0.45, 0.72, 1.4]), length: 1, width: 0.05, lag: 0, share: 0.15 },
+  { tint: tintOf([1.08, 1, 0.82]), length: 0.75, width: 0.2, lag: 0.3, share: 0.35 },
 ];
 /** ∫ exp(−4.5 t²) dt，−1..1 */
 const ACROSS_INTEGRAL = 0.833;

@@ -12,7 +12,8 @@ import {
 import type { BodyId } from '../../core/astro/ephemeris.ts';
 import { rotate } from '../../core/math/mat3.ts';
 import { combine, normalize, type Vec3 } from '../../core/math/vec3.ts';
-import type { FrameBody, FrameState, SkyLayer } from '../frame.ts';
+import type { SkyBody } from '../../core/photometry/sky-state.ts';
+import type { FrameState, SkyLayer } from '../frame.ts';
 import vertexShader from '../shaders/disc.vert.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 
@@ -20,7 +21,7 @@ import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 const SEGMENTS = 12;
 
 /** 从某天体看太阳的方向，J2000 */
-export const directionToSun = (body: FrameBody, sun: FrameBody): Vec3 =>
+export const directionToSun = (body: SkyBody, sun: SkyBody): Vec3 =>
   normalize(combine([sun.distanceAu, sun.direction], [-body.distanceAu, body.direction]));
 
 /** 有视圆面的天体：按真实视半径绘制，低空随折射变扁。 */
@@ -74,7 +75,7 @@ export abstract class DiscLayer implements SkyLayer {
 
   protected abstract updateDisc(
     frame: FrameState,
-    body: FrameBody,
+    body: SkyBody,
     uniforms: Record<string, IUniform>,
   ): void;
 

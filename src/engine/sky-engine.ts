@@ -23,6 +23,7 @@ import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
 import { FaintStarsLayer } from './layers/faint-stars-layer.ts';
 import { GridLayer } from './layers/grid-layer.ts';
 import { GroundLayer } from './layers/ground-layer.ts';
+import { MeteorsLayer } from './layers/meteors-layer.ts';
 import { MoonLayer } from './layers/moon-layer.ts';
 import { PLANET_IDS } from './layers/planet-colors.ts';
 import { PlanetDiscLayer } from './layers/planet-disc-layer.ts';
@@ -142,6 +143,7 @@ export class SkyEngine {
     this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
     this.addLayer(new SkyGlowLayer(this.uniforms));
     this.addLayer(new CloudsLayer(this.uniforms, this.invalidate));
+    this.addLayer(new MeteorsLayer(this.uniforms));
     this.addLayer(new GroundLayer(this.uniforms));
     for (const id of GRID_IDS) this.addLayer(new GridLayer(id, this.uniforms));
   }

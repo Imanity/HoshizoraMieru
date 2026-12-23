@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
-import { formatAzimuth, formatCoordinates, formatDuration, parseCoordinates } from './format.ts';
+import {
+  formatAzimuth,
+  formatCoordinates,
+  formatDuration,
+  formatRange,
+  parseCoordinates,
+} from './format.ts';
 
 it('方位附带八方位名称', () => {
   expect(formatAzimuth(180 * RAD)).toBe('南 180.0°');
@@ -27,4 +33,10 @@ it.each([
   ['理塘', null],
 ])('解析坐标 %s', (text, expected) => {
   expect(parseCoordinates(text)).toEqual(expected);
+});
+
+it('粗略的范围保留两位有效数字', () => {
+  expect(formatRange([408, 893])).toBe('410–890');
+  expect(formatRange([0, 3])).toBe('0–3');
+  expect(formatRange([0, 0])).toBe('0');
 });

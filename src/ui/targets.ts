@@ -1,11 +1,12 @@
 import type { Kind } from '../core/astro/catalog.ts';
 import { BODIES, fixedObject, GALACTIC_CENTER, type SkyObject } from '../core/astro/sky-object.ts';
 import { fromLonLat, RAD } from '../core/math/vec3.ts';
+import { RADIANTS } from '../core/meteors/showers.ts';
 import { skylineAltitude } from '../core/terrain/skyline.ts';
 import { apparentPosition, type Moment, siteOf } from '../state/scene.ts';
 
 /** 不依赖目录即可搜索的天体 */
-export const BUILT_IN: SkyObject[] = [...Object.values(BODIES), GALACTIC_CENTER];
+export const BUILT_IN: SkyObject[] = [...Object.values(BODIES), GALACTIC_CENTER, ...RADIANTS];
 
 const deepSky = (
   name: string,

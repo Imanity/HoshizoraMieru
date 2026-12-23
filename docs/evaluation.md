@@ -62,7 +62,7 @@
 | 深空天体目录     | OpenNGC                                            | CC BY-SA 4.0                                                   | 尺寸、星等、类型、别名；中文名自行整理，并与 Wikidata 核对                                     |
 | 恒星中文名       | Stellarium 的中国星官数据                          | CC BY-SA 4.0                                                   | 按依巴谷编号对应，约 3000 颗                                                                   |
 | 星座连线         | Stellarium modern                                  | CC BY-SA 4.0                                                   | 88 个星座，17 kB；巨蛇座分为头尾两段。星座归属由 `astronomy-engine` 按 IAU 边界判断            |
-| 流星雨参数       | IMO 2027 Meteor Shower Calendar                    | 事实数据，注明出处                                             | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**                                                |
+| 流星雨参数       | IMO 2027 Meteor Shower Calendar                    | 事实数据，注明出处；日历中没有写明转载限制                     | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**。只录入 9 个流星雨的参数，不转载原表           |
 | 光污染           | New World Atlas 2015（Falchi 等，2016）            | **CC BY-NC 4.0**                                               | 下载 653 MB，解开为 2.9 GB 的 GeoTIFF，30″ 网格；处理后 3.8 MB。须同时引用数据集与论文         |
 
 ### 排除的来源
@@ -84,14 +84,10 @@
 | 巡天瓦片服务慢或不可用           | 长焦画面模糊               | 双镜像切换、逐级模糊到清晰、浏览器缓存                       |
 | 光污染图集过时                   | 城市周边亮度偏差           | 允许输入 Bortle 等级或实测 SQM 覆盖                          |
 | 预报不等于实况                   | 用户误信云的位置           | 界面标明「云量为预报、形状为示意」；页面开着时每小时更新     |
-| 流星数量估计误差大               | 用户期望落空               | 显示区间而不是单一数字，并列出假设                           |
+| 流星数量估计误差大               | 用户期望落空               | 显示范围而不是单一数字，注明是粗略估计；相机极限已用实拍标定 |
 | 集成显卡或手机性能不足           | 掉帧                       | 分级画质；大气每帧只算两张小查找表                           |
 | 高程数据削平尖峰                 | 幺妹峰仰角曾偏低 0.84°     | 已用山峰海拔修正，见 [rendering.md](rendering.md#地形)       |
 | 地图坐标系不一致                 | 机位偏移数百米             | 全程使用 WGS-84；若改用国内底图，须在接入层转换 GCJ-02       |
-
-## 尚未核实
-
-- IMO 日历是否允许整表转载。计划只提取参数并注明出处。
 
 ## 主要出处
 
@@ -101,6 +97,8 @@
 - [Kyba 等 2011，云对夜空亮度的放大](https://doi.org/10.1371/journal.pone.0017307)
 - [NASA Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/)
 - [IMO 2027 流星雨日历](https://www.imo.net/files/meteor-shower/cal2027.pdf)、[MPC 彗星根数](https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt)
+- 流星率的升降：Jenniskens 1994，数值见 [ECSS-E-ST-10-04C 表 C-2](https://spenvis.oma.be/ecss/e_st_10_04c/ecss_14_02_02.htm)；[肉眼感知概率](https://search.r-project.org/CRAN/refmans/vismeteor/html/vmperception.html)；[流量密度公式的转引](https://arxiv.org/pdf/2411.00183)；[流星起止高度，Koseki 2025](https://www.emeteornews.net/?p=22013)；[英仙座流星的绿色谱线](https://next.sciencegate.app/document/10.1139/p71-162)
+- 标定相机极限的实拍记录：[Alan Dyer，The Amazing Sky](https://amazingsky.net/tag/shooting-stars/)
 - [OpenNGC](https://github.com/mattiaverga/OpenNGC)、[HYG Database](https://codeberg.org/astronexus/hyg)、[AT-HYG](https://codeberg.org/astronexus/athyg)、[Stellarium 中国星官](https://github.com/Stellarium/stellarium/tree/master/skycultures/chinese)、[astronomy-engine](https://github.com/cosinekitty/astronomy)
 - [Mapterhorn 数据来源](https://mapterhorn.com/attribution)、[OpenFreeMap](https://openfreemap.org)、[Nominatim 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
 - [NASA CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/)、[Noll 等 2012 夜天光模型](https://arxiv.org/abs/1205.2003)、[Crumey 2014 可见阈值](https://arxiv.org/abs/1405.4209)、[Thejll 等 2014 地照颜色](https://arxiv.org/abs/1401.1994)

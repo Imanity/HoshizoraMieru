@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { DAY_MS, type NightEvents } from '../core/astro/night.ts';
 import { RAD } from '../core/math/vec3.ts';
+import { SAMPLE_MS } from '../core/meteors/night.ts';
+import { busiest, type Rate } from '../core/meteors/rates.ts';
 import { toWallClock } from '../core/time/zone.ts';
 
 /** 太阳高度（度）对应的时间轴底色，由夜到昼 */
@@ -34,14 +36,18 @@ interface TimelineProps {
   moonFraction: number;
   /** 每小时的总云量，0–1；没有预报处为 null */
   clouds: (number | null)[];
+  /** 目视流星率；不显示时为空 */
+  meteors: Rate[];
   onChange: (timeMs: number) => void;
 }
 
 /** 从正午到次日正午的时间轴：底色为昼夜与晨昏，曲线为月亮高度。 */
 export function Timeline(props: TimelineProps) {
-  const { startMs, timeMs, timeZone, altitudes, events, moonFraction, clouds, onChange } = props;
+  const { startMs, timeMs, timeZone, altitudes, events, moonFraction, clouds, meteors, onChange } =
+    props;
   const position = (time: number) => ((time - startMs) / DAY_MS) * 100;
   const clock = (time: number) => toWallClock(time, timeZone).time;
+  const best = busiest(meteors);
   const minute = Math.floor((timeMs - startMs) / MINUTE_MS);
 
   return (
@@ -49,6 +55,7 @@ export function Timeline(props: TimelineProps) {
       <div className="track">
         <NightSky altitudes={altitudes} moonFraction={moonFraction} />
         <CloudBand clouds={clouds} />
+        <MeteorCurve startMs={startMs} meteors={meteors} />
         {Array.from({ length: 11 }, (_, i) => startMs + ((i + 1) / 12) * DAY_MS).map((time) => (
           <span key={time} className="hour" style={{ left: `${position(time)}%` }}>
             {clock(time).slice(0, 2)}
@@ -90,6 +97,7 @@ export function Timeline(props: TimelineProps) {
         {events.moonset !== null && ` · 月落 ${clock(events.moonset)}`}
         {events.dusk === null && ' · 整夜没有完全天黑'}
         {clouds.some((cover) => cover !== null) && ' · 云量为预报，云形为示意'}
+        {best && ` · 流星最多每小时约 ${Math.round(best.perHour)} 颗（${clock(best.timeMs)}）`}
       </p>
     </div>
   );
@@ -105,6 +113,30 @@ function CloudBand({ clouds }: Pick<TimelineProps, 'clouds'>) {
       title="预报的总云量，越亮云越多"
       style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }}
     />
+  );
+}
+
+/** 每小时少于此数时，曲线不再放大 */
+const FEWEST_METEORS = 20;
+
+/** 整晚的流星率；辐射点落下或天亮时中断 */
+function MeteorCurve({ startMs, meteors }: Pick<TimelineProps, 'startMs' | 'meteors'>) {
+  const scale = Math.max(FEWEST_METEORS, busiest(meteors)?.perHour ?? 0);
+  const path = meteors.map(({ timeMs, perHour }, i) => {
+    const joined = i > 0 && timeMs - meteors[i - 1].timeMs <= SAMPLE_MS;
+    const x = ((timeMs - startMs) / DAY_MS) * WIDTH;
+    return `${joined ? 'L' : 'M'}${x.toFixed(1)},${(HEIGHT * (0.95 - (0.6 * perHour) / scale)).toFixed(1)}`;
+  });
+  if (path.length === 0) return null;
+  return (
+    <svg
+      className="meteor-curve"
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path d={path.join(' ')} />
+    </svg>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { computeBody, illuminatedFraction } from '../core/astro/ephemeris.ts';
 import { DAY_MS, nightEvents, sampleAltitudes } from '../core/astro/night.ts';
+import type { Rate } from '../core/meteors/rates.ts';
 import {
   formatOffset,
   fromWallClock,
@@ -9,6 +10,7 @@ import {
   toWallClock,
 } from '../core/time/zone.ts';
 import { totalCover, weatherAt } from '../core/weather/forecast.ts';
+import { eyeRatesOf } from '../state/meteors.ts';
 import { setTime, useScene } from '../state/scene.ts';
 import { Icon } from './icons.tsx';
 import { Timeline } from './timeline.tsx';
@@ -20,6 +22,7 @@ const SPEEDS = [
 ];
 /** 时间轴每 10 分钟一个采样 */
 const SAMPLES = 145;
+const NO_METEORS: Rate[] = [];
 
 /** 选择日期与时刻、播放，以及当晚的昏影与月亮概况。 */
 export function TimeDock() {
@@ -49,6 +52,8 @@ export function TimeDock() {
       }),
     [forecast, noon],
   );
+
+  const meteors = useScene((s) => (s.layers.meteors ? eyeRatesOf(s) : NO_METEORS));
 
   const wall = toWallClock(timeMs, timeZone);
   const change = (part: Partial<typeof wall>) => {
@@ -138,6 +143,7 @@ export function TimeDock() {
         timeZone={timeZone}
         {...night}
         clouds={clouds}
+        meteors={meteors}
         onChange={(next) => {
           if (rate !== 0) useScene.setState({ rate: 0 });
           setTime(next);

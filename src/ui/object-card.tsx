@@ -52,6 +52,9 @@ function Card({ object }: { object: SkyObject }) {
       {object.kind === '彗星' && (
         <p className="message">亮度为 MPC 预测值，常有一两等的偏差；彗尾形状为示意。</p>
       )}
+      {object.kind === '流星雨辐射点' && (
+        <p className="message">流星看似从这里向四周散开；此处没有可见的天体。</p>
+      )}
       <div className="card-actions">
         <button type="button" className="button" onClick={() => flyToObject(object)}>
           对准并放大

@@ -43,12 +43,21 @@ export interface TerrainState {
 /** 天空与地面 */
 export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
 /** 现场条件 */
-export type ConditionId = 'lightPollution' | 'weather';
+export type ConditionId = 'lightPollution' | 'weather' | 'meteors';
 /** 各类标注；labels 为总开关 */
 export type AnnotationId =
-  'compass' | 'constellations' | 'starNames' | 'solarSystem' | 'deepSky' | 'galacticPlane';
+  | 'compass'
+  | 'constellations'
+  | 'starNames'
+  | 'solarSystem'
+  | 'deepSky'
+  | 'radiants'
+  | 'galacticPlane';
 export type GridId = 'horizontalGrid' | 'equatorialGrid' | 'eclipticGrid';
 export type LayerId = SceneryId | ConditionId | 'labels' | AnnotationId | GridId;
+
+/** 流星堆栈涵盖的时间：整晚，或此刻之前的一小时 */
+export type MeteorSpan = 'night' | 'hour';
 
 /** 相机：模拟照片；肉眼：模拟现场所见 */
 export type Viewing = 'camera' | 'eye';
@@ -101,6 +110,9 @@ export interface SceneState {
   forecast: Loadable<Forecast | null>;
   /** 往年同期的云量，时间超出预报范围时使用 */
   climate: Loadable<PastCover | null>;
+  meteorSpan: MeteorSpan;
+  /** 随机模拟的种子；换一个数就是另一组流星 */
+  meteorSeed: number;
   /** 界面占用的区域，CSS 像素；标注会避开 */
   panels: Box[];
   plan: ShootingPlan;
@@ -144,12 +156,14 @@ export const useScene = create<SceneState>(() => ({
     ground: true,
     lightPollution: true,
     weather: false,
+    meteors: false,
     labels: true,
     compass: true,
     constellations: true,
     starNames: true,
     solarSystem: true,
     deepSky: true,
+    radiants: true,
     galacticPlane: false,
     horizontalGrid: false,
     equatorialGrid: false,
@@ -161,6 +175,8 @@ export const useScene = create<SceneState>(() => ({
   skyQuality: null,
   forecast: { status: 'loading', items: null },
   climate: { status: 'loading', items: null },
+  meteorSpan: 'night',
+  meteorSeed: 1,
   panels: [],
   plan: {
     mode: 'single',

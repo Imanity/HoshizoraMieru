@@ -10,6 +10,12 @@ export const formatMagnitude = (magnitude: number) =>
 
 export const formatPercent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
+/** 粗略的范围，保留两位有效数字，例如 120–300；上下限相同时只写一个数 */
+export function formatRange(range: [number, number]) {
+  const [low, high] = range.map((value) => Number(value.toPrecision(2)));
+  return low === high ? `${low}` : `${low}–${high}`;
+}
+
 export const formatShutter = (seconds: number) =>
   seconds < 1 ? `1/${Math.round(1 / seconds)} 秒` : `${seconds} 秒`;
 

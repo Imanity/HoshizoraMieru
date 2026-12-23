@@ -42,16 +42,17 @@ src/
     layout/       标注避让
     time/         机位时区与当地时间
     terrain/      地面轨迹、高程采样、天际线与浮雕
-    photometry/   散射与消光、夜天光、银河与 DSS 标定、相机对 Hα 的响应、圆面亮度、极限星等、曝光、光污染、云的受光
+    photometry/   散射与消光、天空状态、夜天光、银河与 DSS 标定、相机对 Hα 的响应、圆面亮度、极限星等、曝光、光污染、云的受光
     optics/       投影、相机视场与快门建议
-    planner/      拱桥拼接、推荐时段；以后加入流星模拟
+    meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
+    planner/      拱桥拼接、推荐时段
     weather/      预报与历史云量的解析、云层的高度与形状
   data/           hips / stars / catalog / constellations / comets / images / terrain / peaks / base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery
   engine/
     layers/       每个图层一个文件
     annotations/  画在二维画布上的标注与画框，每类一个文件
     shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
-  state/          场景与拍摄计划，以及随它运行的服务：时钟、地形、光污染、天气与目录的载入、网址同步、相机组合的保存
+  state/          场景、拍摄计划与由它们派生的流星堆栈，以及随它运行的服务：时钟、地形、光污染、天气与目录的载入、网址同步、相机组合的保存
   ui/
 tools/            构建期数据处理脚本
 public/data/      处理后的静态数据
@@ -80,6 +81,7 @@ flowchart LR
 - `SkyObject`：恒星、深空天体、日月行星、彗星与银心的统一接口，给出名称以及任意时刻的方向、星等与距离。搜索、飞往、标注、点选和信息卡都只依赖它。
 - 画面的视角统一由 `engine/viewpoint.ts` 给出：浏览时来自 `SceneState.pointing`，取景器中来自拍摄计划里相机的指向与焦距。平移与缩放也经由它写回对应的一方。
 - 拱桥拼接方案由时间、机位与相机即时算出，不存入 `SceneState`；`state/plan.ts` 记住最近一次结果，界面与画框共用。
+- 流星雨同样即时派生：`state/meteors.ts` 逐级记住整晚的观测条件、流星率与模拟结果，只重算受影响的部分。时间在同一夜内移动时不必重算。
 - 高程瓦片的下载、解码与天际线计算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
 - 光污染与云写入 `SkyConditions`，天空亮度、自动曝光、地面照明与肉眼可见的星等都由它推出，不需要各自处理。
 

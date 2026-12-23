@@ -1,6 +1,6 @@
 import { memoizeLast } from '../core/memoize.ts';
 import { EARTH } from '../core/photometry/light-path.ts';
-import { fromSqm, REACH_KM } from '../core/photometry/light-pollution.ts';
+import { buildSkyglow, fromSqm, REACH_KM } from '../core/photometry/light-pollution.ts';
 import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import { loadAtlas } from '../data/light-pollution.ts';
 import { type Place, type SceneState, useScene } from './scene.ts';
@@ -24,6 +24,16 @@ export const artificialSky = ({
   place,
   skyQuality,
 }: Pick<SceneState, 'atlas' | 'place' | 'skyQuality'>) => combine(atlas.items, place, skyQuality);
+
+const buildAt = memoizeLast((atlas: Atlas, place: Place, elevationM: number) =>
+  buildSkyglow(atlas, { ...place, elevationM }),
+);
+
+/** 各方向的人工光；不计光污染或没有数据时为 null。 */
+export function skyglowOf(state: SceneState) {
+  const atlas = state.layers.lightPollution && artificialSky(state);
+  return atlas ? buildAt(atlas, state.place, state.terrain.elevationM) : null;
+}
 
 /** 机位变化时载入四周的光污染，返回停止函数。 */
 export function runLightPollution() {

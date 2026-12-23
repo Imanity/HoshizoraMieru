@@ -48,7 +48,7 @@ function useTargets() {
     catalog.status === 'loading'
       ? '载入天体目录…'
       : catalog.status === 'unavailable'
-        ? '天体目录未能载入，只能搜索太阳系天体'
+        ? '天体目录未能载入，只能搜索太阳系天体与流星雨'
         : '';
   return { targets, status };
 }

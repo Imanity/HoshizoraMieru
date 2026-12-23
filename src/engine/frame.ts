@@ -1,25 +1,21 @@
 import type { Object3D } from 'three';
 import type { CatalogObject } from '../core/astro/catalog.ts';
 import type { Comet, CometState } from '../core/astro/comet.ts';
-import type { BodyId, BodyState } from '../core/astro/ephemeris.ts';
+import type { BodyId } from '../core/astro/ephemeris.ts';
 import type { Site } from '../core/astro/horizontal.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
+import type { Meteor } from '../core/meteors/simulate.ts';
 import { type ViewFrame, viewRadius } from '../core/optics/projection.ts';
 import type { Atmosphere } from '../core/photometry/atmosphere.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
+import type { Lighting, SkyBody } from '../core/photometry/sky-state.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import type { LayerId, Viewing } from '../state/scene.ts';
-
-export interface FrameBody extends BodyState {
-  id: BodyId;
-  /** 地平坐标系中的视方向，含大气折射 */
-  apparent: Vec3;
-}
 
 export interface FrameComet extends CometState {
   comet: Comet;
@@ -27,13 +23,13 @@ export interface FrameComet extends CometState {
   direction: Vec3;
 }
 
-/** 照亮地面的三种光，线性 RGB，lx */
-export interface Lighting {
-  /** 天空漫射光在水平面上的照度 */
-  skylight: Vec3;
-  /** 垂直于光线方向的照度 */
-  sunlight: Vec3;
-  moonlight: Vec3;
+/** 叠在一起的多颗流星，与星空对齐 */
+export interface FrameMeteors {
+  /** 按时间排列 */
+  meteors: Meteor[];
+  /** 只显示这段时间内的，UTC 毫秒 */
+  since: number;
+  until: number;
 }
 
 /** 拍摄计划中的各张 */
@@ -66,9 +62,11 @@ export interface FrameState {
   sky: SkyConditions;
   /** 不显示天气，或没有此刻的预报时为 null */
   weather: Weather | null;
-  bodies: Record<BodyId, FrameBody>;
+  bodies: Record<BodyId, SkyBody>;
   /** 亮度足以在长焦下看到的彗星，由亮到暗 */
   comets: FrameComet[];
+  /** 不显示流星雨时为 null */
+  meteors: FrameMeteors | null;
   catalog: CatalogObject[];
   selection: SkyObject | null;
   /** 不显示画框时为 null */
@@ -83,6 +81,8 @@ export interface FrameState {
   cameraBody: CameraBody;
   /** 亮度（cd/m²）→ 色调映射输入 */
   exposure: number;
+  /** 单张照片的快门时间；流星一闪而过，快门越长，相对天空越暗 */
+  shutterS: number;
   /** 各通道的白平衡增益 */
   whiteBalance: Vec3;
   /** 是否播放星点闪烁：仅肉眼模式，且系统未要求减少动态效果 */
@@ -115,6 +115,7 @@ export const RENDER_ORDER = {
   moon: 130,
   skyGlow: 200,
   clouds: 250,
+  meteors: 260,
   ground: 300,
 };
 

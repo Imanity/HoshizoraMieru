@@ -1,19 +1,10 @@
+import { randomizer } from '../math/random.ts';
+
 /** 云的形状贴图边长，横竖都首尾相接 */
 export const NOISE_SIZE = 512;
 
 /** 与像素坐标（0–1）对应的一种图案 */
 type Pattern = (u: number, v: number) => number;
-
-/** 可复现的随机数，mulberry32 */
-function randomizer(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
 
 const randomGrid = (size: number, seed: number) =>
   Float32Array.from({ length: size }, randomizer(seed));
