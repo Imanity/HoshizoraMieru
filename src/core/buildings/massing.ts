@@ -90,6 +90,9 @@ export class MassBuilder {
   private readonly roofNormals = new Buffer(new Int8Array(1 << 12));
   private readonly roofTints = new Buffer(new Uint8Array(1 << 12));
 
+  /** 目前为止最低与最高处，相对眼睛，米；没有墙时均为 0 */
+  extent = { lowestM: 0, highestM: 0 };
+
   add(block: Block) {
     const { rings, ground, topM, roof } = block;
     const [outer] = rings;
@@ -103,6 +106,12 @@ export class MassBuilder {
     // 跨过屋脊的墙在屋脊处断开，两段各自倾斜
     const breaks = profile?.slice(1, -1).map(([across]) => across) ?? [];
     for (const ring of rings) this.addWalls(block, splitAt(ring, breaks, axes), eave, topAt);
+
+    const { lowestM, highestM } = this.extent;
+    this.extent = {
+      lowestM: Math.min(lowestM, ground - BURIED_M),
+      highestM: Math.max(highestM, ground + topM),
+    };
 
     const tint = [...block.roofColor.map(toByte), 0];
     const taper = taperOf(roof.shape);
@@ -244,13 +253,3 @@ function splitAt(ring: Ring, breaks: number[], axes: ReturnType<typeof axesOf>):
 }
 
 export const areaOf = ([outer]: Ring[]) => Math.abs(signedArea(outer));
-
-/** 墙面最低与最高处，相对眼睛，米；没有墙时均为 0 */
-export function extentOf(walls: Float32Array) {
-  let [lowestM, highestM] = [0, 0];
-  for (let i = 0; i < walls.length; i += WALL_STRIDE) {
-    lowestM = Math.min(lowestM, walls[i + 4]);
-    highestM = Math.max(highestM, walls[i + 5], walls[i + 6]);
-  }
-  return { lowestM, highestM };
-}

@@ -80,10 +80,11 @@ function SavingNote() {
 
 /** 下载之前说明大小，用手机流量的人才好决定 */
 function SizeNote() {
+  const place = useScene((s) => s.place);
   const [bytes, setBytes] = useState<number | null>(null);
   useEffect(() => {
-    bytesToSave().then(setBytes, (error) => console.warn('未能查询所需的空间', error));
-  }, []);
+    bytesToSave(place).then(setBytes, (error) => console.warn('未能查询所需的空间', error));
+  }, [place]);
   return (
     <>
       {bytes !== null && `约需下载 ${Math.round(bytes / 1e6)} MB，`}

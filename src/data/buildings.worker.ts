@@ -1,6 +1,13 @@
 import { classifyRings, type VectorTileFeature, type VectorTileLayer } from '@mapbox/vector-tile';
-import { facadeOf, type LookTags, roofColor, wallColor } from '../core/buildings/appearance.ts';
+import {
+  facadeOf,
+  type LookTags,
+  roofColor,
+  seedOf,
+  wallColor,
+} from '../core/buildings/appearance.ts';
 import { BuiltUpMap } from '../core/buildings/built-up.ts';
+import { addFarTowers, FAR_M } from '../core/buildings/far-towers.ts';
 import {
   cityLikeness,
   guessHeight,
@@ -8,7 +15,8 @@ import {
   statedBottom,
   statedHeight,
 } from '../core/buildings/height.ts';
-import { areaOf, extentOf, MassBuilder } from '../core/buildings/massing.ts';
+import type { HighRise } from '../core/buildings/high-rises.ts';
+import { areaOf, MassBuilder } from '../core/buildings/massing.ts';
 import { nameOf, type Tower, townscapeOf } from '../core/buildings/obstacles.ts';
 import { clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
 import { silhouetteOf } from '../core/buildings/silhouette.ts';
@@ -20,10 +28,11 @@ import { lowerTowns } from '../core/terrain/elevation-map.ts';
 import { eastNorthOf } from '../core/terrain/geodesy.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import { fromMercator, metersPerPixel, toMercator, worldSize } from '../core/terrain/mercator.ts';
-import { EARTH_RADIUS_M, REFRACTION_COEFFICIENT } from '../core/terrain/skyline.ts';
+import { EARTH_CURVE } from '../core/terrain/skyline.ts';
 import { BUILDING_ZOOM, loadBuildingTile, parseTile } from './building-tiles.ts';
-import type { BuildingReply, BuildingRequest, Town } from './buildings.ts';
+import type { BuildingJob, BuildingReply, BuildingRequest, Town } from './buildings.ts';
 import { includesBuildings } from './elevation-tiles.ts';
+import { loadHighRises } from './high-rises.ts';
 import { retry } from './retry.ts';
 
 const TILES = 2 ** BUILDING_ZOOM;
@@ -31,10 +40,10 @@ const TILES = 2 ** BUILDING_ZOOM;
 const RADIUS_M = 5_000;
 /** 密集的城市里先画近处，瓦片解压后超过这么多就不再往外；实际下载的约为一半 */
 const BUDGET_BYTES = 12e6;
+/** 瓦片的一角可以更远；超出这么多的不画，米 */
+const CORNER_M = RADIUS_M * 1.5;
 /** 楼脚的高度取占地四周这么宽范围内的最低处：高程数据混有楼高，占地之内偏高，米 */
 const AROUND_M = 15;
-/** 地面下弯与光线弯曲合计，每米² 下沉的米数；与 shaders/terrain.glsl 的 CURVE 一致 */
-const CURVE = (1 - REFRACTION_COEFFICIENT) / (2 * EARTH_RADIUS_M);
 
 type Tags = HeightTags &
   LookTags & {
@@ -116,13 +125,6 @@ const featuresOf = (layer: VectorTileLayer | undefined) =>
 
 const tagsOf = (feature: VectorTileFeature) => feature.properties as unknown as Tags;
 
-/** 每栋楼固定的随机数，0–1 */
-function seedOf(id: string) {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash = (Math.imul(hash, 31) + id.charCodeAt(i)) | 0;
-  return ((Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d) >>> 0) % 4096) / 4096;
-}
-
 /** 瓦片中的轮廓在一级地形中的外接矩形：[西, 东, 北, 南]，单位为格 */
 function boundsIn(level: LevelHeights, tile: Tile, extent: number, ring: Ring) {
   const scale = worldSize(level.zoom) / TILES / extent;
@@ -177,6 +179,7 @@ function lowerTerrain(
 
 function survey(
   { tiles, reachM }: Awaited<ReturnType<typeof loadTiles>>,
+  highRises: HighRise[],
   site: Point,
   levels: LevelHeights[],
   bumpy: boolean,
@@ -243,7 +246,7 @@ function survey(
       const [outer] = rings;
       const [{ x, y }] = outer;
       // 人站在楼里时四面是墙，不如当它不存在
-      if (Math.hypot(x, y) > RADIUS_M * 1.5 || contains(outer, 0, 0)) continue;
+      if (Math.hypot(x, y) > CORNER_M || contains(outer, 0, 0)) continue;
       const areaM2 = areaOf(rings);
       const stated = statedHeight(tags);
       const topM = stated ?? guessHeight(tags.class, areaM2, city, seed);
@@ -254,7 +257,7 @@ function survey(
       const facade = facadeOf(looks, areaM2, bottomM, topM);
       builder.add({
         rings,
-        ground: ground - (x * x + y * y) * CURVE,
+        ground: ground - (x * x + y * y) * EARTH_CURVE,
         bottomM,
         topM,
         roof: {
@@ -292,17 +295,29 @@ function survey(
       addFeature(tile, part, wholeOf({ id }));
     }
   }
+  const near = {
+    ...builder.extent,
+    count: towers.length,
+    guessed: towers.filter(({ guessed }) => guessed).length,
+  };
+
+  const loaded = new Set(tiles.map(({ x, y }) => `${x}/${y}`));
+  const isDrawn = ({ latitude, longitude }: Point, distanceM: number) => {
+    const [x, y] = toMercator(latitude, longitude).map((value) => Math.floor(value * TILES));
+    return distanceM <= CORNER_M && loaded.has(`${x}/${y}`);
+  };
+  const far = addFarTowers(builder, highRises, site, levels, isDrawn, towers.length);
+
   const { latitude, longitude } = site;
   const { wallOwners, ...massing } = builder.finish();
   const buildings = {
     ...massing,
-    ...extentOf(massing.walls),
-    ...townscapeOf(silhouetteOf({ ...massing, wallOwners }), towers),
+    ...near,
+    ...townscapeOf(silhouetteOf({ ...massing, wallOwners }), [...towers, ...far]),
     builtUp: builtUp.finish(),
     site: { latitude, longitude, eyeElevationM: level.eyeElevationM },
     reachM,
-    count: towers.length,
-    guessed: towers.filter(({ guessed }) => guessed).length,
+    farCount: far.length,
   };
   return { buildings, lowered };
 }
@@ -323,16 +338,20 @@ const buffersOf = ({ buildings, lowered }: Town) =>
     ]),
   ].map(({ buffer }) => buffer as ArrayBuffer);
 
-self.onmessage = async ({ data }: MessageEvent<{ id: number; request: BuildingRequest }>) => {
-  const { id, request } = data;
+self.onmessage = async ({ data }: MessageEvent<BuildingJob>) => {
+  const { id, request, root } = data;
   const post = (reply: BuildingReply, transfer: Transferable[] = []) =>
     self.postMessage(reply, { transfer });
   try {
     const { latitude, longitude, levels, keepIn } = request;
+    const far = loadHighRises(request, FAR_M, root).catch((error): HighRise[] => {
+      console.warn('远处的高楼未能载入', error);
+      return [];
+    });
     const tiles = await loadTiles(request, (progress) => post({ id, progress }));
     // 旧的离线机位没有留存这一项；无从得知时不修正
     const bumpy = await includesBuildings(latitude, longitude, keepIn).catch(() => false);
-    const town = levels ? survey(tiles, request, levels, bumpy) : null;
+    const town = levels ? survey(tiles, await far, request, levels, bumpy) : null;
     post({ id, town }, town ? buffersOf(town) : []);
   } catch (error) {
     post({ id, error: String(error) });

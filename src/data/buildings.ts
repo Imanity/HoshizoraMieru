@@ -16,7 +16,7 @@ export interface BuildingRequest extends Point {
 export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
   /** 形体的坐标以这里的眼睛为原点 */
   site: Point & { eyeElevationM: number };
-  /** 最低与最高处，相对眼睛，米 */
+  /** 四周数公里内的最低与最高处，相对眼睛，米；不含更远的高楼 */
   lowestM: number;
   highestM: number;
   /** 各处建筑的密集程度，见 core/buildings/built-up.ts */
@@ -26,6 +26,15 @@ export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
   count: number;
   /** 其中高度为估计的 */
   guessed: number;
+  /** 更远处另外画出的高楼 */
+  farCount: number;
+}
+
+/** 交给 worker 的一项工作；root 见 assets.ts */
+export interface BuildingJob {
+  id: number;
+  request: BuildingRequest;
+  root: string;
 }
 
 /** 建筑，以及去掉楼高以后的地形；地形不必修正时为 null */
@@ -69,6 +78,7 @@ export function loadBuildings(
     target.addEventListener('message', receive);
     target.addEventListener('error', fail);
     signal.addEventListener('abort', () => finish(() => reject(signal.reason)), { once: true });
-    target.postMessage({ id, request });
+    const root = new URL(import.meta.env.BASE_URL, document.baseURI).href;
+    target.postMessage({ id, request, root } satisfies BuildingJob);
   });
 }

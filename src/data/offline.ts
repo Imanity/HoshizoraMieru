@@ -1,4 +1,7 @@
+import { FAR_M } from '../core/buildings/far-towers.ts';
+import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { MissingFile } from './app-files.ts';
+import { isElsewhere } from './high-rises.ts';
 import { retry } from './retry.ts';
 import type { OfflineReply, OfflineRequest } from './service-worker.ts';
 
@@ -25,15 +28,19 @@ async function ask<T>(request: OfflineRequest): Promise<T> {
   return answer.result as T;
 }
 
-const missingFiles = () => ask<MissingFile[]>({ type: 'missing' });
+/** 在某处要用、还没有存到本机的 */
+const missingFiles = async (place: Point) =>
+  (await ask<MissingFile[]>({ type: 'missing' })).filter(
+    ({ path }) => !isElsewhere(path, place, FAR_M),
+  );
 const sizeOf = (files: MissingFile[]) => files.reduce((sum, { bytes }) => sum + bytes, 0);
 
-/** 随应用发布的数据中，还没有存到本机的字节数 */
-export const missingBytes = async () => sizeOf(await missingFiles());
+/** 随应用发布的数据中，在某处要用、还没有存到本机的字节数 */
+export const missingBytes = async (place: Point) => sizeOf(await missingFiles(place));
 
-/** 把随应用发布的数据全部存到本机；中断后再次调用会接着下载。 */
-export async function keepAppFiles(onProgress: (doneBytes: number) => void) {
-  const files = await missingFiles();
+/** 把随应用发布、在某处要用的数据全部存到本机；中断后再次调用会接着下载。 */
+export async function keepAppFiles(place: Point, onProgress: (doneBytes: number) => void) {
+  const files = await missingFiles(place);
   const queue = [...files];
   let done = 0;
   const work = async () => {
@@ -46,6 +53,6 @@ export async function keepAppFiles(onProgress: (doneBytes: number) => void) {
   };
   // 等全部停下再报告：否则失败之后，其余的还会继续更新进度
   await Promise.allSettled(Array.from({ length: PARALLEL }, work));
-  const left = await missingFiles();
+  const left = await missingFiles(place);
   if (left.length > 0) throw new Error(`还有 ${left.length} 个文件没有存到本机`);
 }

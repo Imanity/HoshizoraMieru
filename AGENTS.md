@@ -74,6 +74,7 @@
 | `pnpm data:survey-maps`         | 由 DSS 重新生成底片底色、恒星比例与星云图；依赖银河与 Hα 底图      |
 | `pnpm data:showpieces`          | 由 SDSS 重新生成过曝天体的替代影像；依赖恒星分块，首次下载约 90 MB |
 | `pnpm data:light-pollution`     | 由 New World Atlas 2015 重新生成光污染分块；需先手动下载 653 MB    |
+| `pnpm data:high-rises`          | 由 OpenStreetMap 重新整理全球高楼的清单；首次约 5 分钟             |
 | `pnpm data:catalog`             | 由 OpenNGC 与 HYG 重新生成搜索目录                                 |
 | `pnpm data:constellations`      | 由 Stellarium 重新生成星座连线                                     |
 | `pnpm data:moon`                | 由 NASA 素材重新生成月面贴图                                       |

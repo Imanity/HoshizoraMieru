@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { tileOf } from '../core/buildings/high-rises.ts';
+import { RAD } from '../core/math/vec3.ts';
 import type { MissingFile } from './app-files.ts';
-import { keepAppFiles } from './offline.ts';
+import { keepAppFiles, missingBytes } from './offline.ts';
 import type { OfflineRequest } from './service-worker.ts';
 
 const FILES = Array.from({ length: 20 }, (_, i) => ({ path: `data/${i}`, bytes: 5 }));
+const SHANGHAI = { latitude: 31.24 * RAD, longitude: 121.49 * RAD };
 
 /** 假的 Service Worker：failures 中的文件先失败给定的次数，且失败得比别的快 */
-function stubWorker(failures: Record<string, number>) {
-  let missing: MissingFile[] = FILES;
+function stubWorker(failures: Record<string, number>, files = FILES) {
+  let missing: MissingFile[] = files;
   const answer = async (request: OfflineRequest) => {
     if (request.type === 'missing') return { result: missing };
     if (failures[request.path]-- > 0) return { error: '断网' };
@@ -51,7 +54,7 @@ afterEach(() => {
 it('逐个下载并报告进度', async () => {
   stubWorker({});
   const onProgress = vi.fn();
-  expect(await settle(keepAppFiles(onProgress))).toBeNull();
+  expect(await settle(keepAppFiles(SHANGHAI, onProgress))).toBeNull();
   expect(onProgress).toHaveBeenNthCalledWith(1, 5);
   expect(onProgress).toHaveBeenLastCalledWith(100);
 });
@@ -59,14 +62,26 @@ it('逐个下载并报告进度', async () => {
 it('个别文件偶然失败时自行重试，不必用户再来一次', async () => {
   stubWorker({ 'data/3': 1, 'data/19': 2 });
   const onProgress = vi.fn();
-  expect(await settle(keepAppFiles(onProgress))).toBeNull();
+  expect(await settle(keepAppFiles(SHANGHAI, onProgress))).toBeNull();
   expect(onProgress).toHaveBeenLastCalledWith(100);
 });
 
 it('始终失败时，等其余的都停下才报告', async () => {
   stubWorker({ 'data/19': 99 });
   const onProgress = vi.fn();
-  const error = await settle(keepAppFiles(onProgress));
+  const error = await settle(keepAppFiles(SHANGHAI, onProgress));
   expect(error?.message).toContain('还有 1 个文件');
   expect(onProgress).toHaveBeenLastCalledWith(95);
+});
+
+it('高楼的清单只留机位四周的，别处的不下载', async () => {
+  const here = tileOf(SHANGHAI.latitude, SHANGHAI.longitude);
+  const files = ['index', here, '75-96'].map((name) => ({
+    path: `data/high-rises/${name}.json`,
+    bytes: 5,
+  }));
+  stubWorker({}, files);
+  expect(await missingBytes(SHANGHAI)).toBe(10);
+  expect(await settle(keepAppFiles(SHANGHAI, () => {}))).toBeNull();
+  expect(await missingBytes(SHANGHAI)).toBe(0);
 });

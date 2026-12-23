@@ -194,7 +194,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       SNOW_CREDIT,
       TIDE_CREDIT,
       {
-        use: '地图、山峰、水面与地名',
+        use: '地图、山峰、水面、远处的高楼与地名',
         name: '© OpenStreetMap 贡献者',
         url: 'https://www.openstreetmap.org/copyright',
         terms: 'ODbL 1.0',

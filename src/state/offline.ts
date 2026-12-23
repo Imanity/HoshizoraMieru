@@ -54,7 +54,7 @@ export const savedAs = (places: SavedPlace[], place: Place) =>
   places.find((saved) => isAt(saved, place)) ?? null;
 
 /** 保存一个机位还需下载的字节数，约数 */
-export const bytesToSave = async () => (await missingBytes()) + SCENERY_BYTES;
+export const bytesToSave = async (place: Place) => (await missingBytes(place)) + SCENERY_BYTES;
 
 const isWithin = (value: unknown, limit: number) =>
   typeof value === 'number' && Math.abs(value) <= limit;
@@ -102,10 +102,10 @@ function untilSnowSettles(signal: AbortSignal) {
 }
 
 async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
-  const appBytes = await missingBytes();
+  const appBytes = await missingBytes(place);
   const total = appBytes + SCENERY_BYTES;
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
-  await keepAppFiles(report);
+  await keepAppFiles(place, report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
   // 积雪、地表影像、水面与建筑来自第三方的公益服务，不因它们停用而让出行前无法保存
   const missing: SavedPlace['missing'] = [];

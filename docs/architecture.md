@@ -47,9 +47,9 @@ src/
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
     planner/      拱桥拼接、推荐时段；流星雨计划的生成与编辑、所需物资
     water/        潮汐的调和分析与推算、波浪、粗糙水面的反射
-    buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密，天体被哪栋楼挡住
+    buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住
     weather/      预报与历史云量的解析、云层的高度与形状
-  data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles）/ base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / snow（sentinel、geotiff）/ ground-imagery / assets（随应用发布的数据）/ credits（署名）
+  data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises）/ base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / snow（sentinel、geotiff）/ ground-imagery / assets（随应用发布的数据）/ credits（署名）
                   service-worker、app-files、place-cache、queue、offline：离线使用
   engine/
     layers/       每个图层一个文件
@@ -133,13 +133,13 @@ interface SkyLayer {
 
 野外常常没有网络。断网时要用到的内容分两类，都存在浏览器的 Cache Storage 中：
 
-| 内容                                   | 何时存入                       | 使用时                 |
-| -------------------------------------- | ------------------------------ | ---------------------- |
-| 程序、星表、银河等底图、搜索目录、星座 | 首次打开、底图载完之后         | 先用本机的             |
-| 其余随应用发布的数据（光污染、暗星等） | 用到时，或保存机位时全部存入   | 先用本机的             |
-| 机位四周的地形、山峰、水面、建筑与影像 | 保存机位时                     | 先用本机的             |
-| 天气预报、积雪、潮汐                   | 保存机位时；此后联网打开时更新 | 先联网，失败才用本机的 |
-| 页面                                   | 随 Service Worker 一起         | 先联网，3 秒后用本机的 |
+| 内容                                   | 何时存入                                           | 使用时                 |
+| -------------------------------------- | -------------------------------------------------- | ---------------------- |
+| 程序、星表、银河等底图、搜索目录、星座 | 首次打开、底图载完之后                             | 先用本机的             |
+| 其余随应用发布的数据（光污染、暗星等） | 用到时，或保存机位时全部存入；远处的高楼只存四周的 | 先用本机的             |
+| 机位四周的地形、山峰、水面、建筑与影像 | 保存机位时                                         | 先用本机的             |
+| 天气预报、积雪、潮汐                   | 保存机位时；此后联网打开时更新                     | 先联网，失败才用本机的 |
+| 页面                                   | 随 Service Worker 一起                             | 先联网，3 秒后用本机的 |
 
 - **随应用发布的文件**由 Service Worker（`src/data/service-worker.ts`）提供。文件清单与内容摘要在构建时写入，缓存以「路径加摘要」为键：新旧版本可以并存，更新时只下载有变化的文件。下载内容与摘要不符时照常使用，但不存入。首页内嵌在 Service Worker 里，与它所引用的程序总是同一版本。
 - **机位的数据**由 `src/data/place-cache.ts` 管理，与 Service Worker 无关。每个机位占一份缓存；重新保存时先写新的，全部成功才删去旧的。四周多存 2 km，现场定位与事先所选略有出入也不会缺；预报与积雪可供 5 km 内借用。地表影像连同各级较粗的瓦片一起存，移动后新看到的地方由它们代替。积雪、建筑或地表影像未能载入时，其余内容照常保存，并在机位下注明。最近一次拼出的积雪图另存一份（`src/data/snow-store.ts`），一小时内刷新页面或保存同一机位时直接取用。瓦片排队下载，同时不超过 12 块，以免慢网络下互相拖到超时。

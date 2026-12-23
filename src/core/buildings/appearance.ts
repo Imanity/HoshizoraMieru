@@ -99,4 +99,11 @@ export function wallColor(tags: LookTags, facade: Facade, seed: number): Color {
   return known ?? choices[Math.floor(((seed * 7.3) % 1) * choices.length)];
 }
 
+/** 每栋楼固定的随机数，0–1 */
+export function seedOf(id: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (Math.imul(hash, 31) + id.charCodeAt(i)) | 0;
+  return ((Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d) >>> 0) % 4096) / 4096;
+}
+
 export const roofColor = (tags: LookTags) => parseColor(tags.roof_color) ?? ROOF;

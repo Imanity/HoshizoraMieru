@@ -10,11 +10,14 @@ export function BuildingReport() {
   if (!hasTerrain) return null;
   if (status === 'unavailable') return <p className="message">建筑未能载入，画面中没有建筑。</p>;
   if (!items) return <p className="message">正在载入建筑…</p>;
-  if (items.count === 0) return <p className="message">四周 {formatReach(items)}内没有建筑。</p>;
+  const { count, farCount } = items;
+  if (count + farCount === 0)
+    return <p className="message">四周 {formatReach(items)}内没有建筑。</p>;
   return (
     <p className="message">
       <strong>
-        四周 {formatReach(items)}内 {items.count.toLocaleString('zh-CN')} 栋{heightNote(items)}。
+        四周 {formatReach(items)}内 {count.toLocaleString('zh-CN')} 栋{heightNote(items)}
+        {farCount > 0 && `；更远处的高楼 ${farCount.toLocaleString('zh-CN')} 栋`}。
       </strong>
       轮廓取自地图，外墙、窗户与灯光为示意。{' '}
       <a href={BUILDING_CREDIT.url}>数据来自 Overture Maps 与 OpenStreetMap</a>

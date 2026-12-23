@@ -40,6 +40,8 @@ export const FARTHEST_M = 400_000;
 export const EARTH_RADIUS_M = 6_371_000;
 /** 地面附近光线弯曲的程度（地球半径与光线曲率半径之比），测量学常用值 */
 export const REFRACTION_COEFFICIENT = 0.13;
+/** 地面下弯与光线弯曲合计，每米² 下沉的米数；与 shaders/terrain.glsl 的 CURVE 一致 */
+export const EARTH_CURVE = (1 - REFRACTION_COEFFICIENT) / (2 * EARTH_RADIUS_M);
 
 /** 某一距离上，地面海拔 → 视高度，计入地球曲率与地面大气折射。 */
 function sightline(eyeElevationM: number, distanceM: number) {
