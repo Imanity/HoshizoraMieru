@@ -10,7 +10,7 @@ import {
 import { TONE_CURVE } from '../core/photometry/exposure.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { loadStars } from '../data/stars.ts';
-import { changePlan } from '../state/plan.ts';
+import { selectShot } from '../state/plan.ts';
 import { type SceneState, useScene } from '../state/scene.ts';
 import { AnnotationOverlay } from './annotations/annotation-overlay.ts';
 import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
@@ -167,7 +167,7 @@ export class SkyEngine {
     if (!this.frame) return;
     const selection = this.annotations.objectAt(point, this.frame);
     const tile = selection ? null : this.annotations.tileAt(point, this.frame);
-    if (tile !== null) changePlan({ tile });
+    if (tile !== null) selectShot(tile);
     useScene.setState({ selection });
   };
 

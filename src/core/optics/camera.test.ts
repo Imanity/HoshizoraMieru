@@ -11,7 +11,7 @@ import {
   type Sensor,
   trailPixels,
 } from './camera.ts';
-import { ndcToDirection } from './projection.ts';
+import { ndcToDirection, project } from './projection.ts';
 
 const fullFrame: Sensor = { widthMm: 36, heightMm: 24, megapixels: 24 };
 const apsC: Sensor = { widthMm: 23.5, heightMm: 15.6, megapixels: 26 };
@@ -79,5 +79,37 @@ describe('快门建议', () => {
   it('20 秒内，24 mm 画面上的赤道恒星移动约 5.8 个像素', () => {
     // 15.041″ × 20 = 300.8″；每像素 6 µm / 24 mm = 51.6″
     expect(trailPixels(landscape, 20)).toBeCloseTo(300.82 / 51.566, 2);
+  });
+});
+
+describe('鱼眼镜头', () => {
+  const circular = { ...landscape, focalLengthMm: 8, fisheye: true };
+  const diagonal = { ...landscape, focalLengthMm: 15, fisheye: true };
+
+  it('全画幅 8 mm 为 180° 圆形，15 mm 充满画面、对角约 180°', () => {
+    expect(fieldOfView(circular).map((fov) => fov / RAD)).toEqual([180, 180]);
+    const [across, up] = fieldOfView(diagonal);
+    // 等立体角投影：4·asin(d / 4f)
+    expect(Math.abs(across / (4 * Math.asin(36 / 60)) - 1)).toBeLessThan(0.02);
+    expect(Math.abs(up / (4 * Math.asin(24 / 60)) - 1)).toBeLessThan(0.02);
+  });
+
+  it('像高与等立体角投影相差不到 1.6%', () => {
+    const view = cameraView(circular, { azimuth: 0, altitude: 0, roll: 0 });
+    for (let degrees = 5; degrees <= 90; degrees += 5) {
+      const point = project([Math.sin(degrees * RAD), 0, Math.cos(degrees * RAD)], view.k);
+      if (!point) throw new Error('应当在画面内');
+      const heightMm = (point[0] / view.halfExtent[0]) * 18;
+      expect(Math.abs(heightMm / (2 * 8 * Math.sin((degrees * RAD) / 2)) - 1)).toBeLessThan(0.016);
+    }
+  });
+
+  it('像圈以外不算在画面内，轮廓不超过像圈', () => {
+    const aim = { azimuth: 1, altitude: 80 * RAD, roll: 0 };
+    const view = cameraView(circular, aim);
+    expect(contains(view, fromHorizontal(1, 0))).toBe(true);
+    expect(contains(view, fromHorizontal(1 + Math.PI, 0))).toBe(false);
+    for (const direction of outline(view))
+      expect(angleBetween(direction, view.forward)).toBeLessThanOrEqual(90 * RAD + 1e-9);
   });
 });

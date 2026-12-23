@@ -1,27 +1,24 @@
-import { useMemo } from 'react';
 import { busiest } from '../core/meteors/rates.ts';
-import { peakTime, SHOWERS } from '../core/meteors/showers.ts';
-import { timeZoneAt, toWallClock } from '../core/time/zone.ts';
-import {
-  cameraCountOf,
-  eyeCountOf,
-  eyeRatesOf,
-  flyToShower,
-  reshuffleMeteors,
-  tonight,
-} from '../state/meteors.ts';
-import { type MeteorSpan, setTime, useScene } from '../state/scene.ts';
+import { segmentsOf } from '../state/meteor-plan.ts';
+import { cameraCountOf, eyeCountOf, eyeRatesOf, reshuffleMeteors } from '../state/meteors.ts';
+import { tonight } from '../state/night.ts';
+import { type MeteorAlignment, type MeteorSpan, setTime, useScene } from '../state/scene.ts';
 import { Segmented } from './controls.tsx';
 import { formatRange } from './format.ts';
+import { ShowerPicker } from './shower-picker.tsx';
+import { useWallClock } from './wall-clock.ts';
 
-const DAY_MS = 86_400_000;
 const SPANS: { id: MeteorSpan; label: string }[] = [
   { id: 'night', label: '整晚' },
   { id: 'hour', label: '此前一小时' },
 ];
 
-const COUNT_NOTE =
-  '数量是粗略估计，已计入月光、光污染、云与山，不含零散流星；画框内的数量按规划中的镜头与曝光参数、机位不动连拍整晚计。';
+const ALIGNMENTS: { id: MeteorAlignment; label: string }[] = [
+  { id: 'stars', label: '对齐星空' },
+  { id: 'ground', label: '固定地景' },
+];
+
+const COUNT_NOTE = '数量是粗略估计，已计入月光、光污染、云与山，不含零散流星；';
 
 /** 流星雨堆栈的设置与数量估计 */
 export function MeteorReport() {
@@ -38,46 +35,15 @@ export function MeteorReport() {
   );
 }
 
-/** 按极大的先后列出 */
-function ShowerPicker() {
-  const place = useScene((s) => s.place);
-  const day = useScene((s) => Math.floor(s.timeMs / DAY_MS));
-  const peaks = useMemo(() => {
-    const timeZone = timeZoneAt(place.latitude, place.longitude);
-    return SHOWERS.map((shower) => ({ shower, timeMs: peakTime(shower, day * DAY_MS) }))
-      .sort((a, b) => a.timeMs - b.timeMs)
-      .map(({ shower, timeMs }) => ({ shower, date: toWallClock(timeMs, timeZone).date }));
-  }, [place, day]);
-  return (
-    <label className="choice">
-      跳到极大夜
-      <select
-        value=""
-        onChange={({ target }) => {
-          const shower = SHOWERS.find(({ id }) => id === target.value);
-          if (shower) flyToShower(shower);
-        }}
-      >
-        <option value="">选择流星雨</option>
-        {peaks.map(({ shower, date }) => (
-          <option key={shower.id} value={shower.id}>
-            {date} {shower.names[0]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function Tonight() {
-  const place = useScene((s) => s.place);
+  const clock = useWallClock();
   const span = useScene((s) => s.meteorSpan);
+  const alignment = useScene((s) => s.meteorAlignment);
+  const planned = useScene((s) => segmentsOf(s).length > 0);
   const samples = useScene(tonight);
   const best = busiest(useScene(eyeRatesOf));
   const eye = useScene(eyeCountOf);
   const camera = useScene(cameraCountOf);
-  const clock = (timeMs: number) =>
-    toWallClock(timeMs, timeZoneAt(place.latitude, place.longitude)).time;
   /** 各流星雨今晚的最大 ZHR */
   const showers = new Map<string, number>();
   for (const { shower, zhr } of samples.flatMap(({ streams }) => streams))
@@ -91,7 +57,7 @@ function Tonight() {
           <dd>{formatRange(eye)} 颗</dd>
         </div>
         <div>
-          <dt>整晚，画框内拍到</dt>
+          <dt>{planned ? '整晚，按计划拍到' : '整晚，画框内拍到'}</dt>
           <dd>{formatRange(camera)} 颗</dd>
         </div>
       </dl>
@@ -117,8 +83,17 @@ function Tonight() {
         value={span}
         onChange={(meteorSpan) => useScene.setState({ meteorSpan })}
       />
+      <Segmented
+        label="堆栈的对齐方式"
+        options={ALIGNMENTS}
+        value={alignment}
+        onChange={(meteorAlignment) => useScene.setState({ meteorAlignment })}
+      />
       <p className="message">
-        画面是<strong>随机模拟，不是预报</strong>。{COUNT_NOTE}{' '}
+        画面是<strong>随机模拟，不是预报</strong>。{COUNT_NOTE}
+        {planned
+          ? '拍到的数量按流星雨计划计。'
+          : '画框内的数量按规划中的镜头与曝光参数、机位不动连拍整晚计。'}{' '}
         <button type="button" className="text-button" onClick={reshuffleMeteors}>
           换一组
         </button>

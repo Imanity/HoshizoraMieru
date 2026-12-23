@@ -5,7 +5,7 @@ import { cameraView } from '../optics/camera.ts';
 import { perception } from './flux.ts';
 import { fullFrame, nightOf, siteAt } from './night.fixture.ts';
 import type { NightSample, Stream } from './night.ts';
-import { angularSpeed, cameraRate, eyeLimit, eyeRate } from './rates.ts';
+import { angularSpeed, cameraRate, eyeLimit, eyeRate, skyCells } from './rates.ts';
 import { SHOWERS } from './showers.ts';
 
 const PERSEIDS = SHOWERS.find(({ id }) => id === 'PER') as (typeof SHOWERS)[number];
@@ -155,12 +155,12 @@ describe('相机记录的数量，与 Alan Dyer 的实拍张数对照（amazings
 
   test.each(cases)('$name', ({ id, site, from, hours, camera, settings, aim, recorded }) => {
     const [azimuth, altitude] = aim.map((degrees) => degrees * RAD);
-    const shot = { view: cameraView(camera, { azimuth, altitude, roll: 0 }), camera, settings };
+    const cells = skyCells(cameraView(camera, { azimuth, altitude, roll: 0 }), null);
     const samples = nightOf(from, hours, site);
     const hourly = samples.flatMap((sample) =>
       sample.streams
         .filter(({ shower }) => shower.id === id)
-        .map((active) => cameraRate(sample, active, shot, null)),
+        .map((active) => cameraRate(sample, active, camera, settings, cells)),
     );
     const expected = (hourly.reduce((sum, rate) => sum + rate, 0) / samples.length) * hours;
     expect(expected / recorded).toBeGreaterThan(1 / 1.7);

@@ -1,9 +1,20 @@
-import { celestialToHorizontal } from '../core/astro/ephemeris.ts';
 import { fromHorizontal } from '../core/astro/horizontal.ts';
 import { angleBetween, RAD, wrapAngle } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
-import type { Aim, CameraSetup } from '../core/optics/camera.ts';
-import { type ArchOptions, galacticArch, lowestHorizon, planArch } from '../core/planner/arch.ts';
+import { type Aim, type CameraSetup, fieldOfView } from '../core/optics/camera.ts';
+import type { ArchOptions } from '../core/planner/arch.ts';
+import { panoramaAt } from '../core/planner/panorama-schedule.ts';
+import { middleOf } from '../core/planner/segments.ts';
+import {
+  cameraOf,
+  currentSegment,
+  meteorShots,
+  numbered,
+  type PlannedShots,
+  reaimCurrent,
+  segmentsOf,
+  selectMeteorShot,
+} from './meteor-plan.ts';
 import {
   flyTo,
   type Moment,
@@ -16,6 +27,10 @@ import {
 /** 正对天顶时方位无从定义 */
 const HIGHEST = 89.9 * RAD;
 const OVERVIEW_FOV = 165 * RAD;
+/** 查看流星雨计划时，视角的高度范围、最小的视场，以及视场为画框的几倍 */
+const VIEW_ALTITUDE = [15 * RAD, 50 * RAD] as const;
+const NARROWEST_VIEW = 90 * RAD;
+const AROUND = 1.6;
 export const FOCAL_LENGTH_RANGE_MM = [8, 1200] as const;
 
 const solve = memoizeLast(
@@ -25,10 +40,7 @@ const solve = memoizeLast(
     place: Moment['place'],
     terrain: Moment['terrain'],
     timeMs: number,
-  ) => {
-    const arch = galacticArch(celestialToHorizontal(timeMs, siteOf({ place, terrain })));
-    return planArch(arch, lowestHorizon(arch, terrain.skyline), camera, options);
-  },
+  ) => panoramaAt(timeMs, siteOf({ place, terrain }), terrain.skyline, camera, options),
 );
 
 type Planned = Moment & Pick<SceneState, 'plan'>;
@@ -37,14 +49,27 @@ type Planned = Moment & Pick<SceneState, 'plan'>;
 export const panoramaOf = ({ plan, place, terrain, timeMs }: Planned) =>
   solve(plan.camera, plan.arch, place, terrain, timeMs);
 
-/** 计划中的每一张，按拍摄顺序；selected 为正在查看的一张 */
-export function shotsOf(state: Planned) {
+/** 计划中的每一张，按拍摄顺序。今晚没有流星雨时，按单张处理 */
+export const shotsOf = memoizeLast((state: SceneState): PlannedShots => {
   const { mode, aim, tile } = state.plan;
-  const aims = mode === 'single' ? [aim] : panoramaOf(state).tiles;
-  return { aims, selected: mode === 'single' ? 0 : Math.min(tile, aims.length - 1) };
+  if (mode === 'arch') {
+    const { tiles } = panoramaOf(state);
+    return numbered(tiles, Math.min(tile, tiles.length - 1));
+  }
+  return meteorShots(state) ?? numbered([aim], 0);
+});
+
+/** 切换到第 index 张 */
+export function selectShot(index: number) {
+  if (useScene.getState().plan.mode === 'arch') changePlan({ tile: index });
+  else selectMeteorShot(index);
 }
 
-export function aimOf(state: Planned): Aim {
+/** 拼接中各张的指向由求解得出，不能单独调整 */
+export const isMovable = (state: SceneState) =>
+  state.plan.mode !== 'arch' && currentSegment(state)?.purpose !== 'panorama';
+
+export function aimOf(state: SceneState): Aim {
   const { aims, selected } = shotsOf(state);
   return aims[selected];
 }
@@ -60,27 +85,27 @@ export function changeCamera(change: Partial<CameraSetup>) {
 }
 
 export function changeAim(change: Partial<Aim>) {
-  const { azimuth, altitude, roll } = { ...useScene.getState().plan.aim, ...change };
-  changePlan({
-    aim: {
-      azimuth: (azimuth + 2 * Math.PI) % (2 * Math.PI),
-      altitude: Math.min(HIGHEST, Math.max(-HIGHEST, altitude)),
-      roll: wrapAngle(roll),
-    },
-  });
+  const { azimuth, altitude, roll } = { ...aimOf(useScene.getState()), ...change };
+  const aim = {
+    azimuth: (azimuth + 2 * Math.PI) % (2 * Math.PI),
+    altitude: Math.min(HIGHEST, Math.max(-HIGHEST, altitude)),
+    roll: wrapAngle(roll),
+  };
+  if (!reaimCurrent(aim)) changePlan({ aim });
 }
 
-/** 显示画框。原来的画框靠近画面边缘或在画面外时，移到中央，以免被面板挡住。 */
+/** 显示画框。单张的画框靠近画面边缘或在画面外时，移到中央，以免被面板挡住。 */
 export function showFraming() {
   const { framing, pointing, plan } = useScene.getState();
   if (framing) return;
+  useScene.setState({ framing: true });
+  if (plan.mode !== 'single') return;
   const away = angleBetween(
     fromHorizontal(pointing.azimuth, pointing.altitude),
     fromHorizontal(plan.aim.azimuth, plan.aim.altitude),
   );
   if (away > pointing.fov / 5)
     changeAim({ azimuth: pointing.azimuth, altitude: pointing.altitude });
-  useScene.setState({ framing: true });
 }
 
 /** 拱桥横跨半圈，拉远以看到全貌；取景器中不动。 */
@@ -89,6 +114,47 @@ export function overlookArch() {
   if (state.viewfinder) return;
   const { azimuth, altitude } = panoramaOf(state).arch;
   flyTo({ azimuth, altitude: altitude / 2, fov: OVERVIEW_FOV });
+}
+
+/** 看清此刻一段的画框及其四周；拍底图时看到整条拱桥 */
+export function overlookPlan() {
+  const state = useScene.getState();
+  const current = currentSegment(state);
+  if (state.viewfinder || !current) return;
+  const { azimuth, altitude } = aimOf(state);
+  const frame = Math.max(...fieldOfView(cameraOf(state.plan)));
+  const [lowest, highest] = VIEW_ALTITUDE;
+  flyTo({
+    azimuth,
+    altitude: Math.min(highest, Math.max(lowest, altitude)),
+    fov:
+      current.purpose === 'panorama'
+        ? OVERVIEW_FOV
+        : Math.min(OVERVIEW_FOV, Math.max(NARROWEST_VIEW, AROUND * frame)),
+  });
+}
+
+/** 跳到流星雨计划第 index 段的中点，并望向它的构图 */
+export function selectSegment(index: number) {
+  const { span } = segmentsOf(useScene.getState())[index];
+  useScene.setState({ timeMs: middleOf(span), rate: 0 });
+  overlookPlan();
+}
+
+/** 开始规划流星雨；此刻不在计划之内时，跳到第一段等流星的时间 */
+export function planMeteorNight() {
+  useScene.setState(({ plan, layers }) => ({
+    plan: { ...plan, mode: 'meteors' },
+    layers: { ...layers, meteors: true },
+  }));
+  const state = useScene.getState();
+  const segments = segmentsOf(state);
+  if (segments.length === 0) return;
+  const isUnderWay = segments.some(
+    ({ span: [from, to] }) => state.timeMs >= from && state.timeMs < to,
+  );
+  if (isUnderWay) overlookPlan();
+  else selectSegment(segments.findIndex(({ purpose }) => purpose === 'meteors'));
 }
 
 /** 进出取景器；离开后，画框位于画面中央。 */

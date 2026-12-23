@@ -1,4 +1,7 @@
 import { RAD } from '../core/math/vec3.ts';
+import type { CameraSetup, Sensor } from '../core/optics/camera.ts';
+import type { Panorama } from '../core/planner/arch.ts';
+import type { Segment } from '../core/planner/segments.ts';
 
 const DIRECTIONS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
 
@@ -31,6 +34,9 @@ export function formatDuration(seconds: number) {
   return minutes ? `${minutes} 分${rest ? ` ${rest} 秒` : ''}` : `${rest} 秒`;
 }
 
+const PURPOSES = { meteors: '等流星', foreground: '前景', panorama: '银河底图' };
+export const formatPurpose = (purpose: Segment['purpose']) => PURPOSES[purpose];
+
 /** 例如 南 180.0° */
 export const formatAzimuth = (azimuth: number) =>
   `${DIRECTIONS[Math.round(azimuth / (45 * RAD)) % 8]} ${formatDegrees(azimuth)}`;
@@ -52,4 +58,32 @@ export function parseCoordinates(text: string) {
   return Math.abs(latitudeDeg) <= 85 && Math.abs(longitudeDeg) <= 180
     ? { latitudeDeg, longitudeDeg }
     : null;
+}
+
+/** 拱顶很高时，各行列数不同 */
+export const isUneven = ({ rows }: Panorama) =>
+  rows.some(({ azimuths }) => azimuths.length !== rows[0].azimuths.length);
+
+/** 例如 5 列 × 2 行；各行列数不同时为 6 + 5 + 3 */
+export const formatGrid = (panorama: Panorama) =>
+  isUneven(panorama)
+    ? panorama.rows.map(({ azimuths }) => azimuths.length).join(' + ')
+    : `${panorama.rows[0].azimuths.length} 列 × ${panorama.rows.length} 行`;
+
+/** 常见画幅；像素数为该画幅的典型值，可另行选择 */
+export const FORMATS: (Sensor & { label: string })[] = [
+  { label: '全画幅', widthMm: 36, heightMm: 24, megapixels: 24 },
+  { label: 'APS-C', widthMm: 23.5, heightMm: 15.6, megapixels: 26 },
+  { label: '佳能 APS-C', widthMm: 22.3, heightMm: 14.8, megapixels: 32 },
+  { label: 'M43', widthMm: 17.3, heightMm: 13, megapixels: 20 },
+  { label: '中画幅', widthMm: 43.8, heightMm: 32.9, megapixels: 100 },
+];
+
+export const formatOf = ({ widthMm, heightMm }: Sensor) =>
+  FORMATS.find((format) => format.widthMm === widthMm && format.heightMm === heightMm);
+
+/** 例如 全画幅 24mm 横 */
+export function formatCamera({ sensor, focalLengthMm, portrait, fisheye }: CameraSetup) {
+  const format = formatOf(sensor)?.label ?? `${sensor.widthMm}×${sensor.heightMm}`;
+  return `${format} ${Math.round(focalLengthMm)}mm ${fisheye ? '鱼眼 ' : ''}${portrait ? '竖' : '横'}`;
 }

@@ -26,9 +26,10 @@ export interface Meteor {
   direction: Vec3;
   /** 最亮处的距离，km */
   distance: number;
-  /** 出现时的辐射点，J2000，以及它的高度正弦 */
+  /** 出现时的辐射点，J2000 */
   radiant: Vec3;
-  sinRadiant: number;
+  /** 以上两个方向在出现时的地平坐标系中 */
+  overhead: { direction: Vec3; radiant: Vec3 };
   /** 最亮时的视星等，已计入消光 */
   magnitude: number;
   /** 一名观测者会看到 */
@@ -108,7 +109,7 @@ export function simulateNight(
         direction: rotateInverse(sample.celestial, direction),
         distance,
         radiant: stream.radiant,
-        sinRadiant: stream.overhead[2],
+        overhead: { direction, radiant: stream.overhead },
         magnitude,
         seen,
         recorded,

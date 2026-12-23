@@ -13,9 +13,10 @@ import type { Atmosphere } from '../core/photometry/atmosphere.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import type { Lighting, SkyBody } from '../core/photometry/sky-state.ts';
+import type { Catch } from '../core/planner/composition.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
-import type { LayerId, Viewing } from '../state/scene.ts';
+import type { LayerId, MeteorAlignment, Viewing } from '../state/scene.ts';
 
 export interface FrameComet extends CometState {
   comet: Comet;
@@ -23,23 +24,34 @@ export interface FrameComet extends CometState {
   direction: Vec3;
 }
 
-/** 叠在一起的多颗流星，与星空对齐 */
+/** 叠在一起的多颗流星 */
 export interface FrameMeteors {
   /** 按时间排列 */
   meteors: Meteor[];
   /** 只显示这段时间内的，UTC 毫秒 */
   since: number;
   until: number;
+  alignment: MeteorAlignment;
+  /** 按计划拍到的，以及由哪一段拍到；没有在规划流星雨时为 null */
+  catches: Catch[] | null;
 }
 
 /** 拍摄计划中的各张 */
 export interface Shots {
   /** 按拍摄顺序 */
   views: ViewFrame[];
+  /** 各张的颜色，RGB 分量 */
+  colors: string[];
+  /** 画框中央的编号 */
+  labels: string[];
+  /** 画出依次拍摄的路线 */
+  route: boolean;
   selected: number;
   /** 可以在天空中拖动 */
   movable: boolean;
   viewfinder: boolean;
+  /** 照片以外压暗的程度，0–1，随进出取景器渐变 */
+  masking: number;
 }
 
 /** 每帧的只读快照，各图层只读它，不各自重复推导。 */

@@ -202,5 +202,5 @@ it('进出取景器时画面连续变化，可中途折返', () => {
   expect(show(450).k).toBeCloseTo(0.5, 9);
   toggleViewfinder();
   expect(show(460).k).toBeCloseTo(0.5, 9);
-  expect(show(1500)).toEqual({ ...useScene.getState().pointing, k: 1, roll: 0 });
+  expect(show(1500)).toEqual({ ...useScene.getState().pointing, k: 1, roll: 0, finder: 0 });
 });

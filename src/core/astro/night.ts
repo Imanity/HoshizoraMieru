@@ -52,9 +52,9 @@ export function sampleAltitudes(startMs: number, site: Site, count: number) {
   };
 }
 
-/** 天文夜：天已完全黑下来 */
-export const isDark = (timeMs: number, site: Site) =>
-  bodyAltitude('Sun', timeMs, site) < ASTRONOMICAL_TWILIGHT_DEG * RAD;
+/** 太阳低于某高度（度）；默认为天文夜，即天已完全黑下来 */
+export const isDark = (timeMs: number, site: Site, sunDeg = ASTRONOMICAL_TWILIGHT_DEG) =>
+  bodyAltitude('Sun', timeMs, site) < sunDeg * RAD;
 
 /** 当前已天黑则返回当前，否则返回下一次天文昏影终；极昼时返回当前。 */
 export function nextDarkTime(timeMs: number, site: Site) {

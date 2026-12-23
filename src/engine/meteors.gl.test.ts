@@ -17,8 +17,13 @@ const SIZE = 512;
 const renderer = new WebGLRenderer({ canvas: new OffscreenCanvas(SIZE, SIZE) });
 afterAll(() => renderer.dispose());
 
-it.each([30, 12])('视场 %d° 时，流星的总光量与模拟一致', (fov) => {
+it.each([
+  [30, 'stars'],
+  [12, 'stars'],
+  [30, 'ground'],
+] as const)('视场 %d°、对齐方式 %s 时，流星的总光量与模拟一致', (fov, alignment) => {
   const direction = fromHorizontal(180 * RAD, 60 * RAD);
+  const radiant = fromHorizontal(120 * RAD, 50 * RAD);
   useScene.setState({
     timeMs: Date.UTC(2026, 7, 12, 19),
     pointing: { azimuth: 180 * RAD, altitude: 60 * RAD, fov: fov * RAD },
@@ -30,8 +35,8 @@ it.each([30, 12])('视场 %d° 时，流星的总光量与模拟一致', (fov) =
     timeMs: frame.timeMs,
     direction: rotateInverse(frame.celestial, direction),
     distance: 115,
-    radiant: rotateInverse(frame.celestial, fromHorizontal(120 * RAD, 50 * RAD)),
-    sinRadiant: Math.sin(50 * RAD),
+    radiant: rotateInverse(frame.celestial, radiant),
+    overhead: { direction, radiant },
     magnitude: 0,
     seen: true,
     recorded: true,
@@ -39,7 +44,8 @@ it.each([30, 12])('视场 %d° 时，流星的总光量与模拟一致', (fov) =
   const uniforms = createSkyUniforms();
   updateSkyUniforms(uniforms, frame);
   const layer = new MeteorsLayer(uniforms);
-  layer.update({ ...frame, meteors: { meteors: [meteor], since: -Infinity, until: Infinity } });
+  const span = { since: -Infinity, until: Infinity };
+  layer.update({ ...frame, meteors: { meteors: [meteor], ...span, alignment, catches: null } });
 
   const scene = new Scene().add(layer.object);
   const camera = createSkyCamera();

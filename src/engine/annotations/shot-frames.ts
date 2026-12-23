@@ -1,15 +1,18 @@
 import { toHorizontal } from '../../core/astro/horizontal.ts';
 import { GALACTIC_CENTER } from '../../core/astro/sky-object.ts';
 import { angleBetween, combine, RAD, type Vec3, wrapAngle } from '../../core/math/vec3.ts';
-import { contains, outline } from '../../core/optics/camera.ts';
+import { memoizeLast } from '../../core/memoize.ts';
+import { trailOf } from '../../core/meteors/trail.ts';
+import { contains, edgeDirection, outline } from '../../core/optics/camera.ts';
 import { ndcToDirection, type ViewFrame } from '../../core/optics/projection.ts';
+import type { Catch } from '../../core/planner/composition.ts';
+import { colorOf, WARM } from '../../state/meteor-plan.ts';
 import { aimOf, changeAim } from '../../state/plan.ts';
-import { useScene } from '../../state/scene.ts';
+import { type MeteorAlignment, useScene } from '../../state/scene.ts';
 import type { FrameState, Shots } from '../frame.ts';
 import type { Point, SkyProjector } from './sky-projector.ts';
 
-/** 暖色，与偏冷的星座、网格区分；与界面的 --warm 相同 */
-const warm = (percent: number) => `rgb(255 217 160 / ${percent}%)`;
+const ink = (color: string, percent: number) => `rgb(${color} / ${percent}%)`;
 const FONT = '"Segoe UI Variable", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif';
 /** 把手的可触范围，像素 */
 const REACH = 22;
@@ -24,6 +27,19 @@ const LEVEL = 3 * RAD;
 const SMALLEST_NUMBERED = 44;
 /** 取景器中画面以外的部分压暗的程度 */
 const MASK = 0.8;
+/** 勾出流星轨迹时取的点，见 trailOf；最初的一段极暗，略去 */
+const TRAIL_POINTS = [8, 14, 24];
+
+/** 按计划拍到的流星，轨迹上的几点；对齐星空时为 J2000，固定地景时为地平坐标系 */
+const tracePaths = (catches: Catch[], alignment: MeteorAlignment) =>
+  catches.map(({ meteor, framing }) => {
+    const trail = trailOf(alignment === 'ground' ? { ...meteor, ...meteor.overhead } : meteor);
+    return {
+      timeMs: meteor.timeMs,
+      color: colorOf(framing),
+      points: TRAIL_POINTS.map((i) => trail[i].direction),
+    };
+  });
 
 type Grip = 'move' | 'roll';
 
@@ -45,23 +61,27 @@ export class ShotFrames {
   private hovered: number | null = null;
   private grip: Grip | null = null;
   private snapped = false;
+  private readonly paths = memoizeLast(tracePaths);
 
   constructor(private readonly sky: SkyProjector) {}
 
-  draw(context: CanvasRenderingContext2D, { shots, view }: FrameState) {
+  draw(context: CanvasRenderingContext2D, { shots, meteors, view }: FrameState) {
     if (!shots) return;
-    if (view.k < 1) this.drawMask(context, shots, view);
-    if (shots.views.length > 1 && !shots.viewfinder) this.drawPanorama(context, shots, view);
-    const selected = shots.views[shots.selected];
-    this.strokeFrame(context, selected, view, warm(95), 1.75);
-    this.drawThirds(context, selected);
-    if (shots.movable) this.drawHandles(context, selected);
+    if (shots.masking > 0) this.drawMask(context, shots, view);
+    // 取景器中只看照片拍到的样子
+    if (meteors && !shots.viewfinder) this.drawTrails(context, meteors);
+    if (shots.views.length > 1 && !shots.viewfinder) this.drawAll(context, shots, view);
+    const [selected, color] = [shots.views[shots.selected], shots.colors[shots.selected]];
+    this.strokeFrame(context, selected, view, ink(color, 95), 1.75);
+    // 鱼眼的画面是圆形，三分线没有意义
+    if (selected.k === 0) this.drawThirds(context, selected, color);
+    if (shots.movable) this.drawHandles(context, selected, color, shots.views.length > 1);
   }
 
   /** 按下处有把手时，返回拖动的处理。landmarks 为可吸附的天体在画面上的位置。 */
   grab(point: Point, shots: Shots, landmarks: Point[]) {
     const grip = this.gripAt(point, shots);
-    const center = grip && this.sky.toScreen(shots.views[0].forward);
+    const center = grip && this.sky.toScreen(shots.views[shots.selected].forward);
     if (!grip || !center) return null;
     this.grip = grip;
     return grip === 'move'
@@ -77,7 +97,7 @@ export class ShotFrames {
     return this.grip === 'move' ? 'move' : this.grip === 'roll' ? 'alias' : '';
   }
 
-  /** 拱桥中该处所属的一张；重叠处取中心最近的 */
+  /** 该处所属的一张；重叠处取中心最近的 */
   tileAt(point: Point, { views, viewfinder }: Shots) {
     if (views.length < 2 || viewfinder) return null;
     const direction = this.sky.toDirection(point);
@@ -88,8 +108,9 @@ export class ShotFrames {
     return Number.isFinite(nearest) ? offsets.indexOf(nearest) : null;
   }
 
-  private gripAt(point: Point, { views: [view], movable }: Shots): Grip | null {
+  private gripAt(point: Point, { views, selected, movable }: Shots): Grip | null {
     if (!movable) return null;
+    const view = views[selected];
     const { center, knob } = this.handles(view);
     if (knob && distance(point, knob) < REACH) return 'roll';
     if (center && distance(point, center) < REACH) return 'move';
@@ -136,7 +157,7 @@ export class ShotFrames {
 
   private handles(view: ViewFrame) {
     const center = this.sky.toScreen(view.forward);
-    const top = this.sky.toScreen(ndcToDirection(0, 1, view));
+    const top = this.sky.toScreen(edgeDirection(0, 1, view));
     if (!center || !top) return { center, top: null, knob: null };
     const reach = 1 + STEM / Math.max(1, distance(center, top));
     const knob: Point = [
@@ -189,20 +210,44 @@ export class ShotFrames {
     const path = this.trace(context, shots.views[shots.selected], view);
     if (!path) return;
     if (!path.insideOut) context.rect(0, 0, this.sky.width, this.sky.height);
-    context.fillStyle = `rgb(3 5 10 / ${100 * MASK * (1 - view.k)}%)`;
+    context.fillStyle = `rgb(3 5 10 / ${100 * MASK * shots.masking}%)`;
     context.fill('evenodd');
   }
 
+  /** 模拟的流星中按计划拍到的，用所属一段的颜色勾出 */
+  private drawTrails(
+    context: CanvasRenderingContext2D,
+    { catches, alignment, since, until }: NonNullable<FrameState['meteors']>,
+  ) {
+    if (!catches) return;
+    context.lineWidth = 1.5;
+    context.lineCap = 'round';
+    for (const { timeMs, color, points } of this.paths(catches, alignment)) {
+      if (timeMs < since || timeMs > until) continue;
+      const places = points.map((point) =>
+        alignment === 'ground' ? { apparent: point, hidden: false } : this.sky.locate(point),
+      );
+      const line = places.map(({ apparent }) => this.sky.toScreen(apparent));
+      if (places.some(({ hidden }) => hidden) || !line.every((at) => at !== null)) continue;
+      // 轨迹横跨视线背后时，投影后会横穿画面
+      if (distance(line[0], line[line.length - 1]) > this.sky.width) continue;
+      context.beginPath();
+      for (const at of line) context.lineTo(...at);
+      context.strokeStyle = ink(color, 80);
+      context.stroke();
+    }
+    context.lineCap = 'butt';
+  }
+
   /** 各张叠加后，重叠处自然加深 */
-  private drawPanorama(context: CanvasRenderingContext2D, shots: Shots, view: ViewFrame) {
+  private drawAll(context: CanvasRenderingContext2D, shots: Shots, view: ViewFrame) {
     for (const [i, shot] of shots.views.entries()) {
       const emphasized = i === shots.selected || i === this.hovered;
-      this.fillFrame(context, shot, view, warm(emphasized ? 14 : 7));
-      this.strokeFrame(context, shot, view, warm(i === this.hovered ? 85 : 40), 1);
+      this.fillFrame(context, shot, view, ink(shots.colors[i], emphasized ? 14 : 7));
+      this.strokeFrame(context, shot, view, ink(shots.colors[i], i === this.hovered ? 85 : 40), 1);
     }
-    this.drawRoute(context, shots.views);
-    for (const [i, shot] of shots.views.entries())
-      this.drawNumber(context, shot, i, i === shots.selected);
+    if (shots.route) this.drawRoute(context, shots.views);
+    for (const i of shots.views.keys()) this.drawNumber(context, shots, i);
     if (this.hovered !== null && this.hovered < shots.views.length)
       this.drawPointing(context, shots.views[this.hovered]);
   }
@@ -219,29 +264,26 @@ export class ShotFrames {
       context.lineTo(...to);
     }
     context.setLineDash([3, 5]);
-    context.strokeStyle = warm(45);
+    context.strokeStyle = ink(WARM, 45);
     context.lineWidth = 1;
     context.stroke();
     context.setLineDash([]);
   }
 
-  private drawNumber(
-    context: CanvasRenderingContext2D,
-    shot: ViewFrame,
-    index: number,
-    selected: boolean,
-  ) {
+  private drawNumber(context: CanvasRenderingContext2D, shots: Shots, index: number) {
+    const [shot, color] = [shots.views[index], shots.colors[index]];
+    const selected = index === shots.selected;
     const center = this.sky.place(shot.forward);
-    const side = this.sky.toScreen(ndcToDirection(1, 0, shot));
+    const side = this.sky.toScreen(edgeDirection(1, 0, shot));
     if (!center || !side || 2 * distance(center, side) < SMALLEST_NUMBERED) return;
     context.beginPath();
     context.arc(...center, 11, 0, 2 * Math.PI);
-    context.fillStyle = selected ? warm(95) : 'rgb(10 14 26 / 72%)';
+    context.fillStyle = selected ? ink(color, 95) : 'rgb(10 14 26 / 72%)';
     context.fill();
-    context.strokeStyle = warm(70);
+    context.strokeStyle = ink(color, 85);
     context.lineWidth = 1;
     context.stroke();
-    this.write(context, String(index + 1), center, selected ? '#161a26' : warm(95), 600);
+    this.write(context, shots.labels[index], center, selected ? '#161a26' : ink(WARM, 95), 600);
   }
 
   private drawPointing(context: CanvasRenderingContext2D, { forward }: ViewFrame) {
@@ -252,7 +294,7 @@ export class ShotFrames {
     const text = `方位 ${azimuth}°  高度 ${altitude.replace('-', '−')}°`;
     context.lineWidth = 3;
     context.strokeStyle = 'rgb(4 8 18 / 70%)';
-    this.write(context, text, at, warm(100), 500, true);
+    this.write(context, text, at, ink(WARM, 100), 500, true);
   }
 
   private write(
@@ -273,13 +315,13 @@ export class ShotFrames {
   }
 
   /** 三分线 */
-  private drawThirds(context: CanvasRenderingContext2D, shot: ViewFrame) {
+  private drawThirds(context: CanvasRenderingContext2D, shot: ViewFrame, color: string) {
     context.beginPath();
     for (const third of [-1 / 3, 1 / 3]) {
       this.traceLine(context, (t) => ndcToDirection(third, t, shot));
       this.traceLine(context, (t) => ndcToDirection(t, third, shot));
     }
-    context.strokeStyle = warm(22);
+    context.strokeStyle = ink(color, 22);
     context.lineWidth = 1;
     context.stroke();
   }
@@ -295,11 +337,17 @@ export class ShotFrames {
     }
   }
 
-  private drawHandles(context: CanvasRenderingContext2D, shot: ViewFrame) {
+  /** 有编号时，编号本身就是中央的把手 */
+  private drawHandles(
+    context: CanvasRenderingContext2D,
+    shot: ViewFrame,
+    color: string,
+    numbered: boolean,
+  ) {
     const { center, top, knob } = this.handles(shot);
     if (!center || !top || !knob) return;
     context.lineWidth = 1.5;
-    context.strokeStyle = warm(90);
+    context.strokeStyle = ink(color, 90);
     context.beginPath();
     context.moveTo(...top);
     context.lineTo(...knob);
@@ -307,11 +355,11 @@ export class ShotFrames {
     const dot = (at: Point, radius: number, active: boolean) => {
       context.beginPath();
       context.arc(...at, radius, 0, 2 * Math.PI);
-      context.fillStyle = active ? warm(90) : 'rgb(10 14 26 / 55%)';
+      context.fillStyle = active ? ink(color, 90) : 'rgb(10 14 26 / 55%)';
       context.fill();
       context.stroke();
     };
     dot(knob, 6, this.grip === 'roll');
-    dot(center, this.grip === 'move' ? 7 : 5, this.snapped || this.grip === 'move');
+    if (!numbered) dot(center, this.grip === 'move' ? 7 : 5, this.snapped || this.grip === 'move');
   }
 }

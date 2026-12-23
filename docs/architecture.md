@@ -45,7 +45,7 @@ src/
     photometry/   散射与消光、天空状态、夜天光、银河与 DSS 标定、相机对 Hα 的响应、圆面亮度、极限星等、曝光、光污染、云的受光
     optics/       投影、相机视场与快门建议
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
-    planner/      拱桥拼接、推荐时段
+    planner/      拱桥拼接、推荐时段；流星雨计划的生成与编辑、所需物资
     weather/      预报与历史云量的解析、云层的高度与形状
   data/           hips / stars / catalog / constellations / comets / images / terrain / peaks / base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery
   engine/
@@ -81,7 +81,9 @@ flowchart LR
 - `SkyObject`：恒星、深空天体、日月行星、彗星与银心的统一接口，给出名称以及任意时刻的方向、星等与距离。搜索、飞往、标注、点选和信息卡都只依赖它。
 - 画面的视角统一由 `engine/viewpoint.ts` 给出：浏览时来自 `SceneState.pointing`，取景器中来自拍摄计划里相机的指向与焦距。平移与缩放也经由它写回对应的一方。
 - 拱桥拼接方案由时间、机位与相机即时算出，不存入 `SceneState`；`state/plan.ts` 记住最近一次结果，界面与画框共用。
-- 流星雨同样即时派生：`state/meteors.ts` 逐级记住整晚的观测条件、流星率与模拟结果，只重算受影响的部分。时间在同一夜内移动时不必重算。
+- 流星雨同样即时派生：`state/night.ts` 与 `state/meteors.ts` 逐级记住整晚的观测条件、流星率与模拟结果，只重算受影响的部分。时间在同一夜内移动时不必重算。
+- 流星雨计划也是派生的，由 `state/meteor-plan.ts` 即时生成；用户改动后才存入 `SceneState.plan.edited`，并记下当时的夜晚、机位与方案，其中任何一项变了就不再采用。此刻是哪一段由时间决定，不另存选中状态。
+- 计划中的每一张由 `state/plan.ts` 的 `shotsOf` 统一给出指向、颜色与编号，单张、拱桥与流星雨的画框、取景器和逐张查看都只依赖它。
 - 高程瓦片的下载、解码与天际线计算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
 - 光污染与云写入 `SkyConditions`，天空亮度、自动曝光、地面照明与肉眼可见的星等都由它推出，不需要各自处理。
 
@@ -104,7 +106,8 @@ interface SkyLayer {
 
 - **浏览**（k = 1）：球极投影，广角不会严重拉伸，可以看到完整的银河拱桥。
 - **取景**（k = 0）：直线投影，与普通镜头一致，边缘拉伸也与实拍相同。
-- 两者之间改变 k 即可连续过渡，进出取景器时即如此。鱼眼镜头不属于这一族，需要时再单独处理。
+- 两者之间改变 k 即可连续过渡，进出取景器时即如此。
+- **鱼眼镜头**（k = 1 + √2）：与等立体角投影相差不到 1.6%，只用来计算画框与流星数量，画面本身不用它显示，见 [shooting-planner.md](shooting-planner.md#自动生成)。
 
 实现上只需把 three.js 的透视相机放到视线后方 k 处（`engine/sky-camera.ts`），天球上的顶点使用普通矩阵即可，由 GPU 正确裁剪和插值。逐像素图层（网格、大气）使用反投影 `unproject`，GLSL 与 TypeScript 各一份，由 `projection.gl.test.ts` 在真实浏览器中校验一致。
 

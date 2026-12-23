@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { DAY_MS, type NightEvents } from '../core/astro/night.ts';
+import type { Span } from '../core/astro/passage.ts';
 import { RAD } from '../core/math/vec3.ts';
 import { SAMPLE_MS } from '../core/meteors/night.ts';
 import { busiest, type Rate } from '../core/meteors/rates.ts';
@@ -17,18 +18,20 @@ const SKY_COLORS: [altitude: number, color: string][] = [
 const WIDTH = 1440;
 const HEIGHT = 100;
 const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
 
-/** 相邻的两个标签分别向两侧展开，避免重叠 */
-const EVENTS: { key: keyof NightEvents; label: string; align: 'before' | 'after' }[] = [
-  { key: 'sunset', label: '日落', align: 'before' },
-  { key: 'dusk', label: '天黑', align: 'after' },
-  { key: 'dawn', label: '天亮', align: 'before' },
-  { key: 'sunrise', label: '日出', align: 'after' },
+const EVENTS: { key: keyof NightEvents; label: string }[] = [
+  { key: 'sunset', label: '日落' },
+  { key: 'dusk', label: '天黑' },
+  { key: 'dawn', label: '天亮' },
+  { key: 'sunrise', label: '日出' },
 ];
 
 interface TimelineProps {
-  /** 当地正午，UTC 毫秒；时间轴覆盖其后 24 小时 */
+  /** 当地正午，UTC 毫秒；各项数据覆盖其后 24 小时 */
   startMs: number;
+  /** 只显示其中一段；null 为全部 */
+  range: Span | null;
   timeMs: number;
   timeZone: string;
   altitudes: { sun: number[]; moon: number[] };
@@ -39,48 +42,66 @@ interface TimelineProps {
   /** 目视流星率；不显示时为空 */
   meteors: Rate[];
   onChange: (timeMs: number) => void;
+  /** 与时间轴对齐的附加内容 */
+  children?: ReactNode;
 }
 
-/** 从正午到次日正午的时间轴：底色为昼夜与晨昏，曲线为月亮高度。 */
+/** 时刻在时间轴上的位置，占宽度的百分比 */
+export const positionIn = ([from, to]: Span, timeMs: number) =>
+  ((timeMs - from) / (to - from)) * 100;
+
+/** 从正午到次日正午，或其中一段的时间轴：底色为昼夜与晨昏，曲线为月亮高度。 */
 export function Timeline(props: TimelineProps) {
   const { startMs, timeMs, timeZone, altitudes, events, moonFraction, clouds, meteors, onChange } =
     props;
-  const position = (time: number) => ((time - startMs) / DAY_MS) * 100;
+  const range: Span = props.range ?? [startMs, startMs + DAY_MS];
+  const position = (time: number) => positionIn(range, time);
+  const isShown = (time: number) => time >= range[0] && time <= range[1];
   const clock = (time: number) => toWallClock(time, timeZone).time;
   const best = busiest(meteors);
-  const minute = Math.floor((timeMs - startMs) / MINUTE_MS);
+  const minuteOf = (time: number) => Math.floor((time - startMs) / MINUTE_MS);
+  // 以正午为起点，图形按同一坐标绘制，再裁出要显示的一段
+  const [left, right] = range.map((time) => ((time - startMs) / DAY_MS) * WIDTH);
+  const viewBox = `${left} 0 ${right - left} ${HEIGHT}`;
+  const hourStep = props.range ? 1 : 2;
+  const hours = Array.from(
+    { length: 24 / hourStep - 1 },
+    (_, i) => startMs + (i + 1) * hourStep * HOUR_MS,
+  );
 
   return (
-    <div className="timeline">
+    <div className="timeline" data-zoomed={props.range !== null}>
       <div className="track">
-        <NightSky altitudes={altitudes} moonFraction={moonFraction} />
-        <CloudBand clouds={clouds} />
-        <MeteorCurve startMs={startMs} meteors={meteors} />
-        {Array.from({ length: 11 }, (_, i) => startMs + ((i + 1) / 12) * DAY_MS).map((time) => (
+        <NightSky altitudes={altitudes} moonFraction={moonFraction} viewBox={viewBox} />
+        <CloudBand clouds={clouds} position={(hour) => position(startMs + hour * HOUR_MS)} />
+        <MeteorCurve startMs={startMs} meteors={meteors} viewBox={viewBox} />
+        {hours.filter(isShown).map((time) => (
           <span key={time} className="hour" style={{ left: `${position(time)}%` }}>
             {clock(time).slice(0, 2)}
           </span>
         ))}
-        <span className="cursor" style={{ left: `${position(timeMs)}%` }} />
+        {isShown(timeMs) && <span className="cursor" style={{ left: `${position(timeMs)}%` }} />}
         <input
           type="range"
           aria-label="拖动选择时刻"
           aria-valuetext={clock(timeMs)}
-          min={0}
-          max={1440}
-          value={minute}
+          min={minuteOf(range[0])}
+          max={minuteOf(range[1])}
+          value={minuteOf(timeMs)}
           onChange={(event) => onChange(startMs + event.target.valueAsNumber * MINUTE_MS)}
         />
       </div>
+      {props.children}
       <div className="events">
-        {EVENTS.map(({ key, label, align }) => {
+        {EVENTS.map(({ key, label }) => {
           const time = events[key];
           return (
-            time !== null && (
+            time !== null &&
+            isShown(time) && (
               <button
                 key={key}
                 type="button"
-                data-align={align}
+                data-event={key}
                 style={{ left: `${position(time)}%` }}
                 title={key === 'dusk' || key === 'dawn' ? '太阳位于地平线下 18°' : undefined}
                 onClick={() => onChange(time)}
@@ -104,9 +125,14 @@ export function Timeline(props: TimelineProps) {
 }
 
 /** 底部的细条，越亮云越多 */
-function CloudBand({ clouds }: Pick<TimelineProps, 'clouds'>) {
+function CloudBand({
+  clouds,
+  position,
+}: Pick<TimelineProps, 'clouds'> & { position(hour: number): number }) {
   if (clouds.every((cover) => cover === null)) return null;
-  const stops = clouds.map((cover) => `rgb(222 230 246 / ${(cover ?? 0) * 0.85})`);
+  const stops = clouds.map(
+    (cover, hour) => `rgb(222 230 246 / ${(cover ?? 0) * 0.85}) ${position(hour)}%`,
+  );
   return (
     <span
       className="cloud-band"
@@ -120,7 +146,11 @@ function CloudBand({ clouds }: Pick<TimelineProps, 'clouds'>) {
 const FEWEST_METEORS = 20;
 
 /** 整晚的流星率；辐射点落下或天亮时中断 */
-function MeteorCurve({ startMs, meteors }: Pick<TimelineProps, 'startMs' | 'meteors'>) {
+function MeteorCurve({
+  startMs,
+  meteors,
+  viewBox,
+}: Pick<TimelineProps, 'startMs' | 'meteors'> & { viewBox: string }) {
   const scale = Math.max(FEWEST_METEORS, busiest(meteors)?.perHour ?? 0);
   const path = meteors.map(({ timeMs, perHour }, i) => {
     const joined = i > 0 && timeMs - meteors[i - 1].timeMs <= SAMPLE_MS;
@@ -129,18 +159,17 @@ function MeteorCurve({ startMs, meteors }: Pick<TimelineProps, 'startMs' | 'mete
   });
   if (path.length === 0) return null;
   return (
-    <svg
-      className="meteor-curve"
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
+    <svg className="meteor-curve" viewBox={viewBox} preserveAspectRatio="none" aria-hidden="true">
       <path d={path.join(' ')} />
     </svg>
   );
 }
 
-function NightSky({ altitudes, moonFraction }: Pick<TimelineProps, 'altitudes' | 'moonFraction'>) {
+function NightSky({
+  altitudes,
+  moonFraction,
+  viewBox,
+}: Pick<TimelineProps, 'altitudes' | 'moonFraction'> & { viewBox: string }) {
   const { stops, moonPath } = useMemo(() => {
     const last = altitudes.sun.length - 1;
     const points = altitudes.moon.map((altitude, i) => {
@@ -157,7 +186,7 @@ function NightSky({ altitudes, moonFraction }: Pick<TimelineProps, 'altitudes' |
   }, [altitudes]);
 
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+    <svg viewBox={viewBox} preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="night-sky">
           {stops.map(({ offset, color }) => (

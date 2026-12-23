@@ -13,6 +13,8 @@ import type { CameraSettings } from '../core/photometry/exposure.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import type { ArchOptions } from '../core/planner/arch.ts';
+import type { Scheme } from '../core/planner/meteor-plan.ts';
+import type { Segment } from '../core/planner/segments.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
@@ -59,6 +61,9 @@ export type LayerId = SceneryId | ConditionId | 'labels' | AnnotationId | GridId
 /** 流星堆栈涵盖的时间：整晚，或此刻之前的一小时 */
 export type MeteorSpan = 'night' | 'hour';
 
+/** 流星堆栈如何对齐：按星空，从辐射点散开；或按地景，留在各自实际出现的位置 */
+export type MeteorAlignment = 'stars' | 'ground';
+
 /** 相机：模拟照片；肉眼：模拟现场所见 */
 export type Viewing = 'camera' | 'eye';
 
@@ -68,15 +73,29 @@ export interface Loadable<T> {
   items: T;
 }
 
-/** 拍摄计划：单张取景，或拼接整条银河拱桥 */
+/** 用户改动过的流星雨计划，只对当时的夜晚、机位与方案有效 */
+export interface EditedPlan {
+  nightMs: number;
+  place: Place;
+  scheme: Scheme;
+  segments: Segment[];
+}
+
+/** 拍摄计划：单张取景、拼接整条银河拱桥，或整晚拍摄流星雨 */
 export interface ShootingPlan {
-  mode: 'single' | 'arch';
+  mode: 'single' | 'arch' | 'meteors';
   camera: CameraSetup;
   /** 单张的指向 */
   aim: Aim;
   arch: ArchOptions;
   /** 拱桥中正在查看的一张，按拍摄顺序 */
   tile: number;
+  /** 流星雨的拍摄方案 */
+  scheme: Scheme;
+  /** 鱼眼方案所用镜头的焦距；画幅与 camera 相同 */
+  fisheyeMm: number;
+  /** null 为自动生成 */
+  edited: EditedPlan | null;
 }
 
 export interface SceneState {
@@ -111,6 +130,7 @@ export interface SceneState {
   /** 往年同期的云量，时间超出预报范围时使用 */
   climate: Loadable<PastCover | null>;
   meteorSpan: MeteorSpan;
+  meteorAlignment: MeteorAlignment;
   /** 随机模拟的种子；换一个数就是另一组流星 */
   meteorSeed: number;
   /** 界面占用的区域，CSS 像素；标注会避开 */
@@ -176,6 +196,7 @@ export const useScene = create<SceneState>(() => ({
   forecast: { status: 'loading', items: null },
   climate: { status: 'loading', items: null },
   meteorSpan: 'night',
+  meteorAlignment: 'stars',
   meteorSeed: 1,
   panels: [],
   plan: {
@@ -188,6 +209,9 @@ export const useScene = create<SceneState>(() => ({
     aim: { azimuth: 180 * RAD, altitude: 14 * RAD, roll: 0 },
     arch: { overlap: 0.3, skyMargin: 12 * RAD, groundMargin: 10 * RAD, grid: null },
     tile: 0,
+    scheme: 'fixed',
+    fisheyeMm: 8,
+    edited: null,
   },
   savedCameras: [],
   framing: false,

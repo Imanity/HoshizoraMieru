@@ -3,33 +3,30 @@ import type { SkyObject } from '../core/astro/sky-object.ts';
 import { RAD } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
 import { likelyRange, UNCERTAINTY } from '../core/meteors/estimate.ts';
-import { type NightSample, sampleNight } from '../core/meteors/night.ts';
+import type { NightSample } from '../core/meteors/night.ts';
 import {
   busiest,
   cameraRate,
   countOf,
   eyeRate,
   type Rate,
+  skyCells,
   totalRates,
 } from '../core/meteors/rates.ts';
 import { peakTime, RADIANTS, SHOWERS, type Shower } from '../core/meteors/showers.ts';
 import { type Meteor, simulateNight } from '../core/meteors/simulate.ts';
 import { type Aim, type CameraSetup, cameraView } from '../core/optics/camera.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
-import type { Skyglow } from '../core/photometry/light-pollution.ts';
-import { skyStateAt } from '../core/photometry/sky-state.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
-import { nightStart, timeZoneAt } from '../core/time/zone.ts';
-import { type Forecast, weatherAt } from '../core/weather/forecast.ts';
 import { skyglowOf } from './light-pollution.ts';
-import { aimOf } from './plan.ts';
+import { cameraOf, caughtFrom, planEstimate, segmentsOf } from './meteor-plan.ts';
+import { observe, startOfNight, tonight } from './night.ts';
+import { aimOf, overlookPlan } from './plan.ts';
 import {
   apparentPosition,
   flyTo,
-  type Place,
   type SceneState,
   siteOf,
-  type TerrainState,
   useScene,
   type Viewing,
 } from './scene.ts';
@@ -37,34 +34,6 @@ import {
 const HOUR_MS = 3_600_000;
 /** 望向辐射点时的高度：辐射点很高时留出地景，不升起时也不看向地下 */
 const [LOWEST_VIEW, HIGHEST_VIEW] = [10 * RAD, 35 * RAD];
-
-const startOf = memoizeLast((timeMs: number, place: Place) =>
-  nightStart(timeMs, timeZoneAt(place.latitude, place.longitude)),
-);
-
-const observe = (
-  startMs: number,
-  place: Place,
-  terrain: TerrainState,
-  skyglow: Skyglow | null,
-  forecast: Forecast | null,
-) => {
-  const site = siteOf({ place, terrain });
-  return sampleNight(startMs, 24, (timeMs) =>
-    skyStateAt(timeMs, site, skyglow, forecast && weatherAt(forecast, timeMs)),
-  );
-};
-const observeTonight = memoizeLast(observe);
-
-/** 今晚各时刻的观测条件 */
-export const tonight = (state: SceneState) =>
-  observeTonight(
-    startOf(state.timeMs, state.place),
-    state.place,
-    state.terrain,
-    skyglowOf(state),
-    state.layers.weather ? state.forecast.items : null,
-  );
 
 const watchAll = memoizeLast((samples: NightSample[], skyline: Skyline | null) =>
   totalRates(samples, (sample, stream) => eyeRate(sample, stream, skyline)),
@@ -86,19 +55,20 @@ const cameraCount = memoizeLast(
     settings: CameraSettings,
     skyline: Skyline | null,
   ) => {
-    const shot = { view: cameraView(camera, aim), camera, settings };
+    const cells = skyCells(cameraView(camera, aim), skyline);
     const rates = totalRates(samples, (sample, stream) =>
-      cameraRate(sample, stream, shot, skyline),
+      cameraRate(sample, stream, camera, settings, cells),
     );
     return likelyRange(countOf(rates), UNCERTAINTY.camera);
   },
 );
 
-/** 相机对准画框，整晚连续拍摄所记录的数量，范围 */
+/** 按流星雨计划，或整晚对准画框连续拍摄所记录的数量，范围 */
 export const cameraCountOf = (state: SceneState) =>
+  planEstimate(state)?.total ??
   cameraCount(
     tonight(state),
-    state.plan.camera,
+    cameraOf(state.plan),
     aimOf(state),
     state.cameraSettings,
     state.terrain.skyline,
@@ -112,9 +82,14 @@ const visibleTo = memoizeLast((meteors: Meteor[], viewing: Viewing) =>
 /** 今晚的流星堆栈，按时间排列，以及其中要显示的时段 */
 export function meteorStackOf(state: SceneState) {
   const { terrain, plan, cameraSettings, meteorSeed, meteorSpan, viewing, timeMs } = state;
-  const all = simulate(tonight(state), terrain.skyline, plan.camera, cameraSettings, meteorSeed);
+  const camera = cameraOf(plan);
+  const all = simulate(tonight(state), terrain.skyline, camera, cameraSettings, meteorSeed);
+  const caught = caughtFrom(state, all);
   return {
-    meteors: visibleTo(all, viewing),
+    // 规划流星雨时只留下按计划拍到的
+    meteors: (viewing === 'camera' && caught?.meteors) || visibleTo(all, viewing),
+    catches: caught?.catches ?? null,
+    alignment: state.meteorAlignment,
     since: meteorSpan === 'night' ? -Infinity : timeMs - HOUR_MS,
     until: meteorSpan === 'night' ? Infinity : timeMs,
   };
@@ -128,6 +103,7 @@ export const reshuffleMeteors = () =>
  * 跳到该流星雨极大前后最好的时刻，并望向辐射点。
  * 极大可能正值白天，或月光一夜之间相差很大，因此比较相邻的三夜。
  * 市区的夜空本来就亮，晨光初现时目视数量仍在增加，因此优先在全黑的时刻里挑选。
+ * 正在规划流星雨时，望向那一刻的构图。
  */
 export function flyToShower(shower: Shower) {
   const state = useScene.getState();
@@ -135,7 +111,7 @@ export function flyToShower(shower: Shower) {
   const peak = peakTime(shower, state.timeMs);
   const rates = [-1, 0, 1].flatMap((night) =>
     totalRates(
-      observe(startOf(peak + night * DAY_MS, place), place, terrain, skyglowOf(state), null),
+      observe(startOfNight(peak + night * DAY_MS, place), place, terrain, skyglowOf(state), null),
       (sample, stream) => (stream.shower === shower ? eyeRate(sample, stream, terrain.skyline) : 0),
     ),
   );
@@ -144,6 +120,7 @@ export function flyToShower(shower: Shower) {
   const timeMs = (busiest(dark) ?? busiest(rates))?.timeMs ?? peak;
   const radiant: SkyObject = RADIANTS[SHOWERS.indexOf(shower)];
   useScene.setState({ timeMs, rate: 0, selection: radiant });
+  if (state.framing && segmentsOf(useScene.getState()).length > 0) return overlookPlan();
   const { direction } = radiant.sight(timeMs, site);
   const [azimuth, altitude] = apparentPosition({ place, terrain, timeMs }, direction);
   flyTo({

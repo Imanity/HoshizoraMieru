@@ -10,9 +10,11 @@ import {
   toWallClock,
 } from '../core/time/zone.ts';
 import { totalCover, weatherAt } from '../core/weather/forecast.ts';
+import { planningWindow } from '../state/meteor-plan.ts';
 import { eyeRatesOf } from '../state/meteors.ts';
 import { setTime, useScene } from '../state/scene.ts';
 import { Icon } from './icons.tsx';
+import { PlanTrack } from './plan-track.tsx';
 import { Timeline } from './timeline.tsx';
 
 const SPEEDS = [
@@ -54,6 +56,8 @@ export function TimeDock() {
   );
 
   const meteors = useScene((s) => (s.layers.meteors ? eyeRatesOf(s) : NO_METEORS));
+  // 规划流星雨时只看这一夜，留出更多宽度编辑计划
+  const range = useScene((s) => (s.framing ? planningWindow(s) : null));
 
   const wall = toWallClock(timeMs, timeZone);
   const change = (part: Partial<typeof wall>) => {
@@ -139,6 +143,7 @@ export function TimeDock() {
       </div>
       <Timeline
         startMs={noon}
+        range={range}
         timeMs={timeMs}
         timeZone={timeZone}
         {...night}
@@ -148,7 +153,9 @@ export function TimeDock() {
           if (rate !== 0) useScene.setState({ rate: 0 });
           setTime(next);
         }}
-      />
+      >
+        {range && <PlanTrack range={range} />}
+      </Timeline>
     </section>
   );
 }

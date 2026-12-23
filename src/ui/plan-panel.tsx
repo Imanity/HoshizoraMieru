@@ -1,17 +1,26 @@
-import { changeAim, changePlan, overlookArch, toggleViewfinder } from '../state/plan.ts';
+import {
+  changeAim,
+  changePlan,
+  overlookArch,
+  planMeteorNight,
+  toggleViewfinder,
+} from '../state/plan.ts';
 import { type ShootingPlan, useScene } from '../state/scene.ts';
 import { Segmented } from './controls.tsx';
 import { formatAzimuth, formatDegrees } from './format.ts';
 import { Icon } from './icons.tsx';
 import { ArchPlan } from './plan-arch.tsx';
 import { CameraForm, ShutterAdvice } from './plan-camera.tsx';
+import { MeteorPlan } from './plan-meteors.tsx';
 
 const MODES: { id: ShootingPlan['mode']; label: string }[] = [
   { id: 'single', label: '单张' },
   { id: 'arch', label: '银河拱桥' },
+  { id: 'meteors', label: '流星雨' },
 ];
 
 function chooseMode(mode: ShootingPlan['mode']) {
+  if (mode === 'meteors') return planMeteorNight();
   changePlan({ mode, tile: 0 });
   if (mode === 'arch') overlookArch();
 }
@@ -27,7 +36,9 @@ export function PlanPanel() {
           <Icon name="frame" /> 进入取景器
         </button>
       )}
-      {mode === 'single' ? <SingleShot /> : <ArchPlan />}
+      {mode === 'single' && <SingleShot />}
+      {mode === 'arch' && <ArchPlan />}
+      {mode === 'meteors' && <MeteorPlan />}
       <div className="group-of-fields">
         <CameraForm />
       </div>

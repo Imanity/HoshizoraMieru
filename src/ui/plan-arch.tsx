@@ -2,16 +2,13 @@ import { useMemo, useState } from 'react';
 import { RAD } from '../core/math/vec3.ts';
 import { type ArchOptions, captureCost, type Panorama } from '../core/planner/arch.ts';
 import { findArchNight, nextArchNight } from '../core/planner/arch-night.ts';
-import { nightStart, timeZoneAt, toWallClock } from '../core/time/zone.ts';
-import { changePlan, overlookArch, panoramaOf, shotsOf } from '../state/plan.ts';
+import { startOfNight } from '../state/night.ts';
+import { changePlan, overlookArch, panoramaOf, selectShot, shotsOf } from '../state/plan.ts';
 import { siteOf, useScene } from '../state/scene.ts';
 import { NumberField, Slider } from './controls.tsx';
-import { formatAzimuth, formatDegrees, formatDuration } from './format.ts';
+import { formatAzimuth, formatDegrees, formatDuration, formatGrid, isUneven } from './format.ts';
 import { Icon } from './icons.tsx';
-
-/** 拱顶更高时，各行列数不同 */
-const isUneven = ({ rows }: Panorama) =>
-  rows.some(({ azimuths }) => azimuths.length !== rows[0].azimuths.length);
+import { useWallClock } from './wall-clock.ts';
 
 /** 银河拱桥：拼接方案、每张指向与参数 */
 export function ArchPlan() {
@@ -27,12 +24,7 @@ export function ArchPlan() {
   return (
     <>
       <p className="grid-size">
-        <strong>
-          {uneven
-            ? rows.map(({ azimuths }) => azimuths.length).join(' + ')
-            : `${rows[0].azimuths.length} 列 × ${rows.length} 行`}
-        </strong>
-        共 {tiles.length} 张
+        <strong>{formatGrid(panorama)}</strong>共 {tiles.length} 张
       </p>
       <p className="message">
         拱顶高 {formatDegrees(arch.altitude, 0)}，朝{formatAzimuth(arch.azimuth)}。整组约{' '}
@@ -64,14 +56,9 @@ export function ArchPlan() {
 
 /** 按拍摄顺序逐张查看 */
 export function TileStepper() {
-  const plan = useScene((s) => s.plan);
-  const place = useScene((s) => s.place);
-  const terrain = useScene((s) => s.terrain);
-  const timeMs = useScene((s) => s.timeMs);
-  const { aims, selected } = shotsOf({ plan, place, terrain, timeMs });
+  const { aims, selected } = useScene(shotsOf);
   const { azimuth, altitude } = aims[selected];
-  const step = (offset: number) =>
-    changePlan({ tile: (selected + offset + aims.length) % aims.length });
+  const step = (offset: number) => selectShot((selected + offset + aims.length) % aims.length);
   return (
     <div className="stepper">
       <button type="button" className="icon-button" aria-label="上一张" onClick={() => step(-1)}>
@@ -90,7 +77,7 @@ export function TileStepper() {
   );
 }
 
-function ArchOptionsForm({
+export function ArchOptionsForm({
   options,
   needed,
 }: {
@@ -166,8 +153,8 @@ function ArchNightHint() {
   const place = useScene((s) => s.place);
   const terrain = useScene((s) => s.terrain);
   const timeMs = useScene((s) => s.timeMs);
-  const timeZone = useMemo(() => timeZoneAt(place.latitude, place.longitude), [place]);
-  const noon = nightStart(timeMs, timeZone);
+  const clock = useWallClock();
+  const noon = startOfNight(timeMs, place);
   const site = useMemo(() => siteOf({ place, terrain }), [place, terrain]);
   const { spans, moonless, best } = useMemo(
     () => findArchNight(noon, site, terrain.skyline),
@@ -176,7 +163,6 @@ function ArchNightHint() {
   /** 搜索过全年仍没有结果的机位 */
   const [hopeless, setHopeless] = useState<typeof site | null>(null);
 
-  const clock = (time: number) => toWallClock(time, timeZone).time;
   const describe = (list: typeof spans) => list.map((span) => span.map(clock).join('—')).join('，');
   const findNext = () => {
     const next = nextArchNight(noon, site, terrain.skyline);

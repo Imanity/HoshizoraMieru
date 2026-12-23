@@ -1,0 +1,51 @@
+import { memoizeLast } from '../core/memoize.ts';
+import { sampleNight } from '../core/meteors/night.ts';
+import type { Skyglow } from '../core/photometry/light-pollution.ts';
+import { skyStateAt } from '../core/photometry/sky-state.ts';
+import { meteorNight } from '../core/planner/meteor-night.ts';
+import { nightStart, timeZoneAt } from '../core/time/zone.ts';
+import { type Forecast, weatherAt } from '../core/weather/forecast.ts';
+import { skyglowOf } from './light-pollution.ts';
+import { type Moment, type Place, type SceneState, siteOf, type TerrainState } from './scene.ts';
+
+/** 某时刻所属的一夜，以当地正午表示 */
+export const startOfNight = memoizeLast((timeMs: number, place: Place) =>
+  nightStart(timeMs, timeZoneAt(place.latitude, place.longitude)),
+);
+
+export const nightMsOf = ({ timeMs, place }: Pick<Moment, 'timeMs' | 'place'>) =>
+  startOfNight(timeMs, place);
+
+/** 自当地正午起一天之内，各时刻看流星的条件 */
+export function observe(
+  startMs: number,
+  place: Place,
+  terrain: TerrainState,
+  skyglow: Skyglow | null,
+  forecast: Forecast | null,
+) {
+  const site = siteOf({ place, terrain });
+  return sampleNight(startMs, 24, (timeMs) =>
+    skyStateAt(timeMs, site, skyglow, forecast && weatherAt(forecast, timeMs)),
+  );
+}
+const observeTonight = memoizeLast(observe);
+
+/** 今晚各时刻的观测条件 */
+export const tonight = (state: SceneState) =>
+  observeTonight(
+    nightMsOf(state),
+    state.place,
+    state.terrain,
+    skyglowOf(state),
+    state.layers.weather ? state.forecast.items : null,
+  );
+
+const summarize = memoizeLast(
+  (samples: ReturnType<typeof observe>, noonMs: number, place: Place, terrain: TerrainState) =>
+    meteorNight(samples, noonMs, siteOf({ place, terrain }), terrain.skyline),
+);
+
+/** 今晚拍摄流星雨的条件；没有流星雨，或整夜不黑时为 null */
+export const meteorNightOf = (state: SceneState) =>
+  summarize(tonight(state), nightMsOf(state), state.place, state.terrain);

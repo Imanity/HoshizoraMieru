@@ -31,9 +31,9 @@ export interface TrailPoint {
 
 /** 流星轨迹上的各点，由起点到终点。轨迹为直线，反向延长即为辐射点。 */
 export function trailOf(meteor: Meteor): TrailPoint[] {
-  const { direction, distance, radiant, sinRadiant, magnitude, shower } = meteor;
+  const { direction, distance, radiant, overhead, magnitude, shower } = meteor;
   const peak = magnitudeToIlluminance(magnitude);
-  const kmPerScale = SCALE_KM / Math.max(LOWEST_RADIANT, sinRadiant);
+  const kmPerScale = SCALE_KM / Math.max(LOWEST_RADIANT, overhead.radiant[2]);
   return Array.from({ length: TRAIL_SEGMENTS + 1 }, (_, i) => {
     const progress = i / TRAIL_SEGMENTS;
     // 末端亮度骤降，取点更密

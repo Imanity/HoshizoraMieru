@@ -4,6 +4,7 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   GLSL3,
+  Matrix3,
   Mesh,
   ShaderMaterial,
 } from 'three';
@@ -11,6 +12,7 @@ import { combine, cross, normalize, type Vec3 } from '../../core/math/vec3.ts';
 import type { Meteor } from '../../core/meteors/simulate.ts';
 import { TRAIL_SEGMENTS, trailOf } from '../../core/meteors/trail.ts';
 import { tintOf } from '../../core/photometry/units.ts';
+import type { MeteorAlignment } from '../../state/scene.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
 import fragmentShader from '../shaders/meteor.frag.glsl?raw';
 import vertexShader from '../shaders/meteor.vert.glsl?raw';
@@ -31,13 +33,18 @@ const greenness = (speed: number) => Math.min(1, Math.max(0, (speed - SLOW) / (F
 const colorAt = (progress: number, green: number): Vec3 =>
   combine([green * (1 - progress), GREEN], [1 - green * (1 - progress), WARM]);
 
+const NONE: Meteor[] = [];
 const VERTICES_PER_METEOR = 2 * (TRAIL_SEGMENTS + 1);
 const INDICES_PER_METEOR = 6 * TRAIL_SEGMENTS;
 
+/** 固定地景时，几何已在地平坐标系中，不再随星空转动 */
+const FIXED = { value: new Matrix3() };
+
 /** 每颗流星一条带子，每个横截面两个顶点；宽度随缩放变化，由顶点着色器展开。 */
-function buildGeometry(meteors: Meteor[]) {
+function buildGeometry(meteors: Meteor[], alignment: MeteorAlignment) {
   const [position, pole, dose, index]: number[][] = [[], [], [], []];
-  for (const [i, meteor] of meteors.entries()) {
+  for (const [i, aligned] of meteors.entries()) {
+    const meteor = alignment === 'ground' ? { ...aligned, ...aligned.overhead } : aligned;
     const green = greenness(meteor.shower.speed);
     // 轨迹为大圆，处处垂直于此方向
     const normal = normalize(cross(meteor.radiant, meteor.direction));
@@ -59,13 +66,14 @@ function buildGeometry(meteors: Meteor[]) {
   return geometry;
 }
 
-/** 流星雨堆栈：一夜之中的流星，对齐星空后叠在一起。 */
+/** 流星雨堆栈：一夜之中的流星，对齐星空或固定地景后叠在一起。 */
 export class MeteorsLayer implements SkyLayer {
   readonly pass = 'celestial';
   readonly object: Mesh<BufferGeometry, ShaderMaterial>;
   private meteors: Meteor[] = [];
+  private alignment: MeteorAlignment = 'stars';
 
-  constructor(shared: SkyUniforms) {
+  constructor(private readonly shared: SkyUniforms) {
     const material = new ShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: `${GLSL.constants}\n${GLSL.atmosphere}\n${vertexShader}`,
@@ -84,11 +92,14 @@ export class MeteorsLayer implements SkyLayer {
   }
 
   update({ meteors: stack, viewing, shutterS }: FrameState) {
-    const meteors = stack?.meteors ?? [];
-    if (meteors !== this.meteors) {
+    const { meteors, alignment } = stack ?? { meteors: NONE, alignment: this.alignment };
+    const { uniforms } = this.object.material;
+    if (meteors !== this.meteors || alignment !== this.alignment) {
       this.meteors = meteors;
+      this.alignment = alignment;
       this.object.geometry.dispose();
-      this.object.geometry = buildGeometry(meteors);
+      this.object.geometry = buildGeometry(meteors, alignment);
+      uniforms.celestial = alignment === 'ground' ? FIXED : this.shared.celestial;
     }
     const before = (limit: number) => meteors.filter(({ timeMs }) => timeMs < limit).length;
     const [first, last] = stack ? [before(stack.since), before(stack.until)] : [0, 0];
@@ -97,8 +108,7 @@ export class MeteorsLayer implements SkyLayer {
       first * INDICES_PER_METEOR,
       (last - first) * INDICES_PER_METEOR,
     );
-    this.object.material.uniforms.exposureS.value =
-      viewing === 'eye' ? EYE_INTEGRATION_S : shutterS;
+    uniforms.exposureS.value = viewing === 'eye' ? EYE_INTEGRATION_S : shutterS;
     return false;
   }
 

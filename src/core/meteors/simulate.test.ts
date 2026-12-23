@@ -1,12 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { rotate } from '../math/mat3.ts';
 import { angleBetween, cross, dot, normalize, RAD } from '../math/vec3.ts';
 import { cameraView, contains } from '../optics/camera.ts';
 import type { Weather } from '../weather/forecast.ts';
 import { likelyRange } from './estimate.ts';
 import { fullFrame, nightOf, siteAt } from './night.fixture.ts';
 import { SAMPLE_MS } from './night.ts';
-import { cameraRate, eyeRate } from './rates.ts';
+import { cameraRate, eyeRate, skyCells } from './rates.ts';
 import { type Meteor, simulateNight } from './simulate.ts';
 import { trailOf } from './trail.ts';
 
@@ -38,17 +37,14 @@ describe('随机模拟', () => {
 
   test('画框内记录到的平均数量等于解析期望', () => {
     const view = cameraView(CAMERA, { azimuth: 40 * RAD, altitude: 45 * RAD, roll: 0 });
-    const shot = { view, camera: CAMERA, settings: SETTINGS };
+    const cells = skyCells(view, null);
     const expected = total(
       DARK.flatMap((sample) =>
-        sample.streams.map((stream) => cameraRate(sample, stream, shot, null)),
+        sample.streams.map((stream) => cameraRate(sample, stream, CAMERA, SETTINGS, cells)),
       ),
     );
-    const sampleAt = (timeMs: number) =>
-      DARK.find((sample) => Math.abs(sample.timeMs - timeMs) <= SAMPLE_MS / 2) ?? DARK[0];
     const mean = average(
-      ({ recorded, direction, timeMs }) =>
-        recorded && contains(view, rotate(sampleAt(timeMs).celestial, direction)),
+      ({ recorded, overhead }) => recorded && contains(view, overhead.direction),
     );
     expect(Math.abs(mean - expected)).toBeLessThan(tolerance(expected) + 0.05 * expected);
   });

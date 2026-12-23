@@ -469,6 +469,7 @@ select {
 /* 窗口较矮时在面板内滚动，不伸到时间栏下面 */
 .tools .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   overflow-y: auto;
   scrollbar-width: thin;
   gap: 10px;
@@ -527,12 +528,12 @@ select {
   gap: 6px;
 }
 
-.condition .choice {
+:is(.condition .choice, .shower-picker) {
   gap: 10px;
   white-space: nowrap;
 }
 
-.condition .choice select {
+:is(.condition .choice, .shower-picker) select {
   min-width: 0;
 }
 
@@ -853,6 +854,83 @@ select {
   gap: 6px;
 }
 
+.segments {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.segments li {
+  border-radius: 9px;
+}
+
+.segments li[data-current="true"] {
+  background: var(--fill);
+}
+
+.segment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px 5px 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.segment:hover {
+  background: var(--fill-hover);
+}
+
+.segment small {
+  margin-left: auto;
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #10141f;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 50%;
+}
+
+.segment-details {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 2px 10px 10px;
+  font-size: 13px;
+}
+
+.segment-details :is(.stepper, .more) {
+  width: 100%;
+}
+
+.segment-details p small {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 11px;
+}
+
+.toggle:disabled:hover {
+  background: transparent;
+}
+
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .more {
   display: grid;
 }
@@ -924,6 +1002,103 @@ select {
   width: 15px;
   height: 15px;
   color: var(--accent);
+}
+
+/* ---- 拍摄清单 ---- */
+
+.shot-list {
+  width: min(620px, calc(100% - 20px));
+  max-height: min(84vh, 900px);
+  margin: auto;
+  padding: 0;
+  color: inherit;
+  overflow: hidden;
+  background: rgb(10 14 26 / 88%);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+.shot-list[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.shot-list::backdrop {
+  background: rgb(3 5 10 / 45%);
+}
+
+.shot-list-body {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px 14px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.shot-list h2 {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.shot-list dl {
+  display: grid;
+  gap: 3px;
+}
+
+.shot-list dl div {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+}
+
+.shot-list dt {
+  color: var(--ink-dim);
+}
+
+.shot-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.shot-list ol {
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.shot-list ol li {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  padding: 8px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.shot-list ol strong {
+  font-weight: 500;
+  color: var(--warm);
+}
+
+.shot-list ol small {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+}
+
+.shot-list ul {
+  padding: 10px 0 0 16px;
+  border-top: 1px solid var(--edge);
+}
+
+.shot-list-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 22px;
+  border-top: 1px solid var(--edge);
+}
+
+.shot-list-actions .icon-button {
+  margin-left: auto;
 }
 
 /* ---- 搜索 ---- */
@@ -1126,6 +1301,100 @@ select {
   transform: translateX(-50%);
 }
 
+.plan-track {
+  position: relative;
+  height: 24px;
+  margin-top: 5px;
+  background: var(--fill);
+  border-radius: 6px;
+}
+
+.plan-block {
+  position: absolute;
+  inset-block: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 0 4px rgb(0 0 0 / 70%);
+  border: solid;
+  border-width: 0 0 2px;
+  border-radius: 5px;
+  /* 相邻两段之间露出底色 */
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px rgb(10 14 26 / 80%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.plan-block:hover {
+  filter: brightness(1.25);
+}
+
+.plan-block:active {
+  cursor: grabbing;
+}
+
+.plan-edge {
+  position: absolute;
+  inset-block: -3px;
+  width: 14px;
+  cursor: ew-resize;
+  touch-action: none;
+  transform: translateX(-50%);
+}
+
+.plan-edge::before {
+  content: "";
+  position: absolute;
+  inset: 5px 5.5px;
+  background: rgb(232 238 252 / 75%);
+  border-radius: 2px;
+  opacity: 0;
+}
+
+/* 不与邻段相接时移到外侧，很短的一段才点得到 */
+.plan-edge[data-side="start"] {
+  transform: translateX(-100%);
+}
+
+.plan-edge[data-side="end"] {
+  transform: none;
+}
+
+.plan-edge[data-side="start"]::before {
+  inset-inline: 11px 0;
+}
+
+.plan-edge[data-side="end"]::before {
+  inset-inline: 0 11px;
+}
+
+.plan-edge:is(:hover, :focus-visible, :active)::before {
+  opacity: 1;
+}
+
+/* 拖动时显示时刻 */
+.plan-edge output {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  z-index: 1;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: #141a2a;
+  border-radius: 5px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.plan-edge:is(:hover, :focus-visible, :active) output {
+  opacity: 1;
+}
+
 .events {
   position: relative;
   height: 22px;
@@ -1145,7 +1414,9 @@ select {
   cursor: pointer;
 }
 
-.events button[data-align="before"] {
+/* 日落与天黑、天亮与日出分别向两侧展开，避免重叠；放大后彼此够远，改为都朝内，以免伸出两端 */
+.timeline[data-zoomed="false"] .events button:is([data-event="sunset"], [data-event="dawn"]),
+.timeline[data-zoomed="true"] .events button:is([data-event="dawn"], [data-event="sunrise"]) {
   transform: translateX(-100%);
 }
 
@@ -1280,16 +1551,16 @@ select {
     justify-content: center;
   }
 
-  .events button:is(:nth-child(1), :nth-child(4)) {
+  .events button:is([data-event="sunset"], [data-event="sunrise"]) {
     display: none;
   }
 
   /* 只剩天黑与天亮：分别朝外排列，短夜里也不重叠 */
-  .events button:nth-child(2) {
+  .timeline[data-zoomed="false"] .events button[data-event="dusk"] {
     transform: translateX(-100%);
   }
 
-  .events button:nth-child(3) {
+  .timeline[data-zoomed="false"] .events button[data-event="dawn"] {
     transform: none;
   }
 }
@@ -1310,6 +1581,7 @@ select {
   }
 
   .palette,
+  .shot-list,
   .place .panel,
   .tools .panel {
     animation: appear 0.22s ease-out;

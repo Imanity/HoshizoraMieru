@@ -102,12 +102,12 @@ export class SkyControls {
 
   private stepZoom(dt: number) {
     if (this.targetFov === null) return false;
-    const { fov, k } = this.viewpoint;
+    const { fov } = this.viewpoint;
     const next = this.targetFov * (fov / this.targetFov) ** Math.exp(-dt / ZOOM_MS);
     const done = Math.abs(Math.log(next / this.targetFov)) < 1e-4;
     steer({ fov: done ? this.targetFov : next }, this.size);
     // 取景器中改变的是焦距，相机本身不动
-    if (k > 0) this.holdUnderCursor();
+    if (!useScene.getState().viewfinder) this.holdUnderCursor();
     if (done) this.targetFov = null;
     return true;
   }

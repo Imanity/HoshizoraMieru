@@ -7,34 +7,26 @@ import {
   type Sensor,
   trailPixels,
 } from '../core/optics/camera.ts';
-import { changeCamera, FOCAL_LENGTH_RANGE_MM } from '../state/plan.ts';
+import { cameraOf } from '../state/meteor-plan.ts';
+import { changeCamera, changePlan, FOCAL_LENGTH_RANGE_MM } from '../state/plan.ts';
 import { useScene } from '../state/scene.ts';
 import { ApertureChoice, changeSettings, SHUTTER_S, ShutterChoice } from './camera-settings.tsx';
 import { Choice, NumberField, Segmented } from './controls.tsx';
-import { formatDegrees, formatShutter } from './format.ts';
+import { FORMATS, formatCamera, formatDegrees, formatOf, formatShutter } from './format.ts';
 import { Icon } from './icons.tsx';
 
-/** 常见画幅；像素数为该画幅的典型值，可另行选择 */
-const FORMATS: (Sensor & { label: string })[] = [
-  { label: '全画幅', widthMm: 36, heightMm: 24, megapixels: 24 },
-  { label: 'APS-C', widthMm: 23.5, heightMm: 15.6, megapixels: 26 },
-  { label: '佳能 APS-C', widthMm: 22.3, heightMm: 14.8, megapixels: 32 },
-  { label: 'M43', widthMm: 17.3, heightMm: 13, megapixels: 20 },
-  { label: '中画幅', widthMm: 43.8, heightMm: 32.9, megapixels: 100 },
-];
 const CUSTOM = '自定义';
 const MEGAPIXELS = [12, 16, 20, 24, 26, 32, 45, 61, 100];
+/** 常见的鱼眼镜头 */
+const FISHEYES_MM = [8, 10, 12, 15, 16];
 const ORIENTATIONS: { id: 'landscape' | 'portrait'; label: string }[] = [
   { id: 'landscape', label: '横拍' },
   { id: 'portrait', label: '竖拍' },
 ];
 
-const formatOf = ({ widthMm, heightMm }: Sensor) =>
-  FORMATS.find((format) => format.widthMm === widthMm && format.heightMm === heightMm);
-
 export function CameraForm() {
-  const camera = useScene((s) => s.plan.camera);
-  const { sensor, portrait } = camera;
+  const camera = useScene((s) => cameraOf(s.plan));
+  const { sensor, portrait, fisheye } = camera;
   const known = formatOf(sensor);
   const [custom, setCustom] = useState(false);
   const editable = custom || !known;
@@ -43,7 +35,7 @@ export function CameraForm() {
   const [across, up] = fieldOfView(camera);
   return (
     <>
-      <SavedCameras camera={camera} />
+      {!fisheye && <SavedCameras camera={camera} />}
       <label className="choice">
         画幅
         <select
@@ -92,7 +84,17 @@ export function CameraForm() {
         }
         onChange={(megapixels) => changeSensor({ megapixels })}
       />
-      <FocalLength value={camera.focalLengthMm} />
+      {fisheye ? (
+        <Choice
+          label="鱼眼焦距"
+          options={FISHEYES_MM}
+          value={camera.focalLengthMm}
+          format={(value) => `${value} mm`}
+          onChange={(fisheyeMm) => changePlan({ fisheyeMm })}
+        />
+      ) : (
+        <FocalLength value={camera.focalLengthMm} />
+      )}
       <Segmented
         label="相机方向"
         options={ORIENTATIONS}
@@ -101,6 +103,7 @@ export function CameraForm() {
       />
       <p className="message">
         视场 {formatDegrees(across)} × {formatDegrees(up)}
+        {fisheye && '。按等立体角投影计算；取景器以球极投影显示，边框会略微弯曲。'}
       </p>
     </>
   );
@@ -134,11 +137,8 @@ function FocalLength({ value }: { value: number }) {
   );
 }
 
-const describe = ({ sensor, focalLengthMm, portrait }: CameraSetup) =>
-  `${formatOf(sensor)?.label ?? `${sensor.widthMm}×${sensor.heightMm}`} ${Math.round(focalLengthMm)}mm ${portrait ? '竖' : '横'}`;
-
 const isSame = (a: CameraSetup, b: CameraSetup) =>
-  describe(a) === describe(b) && a.sensor.megapixels === b.sensor.megapixels;
+  formatCamera(a) === formatCamera(b) && a.sensor.megapixels === b.sensor.megapixels;
 
 /** 常用组合：点击换用，可增删 */
 function SavedCameras({ camera }: { camera: CameraSetup }) {
@@ -147,19 +147,19 @@ function SavedCameras({ camera }: { camera: CameraSetup }) {
   return (
     <fieldset className="toggles" aria-label="常用组合">
       {saved.map((other) => (
-        <span key={`${describe(other)} ${other.sensor.megapixels}`} className="saved">
+        <span key={`${formatCamera(other)} ${other.sensor.megapixels}`} className="saved">
           <button
             type="button"
             className="toggle"
             aria-pressed={isSame(other, camera)}
             onClick={() => changeCamera(other)}
           >
-            {describe(other)}
+            {formatCamera(other)}
           </button>
           <button
             type="button"
             className="remove"
-            aria-label={`删除 ${describe(other)}`}
+            aria-label={`删除 ${formatCamera(other)}`}
             onClick={() =>
               useScene.setState({ savedCameras: saved.filter((item) => item !== other) })
             }
@@ -187,7 +187,7 @@ const nearestShutter = (seconds: number) =>
 
 /** 快门建议：点击采用 */
 export function ShutterAdvice() {
-  const camera = useScene((s) => s.plan.camera);
+  const camera = useScene((s) => cameraOf(s.plan));
   const { aperture, shutterS } = useScene((s) => s.cameraSettings);
   const rules = [
     { label: 'NPF', seconds: npfShutterS(camera, aperture), note: '考虑光圈与像素大小' },

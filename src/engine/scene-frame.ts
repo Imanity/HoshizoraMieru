@@ -25,8 +25,9 @@ import {
 import { flatSkyline, type Skyline, skylineAltitude } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import { skyglowOf } from '../state/light-pollution.ts';
+import { cameraOf } from '../state/meteor-plan.ts';
 import { meteorStackOf } from '../state/meteors.ts';
-import { shotsOf } from '../state/plan.ts';
+import { isMovable, shotsOf } from '../state/plan.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
 import { weatherOf } from '../state/weather.ts';
 import type { FrameComet, FrameState, Shots } from './frame.ts';
@@ -147,16 +148,16 @@ const exposureOf = (state: SceneState, luminance: number) => {
 /** 飞行目的地的视线；取景器中视场不变 */
 const goalOf = (current: Viewpoint, destination: SkyPointing, size: Size) =>
   viewFrom(
-    { ...current, ...destination, fov: current.k > 0 ? destination.fov : current.fov },
+    { ...current, ...destination, fov: current.finder < 1 ? destination.fov : current.fov },
     size,
   );
 
 /** 计划中每一张的画面 */
-function shotsIn(state: SceneState): Shots {
+function shotsIn(state: SceneState, masking: number): Shots {
   const { plan, viewfinder } = state;
-  const { aims, selected } = shotsOf(state);
-  const views = aims.map((aim) => cameraView(plan.camera, aim));
-  return { views, selected, movable: plan.mode === 'single' && !viewfinder, viewfinder };
+  const { aims, ...shots } = shotsOf(state);
+  const views = aims.map((aim) => cameraView(cameraOf(plan), aim));
+  return { ...shots, views, movable: isMovable(state) && !viewfinder, viewfinder, masking };
 }
 
 export function createFrameBuilder() {
@@ -189,7 +190,7 @@ export function createFrameBuilder() {
       view,
       moving,
       destination: destination && goalOf(viewpoint, destination, canvas),
-      shots: state.framing ? shotsIn(state) : null,
+      shots: state.framing ? shotsIn(state, viewpoint.finder) : null,
       skyline,
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,
