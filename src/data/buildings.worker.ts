@@ -192,7 +192,7 @@ function survey(
       if (Math.hypot(x, y) > RADIUS_M * 1.5 || contains(outer, 0, 0)) continue;
       const areaM2 = areaOf(rings);
       const stated = statedHeight(tags);
-      const topM = stated ?? guessHeight(areaM2, city, seed);
+      const topM = stated ?? guessHeight(tags.class, areaM2, city, seed);
       const bottomM = Math.min(statedBottom(tags), topM);
       const facade = facadeOf(looks, areaM2, bottomM, topM);
       builder.add({

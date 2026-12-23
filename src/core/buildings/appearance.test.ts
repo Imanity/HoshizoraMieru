@@ -31,7 +31,7 @@ it('估计的高度：小镇里的大房子不当作高楼', () => {
   const town = cityLikeness([...Array(95).fill(120), ...Array(5).fill(600), ...Array(50).fill(20)]);
   const city = cityLikeness([...Array(60).fill(120), ...Array(40).fill(600)]);
   expect([town, city]).toEqual([0, 1]);
-  expect(guessHeight(600, town, 0.5)).toBe(10);
-  expect(guessHeight(600, city, 0.5)).toBe(23);
-  expect(guessHeight(1000, city, 0)).toBeLessThan(guessHeight(1000, city, 1));
+  expect(guessHeight(undefined, 600, town, 0.5)).toBe(10);
+  expect(guessHeight(undefined, 600, city, 0.5)).toBe(23);
+  expect(guessHeight(undefined, 1000, city, 0)).toBeLessThan(guessHeight(undefined, 1000, city, 1));
 });

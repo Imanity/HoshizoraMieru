@@ -50,7 +50,7 @@ export const BUILDING_CREDIT = {
   name: '© OpenStreetMap 贡献者、Microsoft 等，Overture Maps Foundation 汇集',
   url: 'https://docs.overturemaps.org/attribution/',
   terms: 'ODbL 1.0',
-  changes: '拉伸成立体；没有高度的按占地面积估计，外墙、窗户与灯光为示意',
+  changes: '拉伸成立体；没有高度的按类别与占地面积估计，外墙、窗户与灯光为示意',
 };
 
 /** 铺在地形上的影像 */
