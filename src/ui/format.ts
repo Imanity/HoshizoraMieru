@@ -8,6 +8,8 @@ export const formatDegrees = (radians: number, digits = 1) =>
 export const formatMagnitude = (magnitude: number) =>
   `${magnitude.toFixed(1).replace('-', '−')} 等`;
 
+export const formatPercent = (fraction: number) => `${Math.round(fraction * 100)}%`;
+
 export const formatShutter = (seconds: number) =>
   seconds < 1 ? `1/${Math.round(1 / seconds)} 秒` : `${seconds} 秒`;
 

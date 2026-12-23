@@ -1,21 +1,28 @@
 import { Matrix3, type Texture, Vector2, Vector3 } from 'three';
 import type { Vec3 } from '../core/math/vec3.ts';
 import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
+import { CLOUD } from '../core/photometry/clouds.ts';
 import { DSS_H_ALPHA, DSS_MAX_LUMINANCE } from '../core/photometry/dss.ts';
 import { H_ALPHA_RESPONSE } from '../core/photometry/h-alpha.ts';
 import { LOWEST_ROOT, MEDIUM } from '../core/photometry/light-path.ts';
+import { LAMP_COLOR } from '../core/photometry/light-pollution.ts';
 import { H_ALPHA_MAP, SKY_MAP } from '../core/photometry/luminance-map.ts';
 import { ASYMMETRY } from '../core/photometry/phase.ts';
 import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
-import { AIRGLOW } from '../core/photometry/sky-brightness.ts';
+import { AIRGLOW, type SkyConditions } from '../core/photometry/sky-brightness.ts';
+import { magnitudeToIlluminance } from '../core/photometry/units.ts';
+import { CLOUD_OPTICAL_DEPTH } from '../core/weather/cloud-layers.ts';
+import { NOISE_SIZE } from '../core/weather/cloud-noise.ts';
 import type { FrameState } from './frame.ts';
-import { placeholder } from './layers/map-texture.ts';
+import { emptyTable, placeholder } from './layers/map-texture.ts';
 import atmosphere from './shaders/atmosphere.glsl?raw';
+import clouds from './shaders/clouds.glsl?raw';
 import hAlpha from './shaders/h-alpha.glsl?raw';
 import projection from './shaders/projection.glsl?raw';
 import scattering from './shaders/scattering.glsl?raw';
 import skyBrightness from './shaders/sky-brightness.glsl?raw';
 import skyMap from './shaders/sky-map.glsl?raw';
+import table from './shaders/table.glsl?raw';
 import view from './shaders/view.glsl?raw';
 
 /** 散射查找表的分辨率：相对方位 × 高度 */
@@ -40,6 +47,13 @@ const constants = Object.entries({
   DSS_H_ALPHA_THRESHOLD: DSS_H_ALPHA.threshold,
   DSS_MAX_LUMINANCE,
   DSS_H_ALPHA_SLOPE: DSS_H_ALPHA.slope,
+  LAMP_COLOR,
+  CLOUD_OPTICAL_DEPTH,
+  NOISE_SIZE,
+  ASYMMETRY_CLOUD: CLOUD.ASYMMETRY,
+  DIFFUSE_COSINE: CLOUD.DIFFUSE_COSINE,
+  LOWEST_COSINE: CLOUD.LOWEST_COSINE,
+  TERMINATOR: CLOUD.TERMINATOR,
   ...MEDIUM,
 })
   .map(([name, value]) => `#define ${name} ${literal(value)}`)
@@ -52,12 +66,15 @@ const constants = Object.entries({
   )
   .join('\n');
 
+const skyBrightnessWithTables = `${constants}\n${table}\n${atmosphere}\n${skyBrightness}`;
+
 /** 供各图层着色器引用的公共片段，前者是后者的依赖 */
 export const GLSL = {
   constants,
   atmosphere,
-  scattering: `${constants}\n${scattering}`,
-  skyBrightness: `${constants}\n${atmosphere}\n${skyBrightness}`,
+  scattering: `${constants}\n${table}\n${scattering}`,
+  skyBrightness: skyBrightnessWithTables,
+  clouds: `${skyBrightnessWithTables}\n${scattering}\n${clouds}`,
   skyMap: `${constants}\n${skyMap}`,
   hAlpha: `${constants}\n${skyMap}\n${hAlpha}`,
   view: `${projection}\n${view}`,
@@ -88,6 +105,17 @@ export const createSkyUniforms = () => ({
   sunAerosol: texture(),
   moonSmooth: texture(),
   moonAerosol: texture(),
+  transmittanceTable: texture(),
+  multipleTable: texture(),
+  aerosolScale: { value: 1 },
+  siteAltitude: { value: 0 },
+  /** 光污染，由 SkyGlowLayer 写入 */
+  skyglow: { value: emptyTable() as Texture },
+  overcastGlow: { value: emptyTable() as Texture },
+  beamIlluminance: { value: new Vector2() },
+  cloudRises: { value: new Vector3(1, 1, 1) },
+  cloudShade: { value: new Vector3() },
+  clearSkylight: { value: new Vector3() },
   clearance: { value: new Vector2(1, 1) },
   airglow: { value: new Vector3(...AIRGLOW) },
   /** 银河底图，由 DiffuseLightLayer 载入；影像图层据此扣除重复的星光 */
@@ -115,6 +143,24 @@ export type SkyUniforms = ReturnType<typeof createSkyUniforms>;
 export const setRows = (matrix: Matrix3, [a, b, c]: [Vec3, Vec3, Vec3]) =>
   matrix.set(...a, ...b, ...c);
 
+/** 决定天空与云亮度的各项条件；光污染的查找表另由 SkyGlowLayer 写入 */
+export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
+  uniforms.rayleighDepth.value.set(...sky.rayleigh).divideScalar(MAGNITUDES_PER_DEPTH);
+  uniforms.aerosolDepth.value.set(...sky.aerosol).divideScalar(MAGNITUDES_PER_DEPTH);
+  uniforms.aerosolScale.value = sky.aerosolScale;
+  uniforms.siteAltitude.value = sky.elevationM / 1000;
+  uniforms.sunDirection.value.set(...sky.sun.direction);
+  uniforms.moonDirection.value.set(...sky.moon.direction);
+  uniforms.beamIlluminance.value.set(
+    magnitudeToIlluminance(sky.sun.magnitude),
+    magnitudeToIlluminance(sky.moon.magnitude),
+  );
+  if (!sky.clouds) return;
+  uniforms.cloudRises.value.set(...sky.clouds.rises);
+  uniforms.cloudShade.value.set(...sky.clouds.shade);
+  uniforms.clearSkylight.value.set(...sky.clouds.skylight);
+}
+
 export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
   const { view, atmosphere: air, sky } = frame;
   uniforms.exposure.value = frame.exposure;
@@ -130,11 +176,8 @@ export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
   setRows(uniforms.celestial.value, frame.celestial);
   uniforms.airDensity.value = frame.airDensity;
   uniforms.extinction.value.set(...air.extinction);
-  uniforms.rayleighDepth.value.set(...air.rayleigh).divideScalar(MAGNITUDES_PER_DEPTH);
-  uniforms.aerosolDepth.value.set(...air.aerosol).divideScalar(MAGNITUDES_PER_DEPTH);
   uniforms.haze.value.set(...air.haze);
-  uniforms.sunDirection.value.set(...sky.sun.direction);
-  uniforms.moonDirection.value.set(...sky.moon.direction);
+  updateSkyConditions(uniforms, sky);
   uniforms.clearance.value.set(...frame.clearance);
   uniforms.skylight.value.set(...frame.lighting.skylight);
   uniforms.sunlight.value.set(...frame.lighting.sunlight);

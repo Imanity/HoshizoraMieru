@@ -2,30 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { fromHorizontal } from '../astro/horizontal.ts';
 import { RAD, type Vec3 } from '../math/vec3.ts';
 import { atmosphereAt } from './atmosphere.ts';
-import { NATURAL_SKY, skyLuminance } from './sky-brightness.ts';
-import { surfaceBrightnessToLuminance } from './units.ts';
+import { NATURAL_SKY } from './light-pollution.ts';
+import { skyLuminance } from './sky-brightness.ts';
+import { luminanceToSurfaceBrightness, surfaceBrightnessToLuminance } from './units.ts';
 import { zodiacalLight } from './zodiacal-light.ts';
 
 const ZENITH: Vec3 = [0, 0, 1];
 const PARANAL_M = 2635;
-
-const surfaceBrightness = (luminance: number) => -2.5 * Math.log10(luminance / 1.08e5);
 
 const conditions = (sunDeg: number, moonDeg = -60, moonMagnitude = -12.7) => ({
   ...atmosphereAt(PARANAL_M),
   elevationM: PARANAL_M,
   sun: { direction: fromHorizontal(0, sunDeg * RAD), magnitude: -26.74 },
   moon: { direction: fromHorizontal(2, moonDeg * RAD), magnitude: moonMagnitude },
+  skyglow: null,
+  clouds: null,
 });
 
 const zenithV = (...args: Parameters<typeof conditions>) =>
-  surfaceBrightness(skyLuminance(ZENITH, conditions(...args))[1]);
+  luminanceToSurfaceBrightness(skyLuminance(ZENITH, conditions(...args))[1]);
 
 describe('天空亮度', () => {
   it('无月暗夜天顶约 22 mag/arcsec²，由气辉、黄道光与暗星合成', () => {
     const [, airglow] = skyLuminance(ZENITH, conditions(-40));
     const faintStars = surfaceBrightnessToLuminance(24.4); // 高银纬处 Gaia 暗星的总亮度
-    expect(surfaceBrightness(airglow + zodiacalLight(120, 90) + faintStars)).toBeCloseTo(22, 1);
+    expect(luminanceToSurfaceBrightness(airglow + zodiacalLight(120, 90) + faintStars)).toBeCloseTo(
+      22,
+      1,
+    );
   });
 
   // Patat 等 2006，表 1，V 波段实测拟合；太阳天顶距 95°–105°
@@ -49,7 +53,7 @@ describe('天空亮度', () => {
   });
 
   it('满月使天空变亮 3 至 4.5 等，月落后恢复', () => {
-    const brightening = surfaceBrightness(NATURAL_SKY) - zenithV(-40, 50);
+    const brightening = luminanceToSurfaceBrightness(NATURAL_SKY) - zenithV(-40, 50);
     expect(brightening).toBeGreaterThan(3);
     expect(brightening).toBeLessThan(4.5);
     expect(zenithV(-40, -18)).toBeCloseTo(zenithV(-40), 1);

@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { SkyEngine } from './engine/sky-engine.ts';
 import { runClock } from './state/clock.ts';
+import { runLightPollution } from './state/light-pollution.ts';
 import { runPlanStorage } from './state/plan-storage.ts';
 import { runSkyObjects } from './state/sky-objects.ts';
 import { runTerrain } from './state/terrain.ts';
 import { syncUrl } from './state/url.ts';
+import { runWeather } from './state/weather.ts';
 import { Hud } from './ui/hud.tsx';
 import { runShortcuts } from './ui/shortcuts.ts';
 
@@ -20,6 +22,8 @@ export function App() {
       runPlanStorage(),
       runClock(),
       runTerrain(),
+      runLightPollution(),
+      runWeather(),
       runSkyObjects(),
       runShortcuts(),
     ];

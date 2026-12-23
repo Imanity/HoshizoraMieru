@@ -28,7 +28,8 @@ function recolor(layer: LayerSpecification): LayerSpecification {
   if (layer.type === 'symbol' && JSON.stringify(layer.layout?.['text-field'])?.includes('name'))
     return {
       ...paint({ 'text-color': '#ccd7f0', 'text-halo-color': '#10172a' }),
-      layout: { ...layer.layout, 'text-field': CHINESE_NAME },
+      // 城市的圆点图标并不在原样式的图集中
+      layout: { ...layer.layout, 'text-field': CHINESE_NAME, 'icon-image': '' },
     } as LayerSpecification;
   return layer;
 }

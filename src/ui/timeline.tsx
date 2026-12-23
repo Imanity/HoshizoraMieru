@@ -32,12 +32,14 @@ interface TimelineProps {
   altitudes: { sun: number[]; moon: number[] };
   events: NightEvents;
   moonFraction: number;
+  /** 每小时的总云量，0–1；没有预报处为 null */
+  clouds: (number | null)[];
   onChange: (timeMs: number) => void;
 }
 
 /** 从正午到次日正午的时间轴：底色为昼夜与晨昏，曲线为月亮高度。 */
 export function Timeline(props: TimelineProps) {
-  const { startMs, timeMs, timeZone, altitudes, events, moonFraction, onChange } = props;
+  const { startMs, timeMs, timeZone, altitudes, events, moonFraction, clouds, onChange } = props;
   const position = (time: number) => ((time - startMs) / DAY_MS) * 100;
   const clock = (time: number) => toWallClock(time, timeZone).time;
   const minute = Math.floor((timeMs - startMs) / MINUTE_MS);
@@ -46,6 +48,7 @@ export function Timeline(props: TimelineProps) {
     <div className="timeline">
       <div className="track">
         <NightSky altitudes={altitudes} moonFraction={moonFraction} />
+        <CloudBand clouds={clouds} />
         {Array.from({ length: 11 }, (_, i) => startMs + ((i + 1) / 12) * DAY_MS).map((time) => (
           <span key={time} className="hour" style={{ left: `${position(time)}%` }}>
             {clock(time).slice(0, 2)}
@@ -86,8 +89,22 @@ export function Timeline(props: TimelineProps) {
         {events.moonrise !== null && ` · 月出 ${clock(events.moonrise)}`}
         {events.moonset !== null && ` · 月落 ${clock(events.moonset)}`}
         {events.dusk === null && ' · 整夜没有完全天黑'}
+        {clouds.some((cover) => cover !== null) && ' · 云量为预报，云形为示意'}
       </p>
     </div>
+  );
+}
+
+/** 底部的细条，越亮云越多 */
+function CloudBand({ clouds }: Pick<TimelineProps, 'clouds'>) {
+  if (clouds.every((cover) => cover === null)) return null;
+  const stops = clouds.map((cover) => `rgb(222 230 246 / ${(cover ?? 0) * 0.85})`);
+  return (
+    <span
+      className="cloud-band"
+      title="预报的总云量，越亮云越多"
+      style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }}
+    />
   );
 }
 

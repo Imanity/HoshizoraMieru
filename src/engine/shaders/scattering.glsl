@@ -2,16 +2,8 @@
 uniform sampler2D transmittanceTable;
 uniform sampler2D multipleTable;
 
-// 手动双线性插值：浮点纹理的硬件插值并非所有设备都支持
-vec3 sampleTable(sampler2D table, vec2 uv) {
-  ivec2 size = textureSize(table, 0);
-  vec2 position = clamp(uv, 0.0, 1.0) * vec2(size - 1);
-  ivec2 cell = min(ivec2(position), size - 2);
-  vec2 f = position - vec2(cell);
-  vec3 low = mix(texelFetch(table, cell, 0).rgb, texelFetch(table, cell + ivec2(1, 0), 0).rgb, f.x);
-  vec3 high = mix(texelFetch(table, cell + ivec2(0, 1), 0).rgb, texelFetch(table, cell + ivec2(1, 1), 0).rgb, f.x);
-  return mix(low, high, f.y);
-}
+/** 气溶胶相对标准大气的倍数 */
+uniform float aerosolScale;
 
 float distanceToTop(float r, float mu) {
   // 改写成差的形式，避免大数相减损失精度
@@ -25,14 +17,16 @@ vec3 directLight(float r, float muSource) {
   float visible = clamp((muSource + rho / r) * r / (2.0 * EARTH * SUN_RADIUS) + 0.5, 0.0, 1.0);
   float near = EARTH + TOP - r;
   float u = (distanceToTop(r, muSource) - near) / (rho + reach - near);
-  return sampleTable(transmittanceTable, vec2(u, rho / reach)) * visible * visible * (3.0 - 2.0 * visible);
+  // 第四通道为途经的气溶胶量，据此换算到当前浓度
+  vec4 passed = sampleTable(transmittanceTable, vec2(u, rho / reach));
+  return passed.rgb * exp((1.0 - aerosolScale) * AEROSOL * passed.a) * visible * visible * (3.0 - 2.0 * visible);
 }
 
 vec3 multipleLight(float altitude, float muSource) {
   float turn = asin(clamp(muSource, -1.0, 1.0)) / (0.5 * PI);
   float root = sign(turn) * sqrt(abs(turn));
   vec2 uv = vec2((root - LOWEST_ROOT) / (1.0 - LOWEST_ROOT), sqrt(max(0.0, altitude) / TOP));
-  return exp(sampleTable(multipleTable, uv));
+  return exp(sampleTable(multipleTable, uv).rgb);
 }
 
 // 视线不低于地平线；光源照度取 1
@@ -56,7 +50,7 @@ void scatterAlong(float altitude, float sinView, float sinSource, float cosAngle
     float height = altitude + gain / (radius + r);
     float muSource = (r * sinSource + s * cosAngle) / radius;
     vec3 byRayleigh = RAYLEIGH * exp(-height / RAYLEIGH_SCALE);
-    vec3 aerosolExtinction = AEROSOL * exp(-height / AEROSOL_SCALE);
+    vec3 aerosolExtinction = AEROSOL * aerosolScale * exp(-height / AEROSOL_SCALE);
     vec3 byAerosol = aerosolExtinction * AEROSOL_ALBEDO;
     vec3 extinction = byRayleigh + aerosolExtinction
       + OZONE * max(0.0, 1.0 - abs(height - OZONE_CENTER) / OZONE_HALF_WIDTH);

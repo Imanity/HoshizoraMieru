@@ -1,0 +1,122 @@
+import { bortleOf, toSqm } from '../core/photometry/light-pollution.ts';
+import { CLEAR_COVER } from '../core/weather/climate.ts';
+import type { Weather } from '../core/weather/forecast.ts';
+import { artificialSky } from '../state/light-pollution.ts';
+import { useScene } from '../state/scene.ts';
+import { CLIMATE, clearChanceOf, isBeyondForecast, weatherOf } from '../state/weather.ts';
+import { Slider } from './controls.tsx';
+import { formatPercent } from './format.ts';
+import { LayerSwitch } from './layer-switch.tsx';
+
+/** 可手动指定的天顶亮度：由市中心到没有光污染 */
+const SKY_QUALITY = { min: 16, max: 22, step: 0.05 };
+
+/** 现场条件：光污染与天气 */
+export function Conditions() {
+  const lightPollution = useScene((s) => s.layers.lightPollution);
+  const weather = useScene((s) => s.layers.weather);
+  return (
+    <div className="conditions">
+      <LayerSwitch id="lightPollution" label="光污染" />
+      {lightPollution && <SkyQuality />}
+      <LayerSwitch id="weather" label="天气" />
+      {weather && <WeatherReport />}
+    </div>
+  );
+}
+
+const ATLAS_NOTES = {
+  loading: '正在载入光污染图集…',
+  unavailable: '图集未能载入，暂按没有光污染显示。可拖动滑杆填入 SQM 读数。',
+  ready: '由 2015 年的图集估计。可拖动滑杆填入现场的 SQM 读数。',
+};
+
+function SkyQuality() {
+  const status = useScene((s) => s.atlas.status);
+  const manual = useScene((s) => s.skyQuality !== null);
+  const sqm = useScene((s) => toSqm(artificialSky(s)?.(s.place) ?? 0));
+  const known = manual || status === 'ready';
+  const setQuality = (skyQuality: number | null) => useScene.setState({ skyQuality });
+  return (
+    <div className="condition">
+      <Slider
+        label="天顶亮度"
+        {...SKY_QUALITY}
+        value={sqm}
+        format={(value) => (known ? `${value.toFixed(2)} 等/角秒²` : '未知')}
+        onChange={setQuality}
+      />
+      <p className="message">
+        {known && `约相当于 Bortle ${bortleOf(sqm)} 级，`}
+        {manual ? '按指定的数值显示。' : ATLAS_NOTES[status]}{' '}
+        {manual && (
+          <button type="button" className="text-button" onClick={() => setQuality(null)}>
+            恢复估计值
+          </button>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function WeatherReport() {
+  const status = useScene((s) => s.forecast.status);
+  const weather = useScene(weatherOf);
+  const beyond = useScene(isBeyondForecast);
+  return (
+    <div className="condition">
+      {status === 'loading' && <p className="message">载入预报…</p>}
+      {status === 'unavailable' && <p className="message">天气预报未能载入，画面按晴空显示。</p>}
+      {weather && <Forecast weather={weather} />}
+      {beyond && <Climate />}
+    </div>
+  );
+}
+
+function Forecast({ weather: { cover, visibilityM, aerosolDepth } }: { weather: Weather }) {
+  const [low, mid, high] = cover.map(formatPercent);
+  return (
+    <>
+      <dl>
+        <div>
+          <dt>低云</dt>
+          <dd>{low}</dd>
+        </div>
+        <div>
+          <dt>中云</dt>
+          <dd>{mid}</dd>
+        </div>
+        <div>
+          <dt>高云</dt>
+          <dd>{high}</dd>
+        </div>
+        <div>
+          <dt>能见度</dt>
+          <dd>{visibilityM === null ? '—' : `${Math.round(visibilityM / 1000)} km`}</dd>
+        </div>
+      </dl>
+      <p className="message">
+        云量来自预报，<strong>云的形状和位置是示意</strong>。
+        {aerosolDepth === null
+          ? '通透度没有这一时刻的预报，按标准大气计。'
+          : `气溶胶光学厚度 ${aerosolDepth.toFixed(2)}，已计入通透度。`}
+      </p>
+    </>
+  );
+}
+
+function Climate() {
+  const status = useScene((s) => s.climate.status);
+  const chance = useScene(clearChanceOf);
+  const loaded = useScene((s) => s.forecast.status === 'ready');
+  return (
+    <p className="message">
+      {loaded && '所选时间不在预报范围内，画面不画云。'}
+      {status === 'loading' && '载入往年云量…'}
+      {status === 'unavailable' && '往年云量未能载入。'}
+      {status === 'ready' && chance === null && '这一带没有往年云量。'}
+      {chance !== null &&
+        `过去 ${CLIMATE.years} 年同一时刻（日期前后 ${CLIMATE.days} 天），晴朗的比例为 ${formatPercent(chance)}，以云量不超过 ${formatPercent(CLEAR_COVER)} 计。`}
+    </p>
+  );
+}

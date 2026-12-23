@@ -12,6 +12,7 @@ import type { Atmosphere } from '../core/photometry/atmosphere.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
+import type { Weather } from '../core/weather/forecast.ts';
 import type { LayerId, Viewing } from '../state/scene.ts';
 
 export interface FrameBody extends BodyState {
@@ -63,6 +64,8 @@ export interface FrameState {
   airDensity: number;
   atmosphere: Atmosphere;
   sky: SkyConditions;
+  /** 不显示天气，或没有此刻的预报时为 null */
+  weather: Weather | null;
   bodies: Record<BodyId, FrameBody>;
   /** 亮度足以在长焦下看到的彗星，由亮到暗 */
   comets: FrameComet[];
@@ -111,6 +114,7 @@ export const RENDER_ORDER = {
   sun: 120,
   moon: 130,
   skyGlow: 200,
+  clouds: 250,
   ground: 300,
 };
 

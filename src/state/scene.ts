@@ -11,8 +11,11 @@ import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import type { Aim, CameraSetup } from '../core/optics/camera.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
+import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import type { ArchOptions } from '../core/planner/arch.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
+import type { PastCover } from '../core/weather/climate.ts';
+import type { Forecast } from '../core/weather/forecast.ts';
 
 export interface SkyPointing {
   /** 方位角、高度角、画面长边视场，弧度 */
@@ -39,19 +42,21 @@ export interface TerrainState {
 
 /** 天空与地面 */
 export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
+/** 现场条件 */
+export type ConditionId = 'lightPollution' | 'weather';
 /** 各类标注；labels 为总开关 */
 export type AnnotationId =
   'compass' | 'constellations' | 'starNames' | 'solarSystem' | 'deepSky' | 'galacticPlane';
 export type GridId = 'horizontalGrid' | 'equatorialGrid' | 'eclipticGrid';
-export type LayerId = SceneryId | 'labels' | AnnotationId | GridId;
+export type LayerId = SceneryId | ConditionId | 'labels' | AnnotationId | GridId;
 
 /** 相机：模拟照片；肉眼：模拟现场所见 */
 export type Viewing = 'camera' | 'eye';
 
-/** 异步载入的列表 */
+/** 异步载入的内容；未就绪时 items 为空 */
 export interface Loadable<T> {
   status: 'loading' | 'ready' | 'unavailable';
-  items: T[];
+  items: T;
 }
 
 /** 拍摄计划：单张取景，或拼接整条银河拱桥 */
@@ -87,8 +92,15 @@ export interface SceneState {
   whiteBalanceK: number | null;
   layers: Record<LayerId, boolean>;
   /** 恒星与深空天体 */
-  catalog: Loadable<CatalogObject>;
-  comets: Loadable<Comet>;
+  catalog: Loadable<CatalogObject[]>;
+  comets: Loadable<Comet[]>;
+  /** 机位四周的光污染 */
+  atlas: Loadable<Atlas | null>;
+  /** 手动指定的天顶亮度（SQM 读数）；null 为按图集估计 */
+  skyQuality: number | null;
+  forecast: Loadable<Forecast | null>;
+  /** 往年同期的云量，时间超出预报范围时使用 */
+  climate: Loadable<PastCover | null>;
   /** 界面占用的区域，CSS 像素；标注会避开 */
   panels: Box[];
   plan: ShootingPlan;
@@ -130,6 +142,8 @@ export const useScene = create<SceneState>(() => ({
     survey: true,
     comets: true,
     ground: true,
+    lightPollution: true,
+    weather: false,
     labels: true,
     compass: true,
     constellations: true,
@@ -143,6 +157,10 @@ export const useScene = create<SceneState>(() => ({
   },
   catalog: { status: 'loading', items: [] },
   comets: { status: 'loading', items: [] },
+  atlas: { status: 'loading', items: null },
+  skyQuality: null,
+  forecast: { status: 'loading', items: null },
+  climate: { status: 'loading', items: null },
   panels: [],
   plan: {
     mode: 'single',

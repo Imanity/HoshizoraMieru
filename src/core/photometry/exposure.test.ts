@@ -6,7 +6,7 @@ import {
   meterLuminance,
   whiteBalanceGains,
 } from './exposure.ts';
-import { NATURAL_SKY } from './sky-brightness.ts';
+import { NATURAL_SKY } from './light-pollution.ts';
 
 describe('曝光', () => {
   it('自动曝光使夜空幽暗、白天明亮，且显示亮度随场景单调上升', () => {

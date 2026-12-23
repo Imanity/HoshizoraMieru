@@ -25,6 +25,7 @@
     "data:catalog": "node tools/build-catalog.ts",
     "data:constellations": "node tools/build-constellations.ts",
     "data:moon": "node tools/build-moon.ts",
+    "data:light-pollution": "node tools/build-light-pollution.ts",
     "calibrate:dss": "node tools/calibrate-dss.ts && node tools/calibrate-dss-halo.ts",
     "calibrate:h-alpha": "node tools/calibrate-h-alpha.ts",
     "data:horizons": "node tools/build-horizons-fixture.ts"

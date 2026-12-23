@@ -1,4 +1,4 @@
-import type { Vec3 } from '../math/vec3.ts';
+import { dot, type Vec3 } from '../math/vec3.ts';
 import { type LightPath, scatterAlong } from './light-path.ts';
 import multiple from './multiple-scattering.json' with { type: 'json' };
 import { aerosolPhase } from './phase.ts';
@@ -28,12 +28,11 @@ export const TO_SRGB: [Vec3, Vec3, Vec3] = [
   [-0.045, -0.017, 1.062],
 ];
 
+export const toSrgb = (value: Vec3) => TO_SRGB.map((row) => Math.max(0, dot(row, value))) as Vec3;
+
 /** 散射亮度，cd/m²，光源照度取 1 lx */
 export function scatteredLight(path: LightPath): Vec3 {
   const { smooth, aerosol } = scatterAlong(path, MULTIPLE_SCATTERING, VIEW_STEPS);
   const phase = aerosolPhase(path.cosAngle);
-  const total = smooth.map((value, i) => value + aerosol[i] * phase);
-  return TO_SRGB.map((row) =>
-    Math.max(0, row[0] * total[0] + row[1] * total[1] + row[2] * total[2]),
-  ) as Vec3;
+  return toSrgb(smooth.map((value, i) => value + aerosol[i] * phase) as Vec3);
 }

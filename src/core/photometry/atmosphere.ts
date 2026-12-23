@@ -27,24 +27,49 @@ export interface Atmosphere {
   /** 机位以上整层大气的消光，天顶方向的星等数；臭氧只吸收不散射 */
   rayleigh: Vec3;
   aerosol: Vec3;
+  /** 气溶胶相对标准大气的倍数 */
+  aerosolScale: number;
   /** 以上两者与臭氧之和 */
   extinction: Vec3;
   /** 近地面水平方向的衰减系数，1/m，决定远山的通透程度 */
   haze: Vec3;
 }
 
-export function atmosphereAt(elevationM: number): Atmosphere {
+/** 海平面以上气溶胶在 550 nm 的光学厚度，标准大气 */
+const SEA_LEVEL_AEROSOL_DEPTH = (0.1 * HUMIDITY_FACTOR) / MAGNITUDES_PER_DEPTH;
+
+/** 机位以上气溶胶的光学厚度（550 nm）→ 相对标准大气的倍数 */
+export const aerosolScaleOf = (depth: number, elevationM: number) =>
+  depth / (SEA_LEVEL_AEROSOL_DEPTH * Math.exp(-elevationM / AEROSOL_SCALE_HEIGHT_M));
+
+/** 能见度高于此值时不再限制远山：预报模式常以 24 km 等固定值封顶 */
+const CLEAR_VISIBILITY_M = 20_000;
+
+/** 能见度 → 近地面的衰减系数，1/m，Koschmieder 1924；目标与背景的反差降到 2% */
+const visibilityHaze = (visibilityM: number) =>
+  visibilityM < CLEAR_VISIBILITY_M ? 3.912 / Math.max(50, visibilityM) : 0;
+
+export function atmosphereAt(
+  elevationM: number,
+  aerosolScale = 1,
+  visibilityM = CLEAR_VISIBILITY_M,
+): Atmosphere {
   const above = (total: Vec3, scaleHeightM: number) =>
     total.map((k) => k * Math.exp(-elevationM / scaleHeightM)) as Vec3;
   const rayleigh = above(SEA_LEVEL_EXTINCTION.rayleigh, RAYLEIGH_SCALE_HEIGHT_M);
-  const aerosol = above(SEA_LEVEL_EXTINCTION.aerosol, AEROSOL_SCALE_HEIGHT_M);
+  const aerosol = above(SEA_LEVEL_EXTINCTION.aerosol, AEROSOL_SCALE_HEIGHT_M).map(
+    (k) => k * aerosolScale,
+  ) as Vec3;
   return {
     rayleigh,
     aerosol,
+    aerosolScale,
     extinction: SEA_LEVEL_EXTINCTION.ozone.map((k, i) => k + rayleigh[i] + aerosol[i]) as Vec3,
-    haze: rayleigh.map(
-      (r, i) =>
+    haze: rayleigh.map((r, i) =>
+      Math.max(
+        visibilityHaze(visibilityM),
         (r / RAYLEIGH_SCALE_HEIGHT_M + aerosol[i] / AEROSOL_SCALE_HEIGHT_M) / MAGNITUDES_PER_DEPTH,
+      ),
     ) as Vec3,
   };
 }

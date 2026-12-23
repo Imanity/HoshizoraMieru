@@ -5,7 +5,9 @@ import {
   toggleLayer,
   useScene,
 } from '../state/scene.ts';
+import { Conditions } from './conditions.tsx';
 import { ExposurePanel } from './exposure-panel.tsx';
+import { LayerSwitch } from './layer-switch.tsx';
 
 const SCENERY: { id: SceneryId; label: string }[] = [
   { id: 'stars', label: '恒星与行星' },
@@ -35,6 +37,7 @@ export function LayersPanel() {
         <LayerSwitch key={layer.id} {...layer} />
       ))}
       <CometsNote />
+      <Conditions />
       <Annotations />
       <fieldset className="toggles">
         <legend>坐标网格</legend>
@@ -44,16 +47,6 @@ export function LayersPanel() {
       </fieldset>
       <ExposurePanel />
     </section>
-  );
-}
-
-function LayerSwitch({ id, label }: { id: SceneryId | 'labels'; label: string }) {
-  const checked = useScene((s) => s.layers[id]);
-  return (
-    <label className="switch">
-      {label}
-      <input type="checkbox" checked={checked} onChange={() => toggleLayer(id)} />
-    </label>
   );
 }
 

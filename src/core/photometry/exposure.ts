@@ -1,5 +1,5 @@
 import type { Vec3 } from '../math/vec3.ts';
-import { NATURAL_SKY } from './sky-brightness.ts';
+import { NATURAL_SKY } from './light-pollution.ts';
 import { temperatureToLinearRgb } from './star-color.ts';
 import { luminanceOf } from './units.ts';
 

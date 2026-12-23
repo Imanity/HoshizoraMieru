@@ -1,0 +1,50 @@
+import { memoizeLast } from '../core/memoize.ts';
+import { EARTH } from '../core/photometry/light-path.ts';
+import { fromSqm, REACH_KM } from '../core/photometry/light-pollution.ts';
+import type { Atlas } from '../core/photometry/pollution-atlas.ts';
+import { loadAtlas } from '../data/light-pollution.ts';
+import { type Place, type SceneState, useScene } from './scene.ts';
+
+/** 图集在机位处低于此值（cd/m²，约合 0.03 等）时，方向分布没有意义，手动指定的亮度按各处均匀处理 */
+const NEGLIGIBLE = 5e-6;
+
+const combine = memoizeLast(
+  (atlas: Atlas | null, place: Place, sqm: number | null): Atlas | null => {
+    if (sqm === null) return atlas;
+    const [measured, estimated] = [fromSqm(sqm), atlas?.(place) ?? 0];
+    if (!atlas || estimated < NEGLIGIBLE) return () => measured;
+    // 保留图集给出的方向，只按实测调整亮度
+    return (point) => (atlas(point) * measured) / estimated;
+  },
+);
+
+/** 各地的人工天顶亮度，已计入手动指定的值；没有数据时为 null。 */
+export const artificialSky = ({
+  atlas,
+  place,
+  skyQuality,
+}: Pick<SceneState, 'atlas' | 'place' | 'skyQuality'>) => combine(atlas.items, place, skyQuality);
+
+/** 机位变化时载入四周的光污染，返回停止函数。 */
+export function runLightPollution() {
+  let active = true;
+  const load = async (place: Place) => {
+    const isCurrent = () => active && useScene.getState().place === place;
+    useScene.setState({ atlas: { status: 'loading', items: null }, skyQuality: null });
+    try {
+      const items = await loadAtlas(place, REACH_KM / EARTH);
+      if (isCurrent()) useScene.setState({ atlas: { status: 'ready', items } });
+    } catch (error) {
+      console.warn('光污染图集未能载入', error);
+      if (isCurrent()) useScene.setState({ atlas: { status: 'unavailable', items: null } });
+    }
+  };
+  void load(useScene.getState().place);
+  const unsubscribe = useScene.subscribe(({ place }, previous) => {
+    if (place !== previous.place) void load(place);
+  });
+  return () => {
+    active = false;
+    unsubscribe();
+  };
+}

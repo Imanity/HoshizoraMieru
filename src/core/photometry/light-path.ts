@@ -5,7 +5,7 @@ import {
   RAYLEIGH_SCALE_HEIGHT_M,
   SEA_LEVEL_EXTINCTION,
 } from './atmosphere.ts';
-import { buildTable, sample, type Table } from './table.ts';
+import { buildTable, sample, sampleAll, type Table } from './table.ts';
 
 /** 球形大气中的光线传输，长度单位 km。原理见 scattering.ts。 */
 export const EARTH = 6371;
@@ -56,7 +56,10 @@ const distanceToTop = (r: number, mu: number) =>
 const HORIZON_REACH = Math.sqrt((EARTH + TOP) ** 2 - EARTH ** 2);
 const DEPTH_STEPS = 60;
 
-/** 某处到大气顶的透过率；只存不触地的方向，参数化取自 Bruneton & Neyret 2008 */
+/**
+ * 某处到大气顶的透过率；只存不触地的方向，参数化取自 Bruneton & Neyret 2008。
+ * 第四通道为途经的气溶胶量（折合海平面密度的千米数），据此换算其他浓度下的透过率。
+ */
 export const TRANSMITTANCE: Table = buildTable(128, 32, (u, v) => {
   const rho = v * HORIZON_REACH;
   const r = Math.hypot(rho, EARTH);
@@ -64,27 +67,32 @@ export const TRANSMITTANCE: Table = buildTable(128, 32, (u, v) => {
   const length = near + u * (rho + HORIZON_REACH - near);
   const mu = length ? (HORIZON_REACH ** 2 - rho ** 2 - length ** 2) / (2 * r * length) : 1;
   const depth: Vec3 = [0, 0, 0];
+  let haze = 0;
   for (let i = 0; i < DEPTH_STEPS; i++) {
     const s = ((i + 0.5) / DEPTH_STEPS) * length;
     const { rayleigh, aerosol, ozone } = densities(radiusAlong(r, Math.min(1, mu), s) - EARTH);
+    haze += (aerosol * length) / DEPTH_STEPS;
     for (let c = 0; c < 3; c++)
       depth[c] +=
         ((MEDIUM.RAYLEIGH[c] * rayleigh + MEDIUM.AEROSOL[c] * aerosol + MEDIUM.OZONE[c] * ozone) *
           length) /
         DEPTH_STEPS;
   }
-  return depth.map((d) => Math.exp(-d)) as Vec3;
+  return [...depth.map((d) => Math.exp(-d)), haze];
 });
 
 /** 直射光到达某处的比例；光源沉入地平线时，按视圆面平滑消失。 */
-function direct(r: number, muSource: number): Vec3 {
+export function directLight(r: number, muSource: number, aerosolScale: number): Vec3 {
   const rho = Math.sqrt(Math.max(0, r * r - EARTH * EARTH));
   const visible = Math.min(1, ((muSource + rho / r) * r) / (2 * EARTH * SUN_RADIUS) + 0.5);
   if (visible <= 0) return [0, 0, 0];
   const near = EARTH + TOP - r;
   const u = (distanceToTop(r, muSource) - near) / (rho + HORIZON_REACH - near);
   const share = visible * visible * (3 - 2 * visible);
-  return sample(TRANSMITTANCE, u, rho / HORIZON_REACH).map((t) => t * share) as Vec3;
+  const [red, green, blue, haze] = sampleAll(TRANSMITTANCE, u, rho / HORIZON_REACH);
+  return [red, green, blue].map(
+    (t, c) => t * share * Math.exp((1 - aerosolScale) * MEDIUM.AEROSOL[c] * haze),
+  ) as Vec3;
 }
 
 /** 多次散射表覆盖的最低光源高度；更低时散射光可以忽略 */
@@ -115,6 +123,8 @@ export interface LightPath {
   sinView: number;
   sinSource: number;
   cosAngle: number;
+  /** 气溶胶相对标准大气的倍数 */
+  aerosolScale?: number;
 }
 
 export interface Scattered {
@@ -131,7 +141,7 @@ export const rayleighPhase = (cosAngle: number) => (3 / (16 * Math.PI)) * (1 + c
  * multiple 为多次散射表；withDirect 为假时只计它，供逐次求解使用。
  */
 export function scatterAlong(
-  { altitude, sinView, sinSource, cosAngle }: LightPath,
+  { altitude, sinView, sinSource, cosAngle, aerosolScale = 1 }: LightPath,
   multiple: Table | null,
   steps: number,
   withDirect = true,
@@ -154,11 +164,11 @@ export function scatterAlong(
     const radius = radiusAlong(r, sinView, s);
     const muSource = (r * sinSource + s * cosAngle) / radius;
     const density = densities(radius - EARTH);
-    const sunlight = withDirect ? direct(radius, muSource) : [0, 0, 0];
+    const sunlight = withDirect ? directLight(radius, muSource, aerosolScale) : [0, 0, 0];
     const diffuse = multiple ? multipleAt(multiple, radius, muSource) : [0, 0, 0];
     for (let c = 0; c < 3; c++) {
       const byRayleigh = MEDIUM.RAYLEIGH[c] * density.rayleigh;
-      const aerosolExtinction = MEDIUM.AEROSOL[c] * density.aerosol;
+      const aerosolExtinction = MEDIUM.AEROSOL[c] * density.aerosol * aerosolScale;
       const byAerosol = aerosolExtinction * AEROSOL_ALBEDO;
       const extinction = byRayleigh + aerosolExtinction + MEDIUM.OZONE[c] * density.ozone;
       const passed = Math.exp(-extinction * ds);
@@ -172,7 +182,7 @@ export function scatterAlong(
   }
   if (hitsGround) {
     const muSource = (r * sinSource + length * cosAngle) / EARTH;
-    const sunlight = withDirect ? direct(EARTH, muSource) : [0, 0, 0];
+    const sunlight = withDirect ? directLight(EARTH, muSource, aerosolScale) : [0, 0, 0];
     const diffuse = multiple ? multipleAt(multiple, EARTH, muSource) : [0, 0, 0];
     for (let c = 0; c < 3; c++)
       smooth[c] +=

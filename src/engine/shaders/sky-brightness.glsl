@@ -9,6 +9,8 @@ uniform sampler2D moonAerosol;
 uniform vec3 airglow;
 uniform vec3 rayleighDepth;
 uniform vec3 aerosolDepth;
+/** 光污染，见 core/photometry/light-pollution.ts */
+uniform sampler2D skyglow;
 
 // Cornette & Shanks 1992
 float aerosolPhase(float cosAngle) {
@@ -33,13 +35,25 @@ vec3 airglowLight(float sinAltitude) {
   return airglow * thickness * exp(-depth * thickness);
 }
 
-// 晴空自身的亮度，已乘曝光。视线低于地平线时按对称处理。
+// 查方位 × 高度的表
+vec4 sampleSky(sampler2D table, vec3 direction) {
+  float azimuth = atan(direction.x, direction.y) / (2.0 * PI);
+  float elevation = atan(abs(direction.z), length(direction.xy)) / (0.5 * PI);
+  return sampleTable(table, vec2(fract(azimuth), sqrt(elevation)));
+}
+
+// 被日月与灯光照亮的空气，已乘曝光。视线低于地平线时按对称处理。
 // beams 为日、月直射光照到沿途空气的比例
-vec3 exposedSky(vec3 direction, vec2 beams) {
+vec3 airlight(vec3 direction, vec2 beams) {
   vec3 mirrored = vec3(direction.xy, abs(direction.z));
   vec3 scattered = scatteredLight(mirrored, sunDirection, sunSmooth, sunAerosol, beams.x)
     + scatteredLight(mirrored, moonDirection, moonSmooth, moonAerosol, beams.y);
-  return max(vec3(0.0), scattered * TO_SRGB) + airglowLight(mirrored.z) * exposure;
+  return max(vec3(0.0), scattered * TO_SRGB) + sampleSky(skyglow, direction).rgb * exposure;
+}
+
+// 晴空自身的亮度，已乘曝光
+vec3 exposedSky(vec3 direction, vec2 beams) {
+  return airlight(direction, beams) + airglowLight(abs(direction.z)) * exposure;
 }
 
 vec3 exposedSky(vec3 direction) {

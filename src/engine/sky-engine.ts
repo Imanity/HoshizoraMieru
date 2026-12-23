@@ -17,6 +17,7 @@ import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
 import type { FrameState, SkyLayer } from './frame.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
 import { GRID_IDS } from './grid.ts';
+import { CloudsLayer } from './layers/clouds-layer.ts';
 import { CometsLayer } from './layers/comets-layer.ts';
 import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
 import { FaintStarsLayer } from './layers/faint-stars-layer.ts';
@@ -140,6 +141,7 @@ export class SkyEngine {
     this.addLayer(new SunLayer(this.uniforms));
     this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
     this.addLayer(new SkyGlowLayer(this.uniforms));
+    this.addLayer(new CloudsLayer(this.uniforms, this.invalidate));
     this.addLayer(new GroundLayer(this.uniforms));
     for (const id of GRID_IDS) this.addLayer(new GridLayer(id, this.uniforms));
   }

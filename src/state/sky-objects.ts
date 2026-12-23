@@ -6,7 +6,7 @@ import { type Loadable, useScene } from './scene.ts';
 export function runSkyObjects() {
   let active = true;
   const load = async <T>(key: 'catalog' | 'comets', request: Promise<T[]>) => {
-    const settle = (value: Loadable<T>) => active && useScene.setState({ [key]: value });
+    const settle = (value: Loadable<T[]>) => active && useScene.setState({ [key]: value });
     try {
       settle({ status: 'ready', items: await request });
     } catch (error) {

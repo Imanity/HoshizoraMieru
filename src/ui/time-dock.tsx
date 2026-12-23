@@ -8,6 +8,7 @@ import {
   timeZoneAt,
   toWallClock,
 } from '../core/time/zone.ts';
+import { totalCover, weatherAt } from '../core/weather/forecast.ts';
 import { setTime, useScene } from '../state/scene.ts';
 import { Icon } from './icons.tsx';
 import { Timeline } from './timeline.tsx';
@@ -38,6 +39,16 @@ export function TimeDock() {
       moonFraction: illuminatedFraction(computeBody('Moon', noon + DAY_MS / 2, site)),
     };
   }, [noon, place, elevationM]);
+
+  const forecast = useScene((s) => (s.layers.weather ? s.forecast.items : null));
+  const clouds = useMemo(
+    () =>
+      Array.from({ length: 25 }, (_, hour) => {
+        const weather = forecast && weatherAt(forecast, noon + (hour / 24) * DAY_MS);
+        return weather && totalCover(weather.cover);
+      }),
+    [forecast, noon],
+  );
 
   const wall = toWallClock(timeMs, timeZone);
   const change = (part: Partial<typeof wall>) => {
@@ -126,6 +137,7 @@ export function TimeDock() {
         timeMs={timeMs}
         timeZone={timeZone}
         {...night}
+        clouds={clouds}
         onChange={(next) => {
           if (rate !== 0) useScene.setState({ rate: 0 });
           setTime(next);
