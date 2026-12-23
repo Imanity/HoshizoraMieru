@@ -17,6 +17,7 @@ import {
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { CLOUD_OPTICAL_DEPTH } from '../core/weather/cloud-layers.ts';
 import { NOISE_SIZE } from '../core/weather/cloud-noise.ts';
+import { totalCover } from '../core/weather/forecast.ts';
 import type { FrameState } from './frame.ts';
 import { emptyTable, placeholder } from './layers/map-texture.ts';
 import atmosphere from './shaders/atmosphere.glsl?raw';
@@ -140,6 +141,11 @@ export const createSkyUniforms = () => ({
   haloStrengths: { value: Array.from({ length: MAX_HALOS }, () => new Vector3()) },
   haloCount: { value: 0 },
   skylight: { value: new Vector3() },
+  /** 被云遮住的天空的比例 */
+  cloudiness: { value: 0 },
+  /** 上下颠倒的天空及其尺寸，由 Mirror 写入 */
+  mirror: texture(),
+  mirrorSize: { value: new Vector2(1, 1) },
 });
 
 export type SkyUniforms = ReturnType<typeof createSkyUniforms>;
@@ -187,4 +193,5 @@ export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
   updateSkyConditions(uniforms, sky);
   uniforms.clearance.value.set(...frame.clearance);
   uniforms.skylight.value.set(...frame.lighting.skylight);
+  uniforms.cloudiness.value = frame.weather ? totalCover(frame.weather.cover) : 0;
 }

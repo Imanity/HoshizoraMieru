@@ -9,6 +9,7 @@ import { runSkyObjects } from './state/sky-objects.ts';
 import { runSnow } from './state/snow.ts';
 import { runTerrain } from './state/terrain.ts';
 import { syncUrl } from './state/url.ts';
+import { runWater } from './state/water.ts';
 import { runWeather } from './state/weather.ts';
 import { Hud } from './ui/hud.tsx';
 import { runShortcuts } from './ui/shortcuts.ts';
@@ -53,6 +54,7 @@ export function App() {
       runClock(),
       runTerrain(),
       runSnow(),
+      runWater(),
       runLightPollution(),
       runWeather(),
       runPreload(),

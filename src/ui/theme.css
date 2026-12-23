@@ -650,6 +650,39 @@ select {
   grid-template-columns: auto auto;
 }
 
+.tide-curve {
+  width: 100%;
+  overflow: visible;
+}
+
+.tide-curve polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.tide-curve line {
+  stroke: var(--ink-dim);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.tide-curve circle {
+  fill: var(--ink);
+}
+
+.tide-curve text {
+  fill: var(--ink);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+}
+
+.tide-curve .height {
+  fill: var(--ink-dim);
+}
+
 .text-button {
   padding: 0;
   color: var(--accent);

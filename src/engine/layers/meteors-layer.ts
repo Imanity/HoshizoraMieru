@@ -12,14 +12,12 @@ import { combine, cross, normalize, type Vec3 } from '../../core/math/vec3.ts';
 import type { Meteor } from '../../core/meteors/simulate.ts';
 import { TRAIL_SEGMENTS, trailOf } from '../../core/meteors/trail.ts';
 import { tintOf } from '../../core/photometry/units.ts';
+import { EYE_INTEGRATION_S } from '../../core/photometry/vision.ts';
 import type { MeteorAlignment } from '../../state/scene.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
 import fragmentShader from '../shaders/meteor.frag.glsl?raw';
 import vertexShader from '../shaders/meteor.vert.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
-
-/** 肉眼对亮度的积分时间，秒 */
-const EYE_INTEGRATION_S = 0.1;
 
 /**
  * 颜色为示意。高速流星的前段因氧原子的 557.7 nm 发射而发绿：1971 年分析的英仙座流星光谱中均有这条线；

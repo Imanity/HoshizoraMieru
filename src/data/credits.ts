@@ -33,6 +33,17 @@ export const SNOW_CREDIT = {
   statement: 'Contains modified Copernicus Sentinel data [2018–present].',
 };
 
+/** 显示潮位的地方都要注明 */
+export const TIDE_CREDIT = {
+  use: '潮汐',
+  name: 'Open-Meteo；E.U. Copernicus Marine Service，MeteoFrance SMOC',
+  url: 'https://open-meteo.com/en/docs/marine-weather-api',
+  terms: 'CC BY 4.0，须致谢',
+  changes: '由逐时的海面高度作调和分析，据此推算其他日期；不可用于航海',
+  statement:
+    'Generated using E.U. Copernicus Marine Service Information (https://doi.org/10.48670/moi-00017, https://doi.org/10.48670/moi-00016)',
+};
+
 /** 铺在地形上的影像 */
 const GROUND_IMAGERY_CREDIT = {
   use: '地表的颜色',
@@ -171,8 +182,9 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       },
       GROUND_IMAGERY_CREDIT,
       SNOW_CREDIT,
+      TIDE_CREDIT,
       {
-        use: '地图、山峰与地名',
+        use: '地图、山峰、水面与地名',
         name: '© OpenStreetMap 贡献者',
         url: 'https://www.openstreetmap.org/copyright',
         terms: 'ODbL 1.0',

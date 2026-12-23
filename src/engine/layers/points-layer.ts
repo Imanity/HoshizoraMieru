@@ -96,7 +96,7 @@ export abstract class PointsLayer implements SkyLayer {
   update(frame: FrameState) {
     const { uniforms } = this.object.material;
     updatePoints(this.object, this.weight(frame), frame);
-    const twinkling = this.twinkles && this.object.visible && frame.animateStars;
+    const twinkling = this.twinkles && this.object.visible && frame.animate;
     uniforms.twinkle.value = twinkling ? TWINKLE : 0;
     uniforms.seconds.value = (frame.now / 1000) % TWINKLE_PERIOD;
     return twinkling;

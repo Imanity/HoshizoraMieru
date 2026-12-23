@@ -11,6 +11,8 @@ const weather: ForecastReply = {
     cloud_cover_mid: [20, 20, 20, null],
     cloud_cover_high: [0, 0, 0, null],
     visibility: [10000, 20000, null, null],
+    wind_speed_10m: [4, 6, 6, null],
+    wind_direction_10m: [270, 270, 270, null],
     wind_speed_850hPa: [10, 10, 10, 10],
     wind_direction_850hPa: [270, 270, 270, 270],
     wind_speed_500hPa: [0, 0, 0, 0],
@@ -26,6 +28,9 @@ it('逐时数据之间线性插值，云随风移动', () => {
   expect(at?.cover[0]).toBeCloseTo(0.5);
   expect(at?.cover[1]).toBeCloseTo(0.2);
   expect(at?.visibilityM).toBeCloseTo(15000);
+  // 西风吹向东
+  expect(at?.wind?.[0]).toBeCloseTo(5);
+  expect(at?.wind?.[1]).toBeCloseTo(0);
   expect(at?.aerosolDepth).toBeCloseTo(0.2);
   // 西风 10 m/s 半小时向东吹 18 km；南风 20 m/s 向北吹 36 km
   expect(at?.drift[0][0]).toBeCloseTo(18);

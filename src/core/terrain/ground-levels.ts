@@ -37,6 +37,14 @@ export interface ElevationWindow extends MapWindow {
   elevations: Float32Array;
 }
 
+/** 某一级以机位为中心的窗口 */
+export function levelWindow(latitude: number, longitude: number, zoom: number): MapWindow {
+  const [left, top] = toPixel(latitude, longitude, zoom).map(
+    (center) => Math.round(center) - LEVEL_SIZE / 2,
+  );
+  return { zoom, left, top, size: LEVEL_SIZE };
+}
+
 /** 取出以机位为中心的一块高程；缺少瓦片处为 NaN。 */
 export function cutWindow(
   grid: ElevationGrid,
@@ -44,16 +52,11 @@ export function cutWindow(
   latitude: number,
   longitude: number,
 ): ElevationWindow {
-  const [left, top] = toPixel(latitude, longitude, zoom).map(
-    (center) => Math.round(center) - LEVEL_SIZE / 2,
-  );
+  const window = levelWindow(latitude, longitude, zoom);
   return {
-    zoom,
-    left,
-    top,
-    size: LEVEL_SIZE,
+    ...window,
     spacingM: metersPerPixel(latitude, zoom),
-    elevations: grid.cut(left, top, LEVEL_SIZE),
+    elevations: grid.cut(window.left, window.top, LEVEL_SIZE),
   };
 }
 

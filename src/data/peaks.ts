@@ -1,31 +1,16 @@
-import { VectorTile, type VectorTileFeature } from '@mapbox/vector-tile';
-import { PbfReader } from 'pbf';
+import type { VectorTile, VectorTileFeature } from '@mapbox/vector-tile';
 import { RAD } from '../core/math/vec3.ts';
 import type { Peak } from '../core/terrain/elevation-grid.ts';
 import { metersPerPixel, TERRAIN_TILE_SIZE, toPixel } from '../core/terrain/mercator.ts';
-import { keptFirst } from './place-cache.ts';
+import { loadVectorTile } from './vector-tiles.ts';
 
-const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
-const TIMEOUT_MS = 8_000;
 /** 10 级收录方圆约 30 km 以上的主要山峰，12 级补全近处的次要山峰 */
 const ZOOMS = [10, 12];
 /** 图层中还有垭口、山脊等，海拔不代表峰顶 */
 const SUMMIT_CLASSES = ['peak', 'volcano'];
 
-async function request(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`${response.status} ${url}`);
-  return response;
-}
-
-/** 瓦片地址随数据每周更新，须先查询 */
-async function findTemplate() {
-  const { tiles } = (await (await request(TILEJSON_URL)).json()) as { tiles: string[] };
-  return tiles[0];
-}
-
-function parseTile(buffer: ArrayBuffer, zoom: number, x: number, y: number): Peak[] {
-  const layer = new VectorTile(new PbfReader(buffer)).layers.mountain_peak;
+function parseTile(tile: VectorTile, zoom: number, x: number, y: number): Peak[] {
+  const layer = tile.layers.mountain_peak;
   if (!layer) return [];
   return Array.from({ length: layer.length }, (_, i) => layer.feature(i))
     .filter(isSummit)
@@ -53,20 +38,8 @@ export async function loadPeaks(
   marginM: number,
   keepIn?: string,
 ): Promise<Peak[]> {
-  let template: Promise<string> | undefined;
-  const loadTile = async (zoom: number, x: number, y: number) => {
-    const download = async () => {
-      template ??= findTemplate();
-      const url = (await template)
-        .replace('{z}', String(zoom))
-        .replace('{x}', String(x))
-        .replace('{y}', String(y));
-      return request(url);
-    };
-    // 以不含版本的地址留存，数据更新后仍找得到
-    const tile = await keptFirst(`${TILEJSON_URL}/${zoom}/${x}/${y}`, download, keepIn);
-    return parseTile(await tile.arrayBuffer(), zoom, x, y);
-  };
+  const loadTile = async (zoom: number, x: number, y: number) =>
+    parseTile(await loadVectorTile(zoom, x, y, keepIn), zoom, x, y);
   const jobs = ZOOMS.flatMap((zoom) => {
     const count = 2 ** zoom;
     const margin = marginM / metersPerPixel(latitude, zoom);

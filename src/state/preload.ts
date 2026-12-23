@@ -1,5 +1,6 @@
 import { loadSnow } from '../data/snow.ts';
 import { preloadTerrain } from '../data/terrain.ts';
+import { loadWater } from '../data/water.ts';
 import { NEARBY_M, type Place, reportDownload, type SceneState, useScene } from './scene.ts';
 import { isSnowSettled, snowPeriodAt } from './snow.ts';
 
@@ -49,7 +50,7 @@ async function completeSnow(signal: AbortSignal, onProgress: (fraction: number) 
     useScene.setState({ snow: { status: 'ready', items } });
 }
 
-/** 空闲时下载四周的地形与积雪，此后在附近移动不必等待。返回停止函数。 */
+/** 空闲时下载四周的地形、水面与积雪，此后在附近移动不必等待。返回停止函数。 */
 export function runPreload() {
   let controller = new AbortController();
   let waiting = 0;
@@ -72,7 +73,9 @@ export function runPreload() {
     try {
       const around = { ...place, marginM: NEARBY_M };
       await preloadTerrain(around, signal, (fraction) => report(fraction / 2));
-      await completeSnow(signal, (fraction) => report(0.5 + 0.5 * fraction));
+      // 结果不用，只为把瓦片留在浏览器的缓存中
+      await loadWater(around, signal, (fraction) => report(0.5 + 0.1 * fraction));
+      await completeSnow(signal, (fraction) => report(0.6 + 0.4 * fraction));
     } catch (error) {
       if (signal.aborted) return;
       console.warn('四周的内容未能预载，移动时再下载', error);

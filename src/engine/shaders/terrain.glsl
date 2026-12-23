@@ -116,7 +116,9 @@ float sightHeight(float altitude, float range) {
 vec2 rangeBounds(vec2 cell) {
   ivec2 size = textureSize(bounds, 0);
   ivec2 texel = ivec2(cell * vec2(size));
-  return NEAREST_M * exp(texelFetch(bounds, ivec2(texel.x % size.x, texel.y), 0).rg * LOG_RANGE);
+  // 抗锯齿时，边缘像素的中心可能在网格之外，插值所得的位置也会越界
+  ivec2 inside = ivec2(texel.x % size.x, clamp(texel.y, 0, size.y - 1));
+  return NEAREST_M * exp(texelFetch(bounds, inside, 0).rg * LOG_RANGE);
 }
 
 /** 视线落在何处 */
@@ -158,6 +160,13 @@ float crossing(vec2 heading, float altitude, vec2 above, vec2 below) {
     else below = middle;
   }
   return range;
+}
+
+/** 视线到达高度为 level 的水面处的距离；水面随地球弯曲，看不到水面时取视线离它最近处 */
+float planeRange(float altitude, float level) {
+  float slope = tan(altitude);
+  float inside = slope * slope + 4.0 * CURVE * level;
+  return inside > 0.0 && slope < 0.0 ? 2.0 * level / (slope - sqrt(inside)) : max(0.0, -slope) / (2.0 * CURVE);
 }
 
 /** 求视线与地面的交点；pixel 为像素的视角 */
@@ -223,6 +232,8 @@ struct Beam {
   /** 起点在地图上的位置，以及每前进一米的变化 */
   vec2 start;
   vec2 rate;
+  /** 前进每米须看多远处的级别：光束越走越宽，不必看得太细 */
+  float widening;
 };
 
 /** 光线前进 t 米处：离地面的高度所张的角度，以及自身的海拔（相对眼睛） */
@@ -230,17 +241,21 @@ vec2 beamAt(Beam beam, float t) {
   vec3 point = beam.origin + beam.direction * t;
   float along = dot(point.xy, point.xy);
   float level = point.z + along * CURVE;
-  // 投下影子的山越远，半影越宽，用较粗的一级即可
-  float ground = coarseHeight(beam.start + beam.rate * t, max(sqrt(along), 4.0 * t));
+  float ground = coarseHeight(beam.start + beam.rate * t, max(sqrt(along), beam.widening * t));
   return vec2((level - ground) / t, level);
+}
+
+Beam beamFrom(vec2 offset, float height, vec3 direction, float widening) {
+  // 沿光线逐点换算太慢，取割线近似：60 km 外的误差仍不到所用高程的一格
+  vec2 start = mercatorOffset(offset);
+  vec2 rate = (mercatorOffset(offset + direction.xy * SECANT_M) - start) / SECANT_M;
+  return Beam(vec3(offset, height - dot(offset, offset) * CURVE), direction, start, rate, widening);
 }
 
 /** 从地面点望向光源，光源圆面露出的比例；radius 为圆面的角半径 */
 float sunlit(vec2 offset, float height, vec3 toLight, float radius) {
-  // 沿光线逐点换算太慢，取割线近似：60 km 外的误差仍不到所用高程的一格
-  vec2 start = mercatorOffset(offset);
-  vec2 rate = (mercatorOffset(offset + toLight.xy * SECANT_M) - start) / SECANT_M;
-  Beam beam = Beam(vec3(offset, height - dot(offset, offset) * CURVE), toLight, start, rate);
+  // 投下影子的山越远，半影越宽，用较粗的一级即可
+  Beam beam = beamFrom(offset, height, toLight, 4.0);
   float first = 1.5 * spacingAt(length(offset));
   float clear = 1.0;
   float closest = first;

@@ -35,6 +35,10 @@ export function formatDates(fromMs: number, toMs: number) {
 export const formatElevation = (elevationM: number) =>
   `${(Math.round(elevationM / 50) * 50).toLocaleString('zh-CN')} m`;
 
+/** 潮位，相对平均海面，例如 +1.2 m */
+export const formatHeight = (heightM: number) =>
+  `${heightM < 0 ? '−' : '+'}${Math.abs(heightM).toFixed(1)} m`;
+
 export const formatPercent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /** 粗略的范围，保留两位有效数字，例如 120–300；上下限相同时只写一个数 */

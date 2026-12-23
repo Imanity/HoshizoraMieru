@@ -5,7 +5,11 @@ import { SavedItem } from './controls.tsx';
 import { formatMoment, formatPercent } from './format.ts';
 import { useOnline } from './online.ts';
 
-const SCENERY: Record<SavedScenery, string> = { imagery: '地表影像', snow: '积雪' };
+const SCENERY: Record<SavedScenery, string> = {
+  imagery: '地表影像',
+  snow: '积雪',
+  water: '水面与潮汐',
+};
 
 /** iOS 的 Safari 特有的属性：从主屏幕打开时为 true */
 const isSafariTab = 'standalone' in navigator && navigator.standalone === false;

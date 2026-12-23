@@ -186,6 +186,20 @@ export function visitGround(
   }
 }
 
+/** 最下一行只记录 NEAREST_M 处；由此到脚下还有这些地方可能被看见，以占该距离的比例表示 */
+const FOREGROUND = [0.1, 0.4, 1];
+
+/** 浮雕某个像素对应的地面点；最下一行对应由脚下到 NEAREST_M 之间的几处 */
+export function groundPointsAt(
+  { azimuthCount, relief }: Skyline,
+  viewpoint: Pick<Viewpoint, 'latitude' | 'longitude'>,
+  index: number,
+) {
+  const track = groundTrack(viewpoint, (2 * Math.PI * (index % azimuthCount)) / azimuthCount);
+  const distanceM = decodeDistance(relief[index]);
+  return (index < azimuthCount ? FOREGROUND : [1]).map((share) => track(share * distanceM));
+}
+
 /** 无高程数据时的平地。 */
 export const flatSkyline = (elevationM: number, eyeHeightM: number) =>
   computeSkyline(

@@ -13,7 +13,7 @@ import {
   UnsignedByteType,
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
-import { LEVEL_SIZE } from '../../core/terrain/ground-levels.ts';
+import { LEVEL_SIZE, LEVELS } from '../../core/terrain/ground-levels.ts';
 import { RELIEF_ROWS, type Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
@@ -21,6 +21,7 @@ import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
 import scattering from '../shaders/scattering.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
+import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture, stackTexture } from './array-texture.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
@@ -33,6 +34,7 @@ import {
   setSkyline,
   TERRAIN_DEFINES,
 } from './terrain-uniforms.ts';
+import { createWaterUniforms, setSeaLevel, setWaves, WATER_DEFINES } from './water-uniforms.ts';
 
 /** 脚下到最近地面、最近地面到天际线各自的细分数，使网格贴合球面 */
 const FOOT_ROWS = 14;
@@ -81,17 +83,26 @@ function createDetailTexture() {
   return texture;
 }
 
-const createSnowTexture = (cover: Uint8Array[]) =>
-  stackTexture(cover, LEVEL_SIZE, RedFormat, UnsignedByteType);
+const NO_COVER = Array.from({ length: LEVELS }, () => new Uint8Array(LEVEL_SIZE ** 2));
 
-/** 真实地形：网格只给出天际线以下的范围，坡面、积雪、光影与空气透视都由着色器逐像素求得。 */
+/** 积雪与水面合为一个纹理：WebGL 只保证 16 个纹理可用 */
+const createCoverTexture = (snow: FrameState['snow'], water: FrameState['water']) =>
+  stackTexture(
+    [...(snow?.cover ?? NO_COVER), ...(water?.cover ?? [])],
+    LEVEL_SIZE,
+    RedFormat,
+    UnsignedByteType,
+  );
+
+/** 真实地形：网格只给出天际线以下的范围，坡面、积雪、水面、光影与空气透视都由着色器逐像素求得。 */
 export class GroundLayer implements SkyLayer {
   readonly pass = 'celestial';
   readonly object: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly uniforms = {
     ...createTerrainUniforms(),
     ...createImageryUniforms(),
-    snow: { value: null as ReturnType<typeof createSnowTexture> | null },
+    ...createWaterUniforms(),
+    covers: { value: null as ReturnType<typeof createCoverTexture> | null },
     snowCenters: createCenters(),
     snowKnown: { value: false },
     surveyed: { value: false },
@@ -102,6 +113,7 @@ export class GroundLayer implements SkyLayer {
   /** 现有地形所属的机位；移动后，新地形就绪前仍是原来的 */
   private home: FrameState['site'] | null = null;
   private snow: FrameState['snow'] = null;
+  private water: FrameState['water'] = null;
   private imagery: ImageryAtlas | null = null;
 
   constructor(
@@ -111,11 +123,16 @@ export class GroundLayer implements SkyLayer {
   ) {
     const material = new ShaderMaterial({
       glslVersion: GLSL3,
-      defines: { ...TERRAIN_DEFINES, ...IMAGERY_DEFINES },
+      defines: { ...TERRAIN_DEFINES, ...IMAGERY_DEFINES, ...WATER_DEFINES },
       vertexShader,
-      fragmentShader: [GLSL.skyBrightness, scattering, GLSL.view, terrain, fragmentShader].join(
-        '\n',
-      ),
+      fragmentShader: [
+        GLSL.skyBrightness,
+        scattering,
+        GLSL.view,
+        terrain,
+        water,
+        fragmentShader,
+      ].join('\n'),
       uniforms: { ...shared, ...this.uniforms },
       side: DoubleSide,
       transparent: true, // 与其他图层一起按 renderOrder 排序
@@ -127,7 +144,8 @@ export class GroundLayer implements SkyLayer {
     this.object.renderOrder = RENDER_ORDER.ground;
   }
 
-  update({ skyline, snow, layers, ground, site }: FrameState) {
+  update(frame: FrameState) {
+    const { skyline, snow, water, layers, ground, site } = frame;
     const { uniforms } = this;
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
@@ -147,21 +165,30 @@ export class GroundLayer implements SkyLayer {
       former?.dispose();
       if (!ground) report(null);
       if (snow) setCenters(uniforms.snowCenters, snow.windows, site);
+      if (water) setCenters(uniforms.waterCenters, water.windows, site);
     }
-    if (snow !== this.snow) {
+    if (snow !== this.snow || water !== this.water) {
       this.snow = snow;
+      this.water = water;
       uniforms.snowKnown.value = snow !== null;
-      replaceTexture(uniforms.snow, snow && createSnowTexture(snow.cover));
+      uniforms.waterKnown.value = water !== null;
+      replaceTexture(uniforms.covers, snow || water ? createCoverTexture(snow, water) : null);
       if (snow && this.home) setCenters(uniforms.snowCenters, snow.windows, this.home);
+      if (water && this.home) setCenters(uniforms.waterCenters, water.windows, this.home);
     }
-    return false;
+    if (!water || !ground) return false;
+    // 着色器遇水就画，因此无论 waterInView 如何都要写入
+    setSeaLevel(uniforms, frame.tideM, ground.levels[0].eyeElevationM);
+    setWaves(uniforms, frame);
+    return layers.ground && frame.waterInView && frame.animate;
   }
 
   dispose() {
     this.object.geometry.dispose();
     this.object.material.dispose();
     this.imagery?.dispose();
-    this.uniforms.snow.value?.dispose();
+    this.uniforms.covers.value?.dispose();
+    this.uniforms.roughSurface.value.dispose();
     this.uniforms.detail.value.dispose();
     disposeTerrain(this.uniforms);
   }

@@ -10,6 +10,8 @@ import { forgetPlace, forgetUnfinished, KEPT_MARGIN_M, keepPlace } from '../data
 import { retry } from '../data/retry.ts';
 import { loadSnow } from '../data/snow.ts';
 import { loadTerrain } from '../data/terrain.ts';
+import { loadTide } from '../data/tide.ts';
+import { loadWater } from '../data/water.ts';
 import { loadForecast } from '../data/weather.ts';
 import {
   type OfflineState,
@@ -20,6 +22,7 @@ import {
 } from './scene.ts';
 import { isSnowSettled } from './snow.ts';
 import { isRecord, recall, remember } from './storage.ts';
+import { nearbySea } from './water.ts';
 
 const KEY = 'hoshizora:places';
 /** 一个机位的地形、山峰与天气；实测平原 4–8 MB，山区 12–14 MB，按山区计 */
@@ -28,7 +31,9 @@ const PLACE_BYTES = 14e6;
 const SNOW_BYTES = 3e6;
 /** 地表影像，实测 0.4–2 MB */
 const IMAGERY_BYTES = 2e6;
-const SCENERY_BYTES = PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES;
+/** 水面的地图瓦片与一年的潮位 */
+const WATER_BYTES = 2e6;
+const SCENERY_BYTES = PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES + WATER_BYTES;
 /** 1 Mbps 下也能下完 */
 const SAVE_TIMEOUT_MS = 300_000;
 /** 约 6 米，大于网址中坐标的舍入误差 */
@@ -99,7 +104,7 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
-  // 积雪与地表影像来自第三方的公益服务，不因它们停用而让出行前无法保存
+  // 积雪、地表影像与水面来自第三方的公益服务，不因它们停用而让出行前无法保存
   const missing: SavedPlace['missing'] = [];
   const attempt = async (item: SavedScenery, load: () => Promise<unknown>) => {
     try {
@@ -127,6 +132,12 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
       return loadImagery({ tiles, keepIn }, () => {}, signal);
     });
     report(appBytes + PLACE_BYTES + IMAGERY_BYTES);
+    await attempt('water', async () => {
+      const water = await loadWater({ ...place, marginM: KEPT_MARGIN_M, keepIn }, signal);
+      const sea = nearbySea(water, place);
+      if (sea) await loadTide(place, sea, signal, keepIn);
+    });
+    report(appBytes + PLACE_BYTES + IMAGERY_BYTES + WATER_BYTES);
     await attempt('snow', async () => {
       await untilSnowSettles(signal);
       await loadSnow({ ...place, ...terrain, period: { kind: 'latest' }, keepIn }, signal);

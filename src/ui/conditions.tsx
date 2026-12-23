@@ -10,14 +10,16 @@ import { formatMoment, formatPercent } from './format.ts';
 import { LayerSwitch } from './layer-switch.tsx';
 import { MeteorReport } from './meteors.tsx';
 import { SnowReport } from './snow-report.tsx';
+import { WaterReport } from './water-report.tsx';
 
 /** 可手动指定的天顶亮度：由市中心到没有光污染 */
 const SKY_QUALITY = { min: 16, max: 22, step: 0.05 };
 
-/** 现场条件：光污染、积雪、天气与流星雨 */
+/** 现场条件：光污染、积雪、水面、天气与流星雨 */
 export function Conditions() {
   const lightPollution = useScene((s) => s.layers.lightPollution);
   const snow = useScene((s) => s.layers.snow);
+  const water = useScene((s) => s.layers.water);
   const weather = useScene((s) => s.layers.weather);
   const meteors = useScene((s) => s.layers.meteors);
   return (
@@ -28,6 +30,12 @@ export function Conditions() {
       {snow && (
         <div className="condition">
           <SnowReport />
+        </div>
+      )}
+      <LayerSwitch id="water" label="水面" />
+      {water && (
+        <div className="condition">
+          <WaterReport />
         </div>
       )}
       <LayerSwitch id="weather" label="天气" />

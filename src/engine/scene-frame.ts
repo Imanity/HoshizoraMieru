@@ -1,11 +1,11 @@
 import { type Comet, cometState } from '../core/astro/comet.ts';
-import { toHorizontal } from '../core/astro/horizontal.ts';
+import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { angleBetween, combine, normalize, RAD } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
 import { cameraView } from '../core/optics/camera.ts';
-import type { ViewFrame } from '../core/optics/projection.ts';
+import { ndcToDirection, type ViewFrame } from '../core/optics/projection.ts';
 import { fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
 import {
   autoExposure,
@@ -23,18 +23,24 @@ import {
   type SkyState,
   skyStateAt,
 } from '../core/photometry/sky-state.ts';
+import { EYE_INTEGRATION_S } from '../core/photometry/vision.ts';
 import {
   flatSkyline,
   groundIndexAt,
+  groundPointsAt,
   type Skyline,
   skylineAltitude,
 } from '../core/terrain/skyline.ts';
+import { tideAt } from '../core/water/tide.ts';
+import { waterCoverAt } from '../core/water/water-cover.ts';
 import type { Weather } from '../core/weather/forecast.ts';
+import type { Water } from '../data/water.ts';
 import { skyglowOf } from '../state/light-pollution.ts';
 import { cameraOf } from '../state/meteor-plan.ts';
 import { meteorStackOf } from '../state/meteors.ts';
 import { isMovable, shotsOf } from '../state/plan.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
+import { windOf } from '../state/water.ts';
 import { weatherOf } from '../state/weather.ts';
 import type { FrameComet, FrameState, Shots } from './frame.ts';
 import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
@@ -160,23 +166,31 @@ function brightestFacing({ apparent }: SkyBody, { forward, fov }: ViewFrame) {
   return Math.max(0, Math.sin(Math.min(Math.PI / 2, altitude + facing * STEEPEST_SNOW)));
 }
 
-/** 数雪所占比例时查看的格点数 */
-const SNOW_GRID = { columns: 16, rows: 9 };
+/** 数画面中的雪与水时查看的格点数 */
+const GRID = { columns: 16, rows: 9 };
+
+/** 画面中均匀分布的若干点所对的地面，以浮雕中的像素序号表示；看到天空处为 null */
+function groundInView(view: ViewFrame, skyline: Skyline) {
+  const { columns, rows } = GRID;
+  return Array.from({ length: columns * rows }, (_, i) => {
+    const x = (((i % columns) + 0.5) / columns) * 2 - 1;
+    const y = ((Math.floor(i / columns) + 0.5) / rows) * 2 - 1;
+    const direction = ndcToDirection(x, y, view);
+    return groundIndexAt(skyline, ...toHorizontal(direction));
+  });
+}
 
 /** 雪占画面的比例 */
-function snowShare({ forward, right, up, fov }: ViewFrame, skyline: Skyline, snow: Uint8Array) {
-  const { columns, rows } = SNOW_GRID;
-  const aspect = columns / rows;
-  let sum = 0;
-  for (let i = 0; i < columns * rows; i++) {
-    const x = (((i % columns) + 0.5) / columns - 0.5) * aspect * fov;
-    const y = ((Math.floor(i / columns) + 0.5) / rows - 0.5) * fov;
-    const direction = normalize(combine([1, forward], [x, right], [y, up]));
-    const ground = groundIndexAt(skyline, ...toHorizontal(direction));
-    if (ground !== null) sum += snow[ground] / 255;
-  }
-  return sum / (columns * rows);
-}
+const snowShare = (ground: (number | null)[], snow: Uint8Array) =>
+  ground.reduce<number>((sum, i) => sum + (i === null ? 0 : snow[i] / 255), 0) / ground.length;
+
+/** 画面中看得见水面；太小的可能漏掉，只是没有星空的倒影与波动 */
+const showsWater = (ground: (number | null)[], skyline: Skyline, site: Site, water: Water) =>
+  ground.some(
+    (i) =>
+      i !== null &&
+      groundPointsAt(skyline, site, i).some((point) => waterCoverAt(water, ...point) > 0),
+  );
 
 /** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
 function clearance({ apparent, angularRadius }: SkyBody, skyline: Skyline) {
@@ -195,6 +209,12 @@ const exposureOf = (
     ? cameraExposure(cameraSettings)
     : protectHighlights(autoExposure(luminance, viewing === 'eye'), snow.luminance, snow.share) *
       2 ** exposureEv;
+
+/** 拍水面的快门。自动曝光时，按所设的光圈与感光度换算出画面所需的，但不长于所设的 */
+const waterShutter = ({ viewing, cameraSettings }: SceneState, exposure: number) =>
+  viewing === 'eye'
+    ? EYE_INTEGRATION_S
+    : cameraSettings.shutterS * Math.min(1, exposure / cameraExposure(cameraSettings));
 
 /** 飞行目的地的视线；取景器中视场不变 */
 const goalOf = (current: Viewpoint, destination: SkyPointing, size: Size) =>
@@ -233,13 +253,16 @@ export function createFrameBuilder() {
     const view = viewFrom(viewpoint, canvas);
     const skyline = terrain.skyline ?? PLAIN;
     const snow = layers.snow ? state.snow.items : null;
+    const water = layers.water && terrain.ground ? state.water.items : null;
+    const inView = snow || water ? groundInView(view, skyline) : [];
     const luminance = meter(sky, view, skyline, snow?.relief ?? null);
     const { sunlight, moonlight } = sky.lighting;
     const brighter = sunlight[1] > moonlight[1] ? sky.bodies.Sun : sky.bodies.Moon;
     const snowfield = {
       luminance: groundLuminance(sky.lighting, 1, brightestFacing(brighter, view)),
-      share: snow ? snowShare(view, skyline, snow.relief) : 0,
+      share: snow ? snowShare(inView, snow.relief) : 0,
     };
+    const exposure = exposureOf(state, luminance, snowfield);
     const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
     return {
       ...sky,
@@ -252,13 +275,18 @@ export function createFrameBuilder() {
       skyline,
       ground: terrain.ground,
       snow,
+      water,
+      waterInView: water !== null && showsWater(inView, skyline, site, water),
+      wind: windOf(state),
+      tideM: state.tide.items ? tideAt(state.tide.items, timeMs) : 0,
+      waterShutterS: waterShutter(state, exposure),
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,
       cameraBody,
-      exposure: exposureOf(state, luminance, snowfield),
+      exposure,
       shutterS: state.cameraSettings.shutterS,
       whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
-      animateStars: viewing === 'eye' && !reducedMotion.matches,
+      animate: viewing === 'eye' && !reducedMotion.matches,
       layers,
       comets: layers.comets
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)

@@ -17,7 +17,9 @@ import type { Catch } from '../core/planner/composition.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import type { Snow } from '../data/snow.ts';
+import type { Water } from '../data/water.ts';
 import type { LayerId, MeteorAlignment, TerrainState, Viewing } from '../state/scene.ts';
+import type { Wind } from '../state/water.ts';
 
 export interface FrameComet extends CometState {
   comet: Comet;
@@ -94,6 +96,16 @@ export interface FrameState {
   ground: TerrainState['ground'];
   /** 不显示积雪，或没有可用的影像时为 null */
   snow: Snow | null;
+  /** 不显示水面，或未能载入时为 null */
+  water: Water | null;
+  /** 画面中看得见水面 */
+  waterInView: boolean;
+  /** 吹起波浪的风 */
+  wind: Wind;
+  /** 潮位，相对平均海面，米；离海很远时为 0 */
+  tideM: number;
+  /** 拍摄水面的快门时间；波浪在此期间移动而变得平滑 */
+  waterShutterS: number;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];
   viewing: Viewing;
@@ -104,8 +116,8 @@ export interface FrameState {
   shutterS: number;
   /** 各通道的白平衡增益 */
   whiteBalance: Vec3;
-  /** 是否播放星点闪烁：仅肉眼模式，且系统未要求减少动态效果 */
-  animateStars: boolean;
+  /** 是否播放星点闪烁与水波：仅肉眼模式，且系统未要求减少动态效果 */
+  animate: boolean;
   layers: Record<LayerId, boolean>;
   /** 场景时间，UTC 毫秒 */
   timeMs: number;

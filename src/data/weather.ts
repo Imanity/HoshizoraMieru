@@ -6,6 +6,7 @@ import {
   type Forecast,
   type ForecastReply,
   parseForecast,
+  SURFACE_WIND_FIELDS,
   WIND_LEVELS,
 } from '../core/weather/forecast.ts';
 import { latestFirst, loadedAtMs } from './place-cache.ts';
@@ -52,7 +53,7 @@ export async function loadForecast(
       FORECAST,
       point,
       {
-        hourly: [...COVER_FIELDS, 'visibility', ...wind].join(),
+        hourly: [...COVER_FIELDS, 'visibility', ...SURFACE_WIND_FIELDS, ...wind].join(),
         wind_speed_unit: 'ms',
         past_days: '2',
         forecast_days: '16',

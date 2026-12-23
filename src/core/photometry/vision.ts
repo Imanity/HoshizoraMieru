@@ -12,3 +12,6 @@ export function thresholdIlluminance(background: number) {
   const [r1, r2] = background < 7.08e-2 ? [6.505e-4, -8.461e-4] : [1.772e-4, 7.167e-5];
   return FIELD_FACTOR * (r1 * background ** 0.25 + r2 * background ** 0.5) ** 2;
 }
+
+/** 眼睛累积光线的时间，秒；更快的变化看上去连成一片 */
+export const EYE_INTEGRATION_S = 0.1;

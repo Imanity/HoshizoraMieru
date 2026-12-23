@@ -1,19 +1,19 @@
 uniform vec3 haze;
 uniform vec2 clearance;
-/** 天光在水平面上的照度，lx */
-uniform vec3 skylight;
 /** 日、月在大气外的照度，lx，以及穿过云层后剩余的比例 */
 uniform vec2 beamIlluminance;
 uniform vec2 beamPassed;
 uniform float siteAltitude;
-uniform float pixelAngle;
 uniform vec2 viewport;
 /** 有没有真实地形；没有时画成平地 */
 uniform bool surveyed;
-/** 被雪覆盖的比例，每格与同一级地形一样大；移动机位后会错开，因此另有机位在其中的位置 */
-uniform sampler2DArray snow;
+/** 前 LEVELS 层为被雪覆盖的比例，其后为被水覆盖的比例，合为一个纹理以免超出数量限制。
+ * 每格与同一级地形一样大；移动机位后会错开，因此各有机位在其中的位置 */
+uniform sampler2DArray covers;
 uniform vec2 snowCenters[LEVELS];
 uniform bool snowKnown;
+uniform vec2 waterCenters[LEVELS];
+uniform bool waterKnown;
 /** 卫星影像的瓦片，以及各处用哪一块的索引：层号、比所查的级别粗几级 */
 uniform sampler2DArray imagery;
 uniform highp usampler2DArray imageryIndex;
@@ -30,8 +30,6 @@ in vec2 cell;
 out vec4 color;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-/** 日月的角半径都约为 16′ */
-const float DISC_RADIUS = 0.00465;
 
 /** 岩石、土壤与植被的典型反照率，没有影像时使用 */
 const vec3 GROUND_ALBEDO = vec3(0.155, 0.15, 0.135);
@@ -60,26 +58,47 @@ const float EDGE_BY_DETAIL = 0.3;
 const vec2 STEEP = vec2(0.77, 0.5);
 const float EDGE_BY_STEEPNESS = 0.4;
 
+/** 水体自身的颜色取自影像，范围取大一些，不把船只与波光也当作水色，米 */
+const float WATER_COLOR_M = 60.0;
+/** 影像中的水面已含少许天空的反光，扣除后才是水体自身的 */
+const float SURFACE_GLARE = 0.01;
+
 /** 相邻像素的落点在地面上的间隔，米：向右、向上各一个像素 */
 struct Footprint {
   vec2 across;
   vec2 along;
 };
 
+/** 某块瓦片中 within（0–1）处的反射率，第四通道为 1；没有影像处为 0 */
+vec4 tileColor(ivec2 whole, vec2 within, int zoom, Footprint footprint) {
+  if (any(lessThan(whole, ivec2(0))) || any(greaterThanEqual(whole, ivec2(INDEX_SIZE)))) return vec4(0.0);
+  uvec2 entry = texelFetch(imageryIndex, ivec3(whole, zoom), 0).rg;
+  if (entry.r == NO_TILE) return vec4(0.0);
+  int up = int(entry.g);
+  vec2 uv = (vec2((imageryOrigins[zoom] + whole) & ((1 << up) - 1)) + within) * exp2(-float(up));
+  float size = imagerySpacing * IMAGERY_TILE_SIZE * exp2(float(zoom + up));
+  vec3 shown = textureGrad(imagery, vec3(uv, float(entry.r)), footprint.across / size, footprint.along / size).rgb;
+  float icy = smoothstep(SATURATED.x, SATURATED.y, min(shown.r, min(shown.g, shown.b)));
+  return vec4(mix(shown * REFLECTANCE_RANGE, SNOW_ALBEDO, icy), 1.0);
+}
+
 /** 影像的反射率，第四通道为 1；没有影像处为 0 */
 vec4 imageryAt(vec2 mercator, float range, Footprint footprint) {
   int zoom = clamp(int(floor(log2(range * imageryAngle / imagerySpacing))), 0, IMAGERY_ZOOMS - 1);
   vec2 tile = imageryHomes[zoom] + mercator * vec2(1.0, -1.0) * IMAGERY_TILES_PER_RADIAN * exp2(-float(zoom));
   ivec2 whole = ivec2(floor(tile));
-  if (any(lessThan(whole, ivec2(0))) || any(greaterThanEqual(whole, ivec2(INDEX_SIZE)))) return vec4(0.0);
-  uvec2 entry = texelFetch(imageryIndex, ivec3(whole, zoom), 0).rg;
-  if (entry.r == NO_TILE) return vec4(0.0);
-  int up = int(entry.g);
-  vec2 uv = (vec2((imageryOrigins[zoom] + whole) & ((1 << up) - 1)) + fract(tile)) * exp2(-float(up));
-  float size = imagerySpacing * IMAGERY_TILE_SIZE * exp2(float(zoom + up));
-  vec3 shown = textureGrad(imagery, vec3(uv, float(entry.r)), footprint.across / size, footprint.along / size).rgb;
-  float icy = smoothstep(SATURATED.x, SATURATED.y, min(shown.r, min(shown.g, shown.b)));
-  return vec4(mix(shown * REFLECTANCE_RANGE, SNOW_ALBEDO, icy), 1.0);
+  vec2 within = fract(tile);
+  vec4 here = tileColor(whole, within, zoom, footprint);
+
+  // 显卡不在两块瓦片之间插值，离边缘不到半个像素时由相邻的一块补上，否则近看有一道接缝
+  vec2 toEdge = 0.5 - abs(within - 0.5);
+  vec2 nearer = toEdge.x < toEdge.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  float width = min(length(footprint.across), length(footprint.along)) / (imagerySpacing * exp2(float(zoom)));
+  float beyond = 0.5 - dot(toEdge, nearer) * IMAGERY_TILE_SIZE / max(1.0, width);
+  if (beyond <= 0.0) return here;
+  vec2 toward = nearer * sign(within - 0.5);
+  vec4 next = tileColor(whole + ivec2(toward), mix(within, 0.5 - 0.5 * toward, nearer), zoom, footprint);
+  return mix(here, next, beyond * next.a);
 }
 
 /** 比影像与高程更细的起伏：红、绿为坡度，蓝为深浅，均为 −1 到 1。远处自然趋于 0 */
@@ -106,17 +125,21 @@ vec3 decodeSigned(vec3 code) {
   return code * (255.0 / 127.0) - (128.0 / 127.0);
 }
 
-/** 日或月直射到坡面的照度 */
-vec3 beamOn(vec3 normal, vec3 direction, float illuminance, vec2 offset, float height) {
-  float facing = dot(normal, direction);
+/** 日或月到达某处的直射光，以垂直于光线的照度计；radius 为影子边缘过渡的角度 */
+vec3 beamTo(vec3 direction, float illuminance, vec2 offset, float height, float radius) {
   // 白天的月光可以忽略，不必计算投影
-  if (facing <= 0.0 || illuminance < 1e-3 * skylight.g) return vec3(0.0);
+  if (illuminance < 1e-3 * skylight.g) return vec3(0.0);
   // 高处的空气稀薄，地平线也更低：日出前、日落后山顶仍被照亮
   vec3 up = normalize(vec3(offset / EARTH_RADIUS_M, 1.0));
   vec3 light = max(vec3(0.0), directLight(EARTH + siteAltitude + height / 1000.0, dot(up, direction)) * TO_SRGB);
   if (light.r <= 0.0) return vec3(0.0);
-  float lit = surveyed ? sunlit(offset, height, direction, DISC_RADIUS) : 1.0;
-  return light * illuminance * facing * lit;
+  return light * illuminance * (surveyed ? sunlit(offset, height, direction, radius) : 1.0);
+}
+
+/** 日或月直射到坡面的照度 */
+vec3 beamOn(vec3 normal, vec3 direction, float illuminance, vec2 offset, float height, float radius) {
+  float facing = dot(normal, direction);
+  return facing > 0.0 ? facing * beamTo(direction, illuminance, offset, height, radius) : vec3(0.0);
 }
 
 /** 某处的地面 */
@@ -128,27 +151,30 @@ struct Ground {
   vec3 albedo;
 };
 
-Ground groundAt(vec3 direction, vec2 heading, float range, Footprint footprint) {
-  vec2 offset = heading * range;
+const Ground PLAIN = Ground(vec3(0.0, 0.0, 1.0), 0.0, 1.0, GROUND_ALBEDO);
+
+/** 宽 pixel 米的光束以 direction 方向落在坡面上的范围 */
+Footprint footprintOn(vec3 normal, vec3 direction, float pixel) {
+  vec3 rightward = normalize(vec3(direction.y, -direction.x, 0.0));
+  vec3 upward = cross(rightward, direction);
+  // 几乎与坡面平行时不再拉长
+  vec3 stretched = direction / min(-0.05, dot(normal, direction));
+  return Footprint(
+    pixel * (rightward - stretched * dot(normal, rightward)).xy,
+    pixel * (upward - stretched * dot(normal, upward)).xy
+  );
+}
+
+/** pixel 为光束落到地面时的宽度，米；foot 为脚边相邻像素落点的间隔，只在 range 不超过 NEAREST_M 时使用 */
+Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint foot) {
   vec2 mercator = mercatorOffset(offset);
-  int level = levelAt(range);
+  // 倒影中的光束可能比一格还宽，改用格子不小于它的一级
+  int level = levelAt(max(range, pixel * LEVEL_REACH));
   vec3 at = levelCell(mercator, level);
   vec2 slope = decodeSigned(textureLod(normals, at, 0.0).rgr).xy;
   vec3 normal = vec3(slope, sqrt(max(0.0, 1.0 - dot(slope, slope))));
-  float pixel = range * pixelAngle;
-  if (range > NEAREST_M) {
-    vec3 rightward = vec3(heading.y, -heading.x, 0.0);
-    vec3 upward = cross(rightward, direction);
-    // 几乎与坡面平行时不再拉长
-    vec3 stretched = direction / min(-0.05, dot(normal, direction));
-    footprint.across = pixel * (rightward - stretched * dot(normal, rightward)).xy;
-    footprint.along = pixel * (upward - stretched * dot(normal, upward)).xy;
-  } else {
-    // 坡顶的相邻像素已落到远处，间隔以平坡上的两倍为限
-    float longest = 2.0 * pixelAngle * (EYE_HEIGHT_M + range * range / EYE_HEIGHT_M);
-    footprint.across *= min(1.0, longest / max(length(footprint.across), 1e-6));
-    footprint.along *= min(1.0, longest / max(length(footprint.along), 1e-6));
-  }
+  Footprint footprint = foot;
+  if (range > NEAREST_M) footprint = footprintOn(normal, direction, pixel);
 
   vec4 seen = imageryAt(mercator, range, footprint);
   vec3 rough = roughness(offset, pixel, footprint);
@@ -157,26 +183,120 @@ Ground groundAt(vec3 direction, vec2 heading, float range, Footprint footprint) 
     float wide = max(1.0, SURROUNDINGS_M / pixel);
     vec4 around = imageryAt(mercator, range, Footprint(footprint.across * wide, footprint.along * wide));
     float contrast = seen.a * log((dot(seen.rgb, LUMA) + 0.01) / (dot(around.rgb, LUMA) + 0.01));
-    float cover = textureLod(snow, cellFrom(snowCenters[level], mercator, level), 0.0).r;
-    albedo = mix(albedo, SNOW_ALBEDO, snowCover(cover, contrast, rough.b, normal.z));
+    float cover = textureLod(covers, cellFrom(snowCenters[level], mercator, level), 0.0).r;
+    // 光束很宽时，分不出一块块的雪，只有平均的比例
+    float blurred = smoothstep(0.2, 0.5, pixel / (levelSpacing * exp2(float(level))));
+    albedo = mix(albedo, SNOW_ALBEDO, mix(snowCover(cover, contrast, rough.b, normal.z), cover, blurred));
   }
   normal = normalize(normal - vec3(rough.rg * DETAIL_SLOPE, 0.0));
   float open = clamp(dot(normal, decodeSigned(textureLod(sky, at, 0.0).rgb)), 0.0, 1.0);
-  return Ground(normal, textureLod(heights, at, 0.0).r, open, albedo);
+  // 求影子时逐点比较高低，因此高度须取与之相同的一级，不能随光束变粗
+  return Ground(normal, coarseHeight(mercator, range), open, albedo);
 }
 
-/** 某处地面到达眼睛的亮度，已乘曝光。footprint 只用于脚边 */
-vec3 shade(vec3 direction, vec2 heading, float range, Footprint footprint) {
-  Ground ground = Ground(vec3(0.0, 0.0, 1.0), 0.0, 1.0, GROUND_ALBEDO);
-  if (surveyed) ground = groundAt(direction, heading, range, footprint);
-  vec2 offset = heading * range;
+/** 被日月与天空照亮的地面，已乘曝光 */
+vec3 litGround(Ground ground, vec2 offset, float radius) {
   vec2 beams = beamIlluminance * beamPassed;
   vec3 illuminance = skylight * ground.open
-    + beamOn(ground.normal, sunDirection, beams.x, offset, ground.height)
-    + beamOn(ground.normal, moonDirection, beams.y, offset, ground.height);
-  // 空气透视：远山逐渐融入同方位地平线附近的天空；日月被山挡住时，其间的空气也在阴影里
+    + beamOn(ground.normal, sunDirection, beams.x, offset, ground.height, radius)
+    + beamOn(ground.normal, moonDirection, beams.y, offset, ground.height, radius);
+  return ground.albedo * illuminance / PI * exposure;
+}
+
+/** 空气透视：远处逐渐融入同方位地平线附近的天空；日月被山挡住时，其间的空气也在阴影里 */
+vec3 throughAir(vec3 light, vec3 direction, float range) {
   vec3 airlight = exposedSky(normalize(vec3(direction.xy, 0.02)), clearance);
-  return min(vec3(6e4), mix(airlight, ground.albedo * illuminance / PI * exposure, exp(-haze * range)));
+  return mix(airlight, light, exp(-haze * range));
+}
+
+/** 某处被水覆盖的比例，画成宽约一个像素的水岸。已被冰雪盖住的水面按雪地画 */
+float waterShare(vec2 offset, float range, float pixel) {
+  if (!waterKnown) return 0.0;
+  vec2 mercator = mercatorOffset(offset);
+  int level = levelAt(range);
+  float cover = textureLod(covers, cellFrom(waterCenters[level], mercator, level) + vec3(0.0, 0.0, LEVELS), 0.0).r;
+  float edge = clamp(0.5 * pixel / spacingAt(range), 0.03, 0.5);
+  float share = smoothstep(0.5 - edge, 0.5 + edge, cover);
+  if (share > 0.0 && snowKnown)
+    share *= 1.0 - smoothstep(0.4, 0.6, textureLod(covers, cellFrom(snowCenters[level], mercator, level), 0.0).r);
+  return share;
+}
+
+/** 水面到达空气透视之前的亮度，已乘曝光；height 取自高程数据，不含潮汐，才能与四周的岸相比 */
+vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea) {
+  float pixel = range * pixelAngle;
+  // 越远处的水面越向下弯，视线与它的夹角越小
+  float down = max(1e-4, -direction.z - 2.0 * CURVE * range);
+  vec3 toEye = normalize(vec3(-direction.xy, down));
+  vec2 rightward = normalize(vec2(direction.y, -direction.x)) * pixel;
+  vec2 forward = -toEye.xy / length(toEye.xy) * pixel / toEye.z;
+  Wavelets wavelets = waveletsAt(offset, rightward, forward, sea);
+  if (sea) wavelets.variance += SWELL_VARIANCE;
+
+  vec3 normal = normalize(vec3(-wavelets.slope, 1.0));
+  float altitude = asin(clamp(dot(normal, toEye), 0.002, 1.0));
+  float deviation = sqrt(0.5 * wavelets.variance);
+  vec4 view = roughView(altitude, deviation);
+  vec3 reflected = reflect(-toEye, normal);
+  float elevation = asin(clamp(reflected.z, -1.0, 1.0)) + view.g;
+  float blur = max(2.0 * deviation * sin(altitude), pixelAngle);
+  vec3 mirrored = 0.5 * (mirroredSky(atElevation(reflected, elevation + view.b), blur)
+    + mirroredSky(atElevation(reflected, elevation - view.b), blur));
+
+  // 近山与远山的倒影本应互相渗透，而这里只取一处；各像素略微错开，才不会留下一道硬边
+  vec3 center = atElevation(reflected, elevation);
+  float rough = smoothstep(SHARP, DIFFUSE, view.b);
+  vec3 toShore = rough > 0.0 ? atElevation(center, asin(center.z) + rough * view.b * grain()) : center;
+  Shore shore = findShore(offset, height, toShore, view.b, asin(toShore.z) - asin(center.z));
+  if (shore.share > 0.0) {
+    vec2 landing = offset + toShore.xy * shore.distance;
+    float away = length(landing);
+    float width = max(pixel, shore.distance * max(blur, view.b));
+    // 高程在岸线处是渐变的，常先碰到还算作湖面的一格；往岸上再取一点，否则照出的是湖水的颜色
+    if (waterShare(landing, away, width) > 0.0) landing += normalize(toShore.xy) * 2.0 * spacingAt(away);
+    Ground ground = groundAt(toShore, landing, away, width, footprintOn(vec3(0.0, 0.0, 1.0), toShore, width));
+    // 光束很宽时，落点有明有暗，影子也随之模糊
+    float shadowEdge = mix(DISC_RADIUS, 0.3, rough);
+    mirrored = mix(mirrored, throughAir(litGround(ground, landing, shadowEdge), toShore, shore.distance), shore.share);
+  }
+
+  vec2 beams = beamIlluminance * beamPassed;
+  vec3 sun = beamTo(sunDirection, beams.x, offset, height, DISC_RADIUS);
+  vec3 moon = beamTo(moonDirection, beams.y, offset, height, DISC_RADIUS);
+  // 射入水中又散射出来的光，决定水体自身的颜色
+  Footprint wide = footprintOn(vec3(0.0, 0.0, 1.0), -toEye, max(pixel, WATER_COLOR_M));
+  vec4 seen = imageryAt(mercatorOffset(offset), range, wide);
+  vec3 body = max(vec3(0.002), mix(GROUND_ALBEDO * 0.2, seen.rgb, seen.a) - SURFACE_GLARE);
+  vec3 illuminance = skylight + sun * max(0.0, sunDirection.z) + moon * max(0.0, moonDirection.z);
+  return view.r * mirrored + (1.0 - view.r) * body * illuminance / PI * exposure
+    + exposure * (glint(toEye, sunDirection, sun, wavelets, view.a)
+      + glint(toEye, moonDirection, moon, wavelets, view.a));
+}
+
+/** 某处地面或水面到达眼睛的亮度，已乘曝光 */
+vec3 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
+  vec2 offset = heading * range;
+  if (!surveyed) return throughAir(litGround(PLAIN, offset, DISC_RADIUS), direction, range);
+  float pixel = range * pixelAngle;
+  // 仰望时看不到水面：高程不准，河岸的坡面上也会标着水
+  float share = direction.z < -2.0 * CURVE * range ? waterShare(offset, range, pixel / max(0.05, -direction.z)) : 0.0;
+  vec3 light = vec3(0.0);
+  if (share < 1.0) light = (1.0 - share) * litGround(groundAt(direction, offset, range, pixel, foot), offset, DISC_RADIUS);
+  if (share > 0.0) {
+    float height = coarseHeight(mercatorOffset(offset), range);
+    bool sea = abs(height + eyeElevation) < SEA_BAND_M;
+    // 海面随潮汐涨落，落点也随之移动；快要移到岸上时仍留在原处
+    if (sea) {
+      float shifted = planeRange(atan(direction.z, length(direction.xy)), seaLevel);
+      float beyond = shifted + 2.0 * spacingAt(shifted);
+      if (waterShare(heading * beyond, beyond, pixel) > 0.5) {
+        range = shifted;
+        offset = heading * shifted;
+      }
+    }
+    light += share * waterLight(direction, offset, range, height, sea);
+  }
+  return min(vec3(6e4), throughAir(light, direction, range));
 }
 
 void main() {
@@ -187,12 +307,16 @@ void main() {
   if (surveyed) sight = findGround(heading, atan(direction.z, horizontal), cell, pixelAngle);
   // 脚边的坡面并非取自高程数据，落点的间隔只能由相邻像素求得；山脊处相邻像素相距太远，不能用于别处
   vec2 spot = heading * sight.range;
-  Footprint footprint = Footprint(dFdx(spot), dFdy(spot));
-  vec3 ground = shade(direction, heading, sight.range, footprint);
+  Footprint foot = Footprint(dFdx(spot), dFdy(spot));
+  // 坡顶的相邻像素已落到远处，间隔以平坡上的两倍为限
+  float longest = 2.0 * pixelAngle * (EYE_HEIGHT_M + sight.range * sight.range / EYE_HEIGHT_M);
+  foot.across *= min(1.0, longest / max(length(foot.across), 1e-6));
+  foot.along *= min(1.0, longest / max(length(foot.along), 1e-6));
+  vec3 ground = shade(direction, heading, sight.range, foot);
   if (sight.share > 0.0) {
     // 取山脊朝向机位的一侧；脊顶处的法线已混入背面，会描出一道暗边
     float front = max(NEAREST_M, sight.ridge - spacingAt(sight.ridge));
-    ground = mix(ground, shade(direction, heading, front, footprint), sight.share);
+    ground = mix(ground, shade(direction, heading, front, foot), sight.share);
   }
   color = vec4(ground, 1.0);
 }

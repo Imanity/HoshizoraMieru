@@ -36,6 +36,7 @@ import { SkyGlowLayer } from './layers/sky-glow-layer.ts';
 import { StarsLayer } from './layers/stars-layer.ts';
 import { SunLayer } from './layers/sun-layer.ts';
 import { SurveyLayer } from './layers/survey-layer.ts';
+import { Mirror } from './mirror.ts';
 import { createFrameBuilder } from './scene-frame.ts';
 import glare from './shaders/glare.glsl?raw';
 import toneMapping from './shaders/tone-mapping.frag.glsl?raw';
@@ -66,6 +67,7 @@ export class SkyEngine {
   });
   private readonly uniforms = createSkyUniforms();
   private readonly skyView = new SkyView(this.uniforms);
+  private readonly mirror = new Mirror(this.uniforms);
   private readonly bloom = new Bloom();
   private readonly toneMapping = createFullscreenMesh({
     defines: {
@@ -144,6 +146,7 @@ export class SkyEngine {
     this.controls.dispose();
     for (const layer of this.layers) layer.dispose();
     this.skyView.dispose();
+    this.mirror.dispose();
     this.bloom.dispose();
     this.target.dispose();
     this.renderer.dispose();
@@ -157,21 +160,21 @@ export class SkyEngine {
       if (survey.pending !== pending || survey.stalled !== stalled) useScene.setState({ survey });
     };
     this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, report, this.uniforms));
-    this.addLayer(
+    this.addReflected(
       new DiffuseLightLayer(this.uniforms, starsLoaded, (milkyWay) =>
         this.reportSource({ milkyWay }),
       ),
     );
     this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));
     this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
-    this.addLayer(new CometsLayer(this.uniforms));
-    this.addLayer(new PlanetsLayer(this.uniforms));
+    this.addReflected(new CometsLayer(this.uniforms));
+    this.addReflected(new PlanetsLayer(this.uniforms));
     for (const id of PLANET_IDS) this.addLayer(new PlanetDiscLayer(id, this.uniforms));
     this.addLayer(new SunLayer(this.uniforms));
     this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
-    this.addLayer(new SkyGlowLayer(this.uniforms));
-    this.addLayer(new CloudsLayer(this.uniforms, this.invalidate));
-    this.addLayer(new MeteorsLayer(this.uniforms));
+    this.addReflected(new SkyGlowLayer(this.uniforms));
+    this.addReflected(new CloudsLayer(this.uniforms, this.invalidate));
+    this.addReflected(new MeteorsLayer(this.uniforms));
     this.addLayer(
       new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
         reportDownload('imagery', fraction),
@@ -184,7 +187,7 @@ export class SkyEngine {
     try {
       const catalog = await loadStars();
       if (this.disposed) return;
-      this.addLayer(new StarsLayer(catalog, this.uniforms));
+      this.addReflected(new StarsLayer(catalog, this.uniforms));
       this.reportSource({ stars: 'ready' });
     } catch (error) {
       console.warn('星表未能载入', error);
@@ -200,6 +203,12 @@ export class SkyEngine {
     this.layers.push(layer);
     this.scenes[layer.pass].add(layer.object);
     this.invalidate();
+  }
+
+  /** 同时出现在水面的倒影中 */
+  private addReflected(layer: SkyLayer) {
+    this.mirror.add(layer.object);
+    this.addLayer(layer);
   }
 
   private readonly invalidate = () => {
@@ -242,6 +251,7 @@ export class SkyEngine {
     this.renderer.setPixelRatio(this.screenRatio * scale);
     this.renderer.setSize(clientWidth, clientHeight, false);
     this.target.setSize(this.canvas.width, this.canvas.height);
+    this.mirror.resize(this.canvas.width, this.canvas.height);
     this.bloom.resize(...this.screenSize);
   }
 
@@ -293,6 +303,7 @@ export class SkyEngine {
     const animating = this.layers.map((layer) => layer.update(frame)).some(Boolean);
 
     this.skyView.render(this.renderer, frame.sky, frame.exposure);
+    if (frame.waterInView) this.mirror.render(this.renderer, this.scenes.celestial, this.camera);
     this.renderer.setRenderTarget(this.target);
     this.renderer.clear();
     this.renderer.render(this.scenes.celestial, this.camera);
