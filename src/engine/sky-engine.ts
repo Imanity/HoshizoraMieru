@@ -3,6 +3,7 @@ import {
   NoToneMapping,
   OrthographicCamera,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
@@ -14,7 +15,8 @@ import { selectShot } from '../state/plan.ts';
 import { type LoadStatus, type SceneState, useScene } from '../state/scene.ts';
 import { AdaptiveResolution } from './adaptive-resolution.ts';
 import { AnnotationOverlay } from './annotations/annotation-overlay.ts';
-import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
+import { BLOOM_DEFINES, BLOOM_SCATTER, Bloom } from './bloom.ts';
+import { discGlare } from './disc-glare.ts';
 import type { FrameState, SkyLayer } from './frame.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
 import { GRID_IDS } from './grid.ts';
@@ -35,6 +37,7 @@ import { StarsLayer } from './layers/stars-layer.ts';
 import { SunLayer } from './layers/sun-layer.ts';
 import { SurveyLayer } from './layers/survey-layer.ts';
 import { createFrameBuilder } from './scene-frame.ts';
+import glare from './shaders/glare.glsl?raw';
 import toneMapping from './shaders/tone-mapping.frag.glsl?raw';
 import { applyView, createSkyCamera } from './sky-camera.ts';
 import { SkyControls } from './sky-controls.ts';
@@ -66,15 +69,19 @@ export class SkyEngine {
   private readonly bloom = new Bloom();
   private readonly toneMapping = createFullscreenMesh({
     defines: {
+      ...BLOOM_DEFINES,
       CONTRAST: TONE_CURVE.contrast.toFixed(3),
       MIDDLE_GRAY: TONE_CURVE.middleGray.toFixed(3),
     },
-    fragmentShader: toneMapping,
+    fragmentShader: `${glare}\n${toneMapping}`,
     uniforms: {
       radiance: { value: this.target.texture },
       bloom: { value: this.bloom.texture },
       scatter: { value: 0 },
-      levels: { value: BLOOM_LEVELS },
+      screenSize: { value: new Vector2() },
+      glareCenters: { value: [new Vector2(), new Vector2()] },
+      glareSpreads: { value: [1, 1] },
+      glareFluxes: { value: [new Vector3(), new Vector3()] },
       whiteBalance: { value: new Vector3() },
       exposure: this.uniforms.exposure,
       eye: this.uniforms.eye,
@@ -219,13 +226,19 @@ export class SkyEngine {
     return Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
   }
 
+  /** 画面在屏幕上的像素尺寸，不受临时降低分辨率的影响 */
+  private get screenSize() {
+    const { clientWidth, clientHeight } = this.container;
+    return [clientWidth * this.screenRatio, clientHeight * this.screenRatio] as const;
+  }
+
   private setScale(scale: number) {
     const { clientWidth, clientHeight } = this.container;
     this.scale = scale;
     this.renderer.setPixelRatio(this.screenRatio * scale);
     this.renderer.setSize(clientWidth, clientHeight, false);
     this.target.setSize(this.canvas.width, this.canvas.height);
-    this.bloom.resize(this.canvas.width, this.canvas.height);
+    this.bloom.resize(...this.screenSize);
   }
 
   /** 视角或时间连续变化时，跟不上则降低分辨率；停下后恢复。 */
@@ -243,6 +256,19 @@ export class SkyEngine {
     if (scale !== this.scale) this.setScale(scale);
     window.clearTimeout(this.sharpening);
     if (scale < 1) this.sharpening = window.setTimeout(this.invalidate, SHARPEN_AFTER_MS);
+  }
+
+  private updateToneMapping(frame: FrameState) {
+    const { uniforms } = this.toneMapping.material;
+    uniforms.scatter.value = BLOOM_SCATTER[frame.viewing];
+    uniforms.whiteBalance.value.set(...frame.whiteBalance);
+    uniforms.screenSize.value.set(...this.screenSize);
+    (['Sun', 'Moon'] as const).forEach((id, i) => {
+      const { center, spread, flux } = discGlare(frame, id, ...this.screenSize);
+      uniforms.glareCenters.value[i].set(...center);
+      uniforms.glareSpreads.value[i] = spread;
+      uniforms.glareFluxes.value[i].set(...flux);
+    });
   }
 
   private readonly render = (now: number) => {
@@ -267,8 +293,7 @@ export class SkyEngine {
     this.renderer.clear();
     this.renderer.render(this.scenes.celestial, this.camera);
     this.bloom.render(this.renderer, this.target.texture);
-    this.toneMapping.material.uniforms.scatter.value = BLOOM_SCATTER[frame.viewing];
-    this.toneMapping.material.uniforms.whiteBalance.value.set(...frame.whiteBalance);
+    this.updateToneMapping(frame);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.toneMapping, this.flatCamera);
     this.renderer.render(this.scenes.overlay, this.camera);

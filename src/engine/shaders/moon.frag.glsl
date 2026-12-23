@@ -39,5 +39,5 @@ void main() {
 
   vec3 albedo = texture(albedoMap, uv).rgb / meanAlbedo;
   vec3 radiance = (fullLuminance * lit + earthshine) * albedo * transmittance(abs(sinAltitude)) * exposure;
-  color = vec4(min(vec3(6e4), radiance), 1.0) * edge;
+  color = vec4(min(vec3(DISC_LIMIT), radiance), 1.0) * edge;
 }

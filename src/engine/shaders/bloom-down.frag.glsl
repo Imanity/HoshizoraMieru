@@ -5,7 +5,8 @@ in vec2 screen;
 out vec4 color;
 
 void main() {
-  vec2 texel = 1.0 / vec2(textureSize(source, 0));
+  // 间距取自结果而不是来源，这样画面临时降低分辨率时光晕不变
+  vec2 texel = 0.5 * vec2(dFdx(screen.x), dFdy(screen.y));
   vec3 inner = vec3(0.0);
   vec3 outer = vec3(0.0);
   for (int y = -1; y <= 1; y += 2)

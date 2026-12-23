@@ -1,3 +1,4 @@
+import { smoothstep } from '../math/smoothstep.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { NATURAL_SKY } from './light-pollution.ts';
 import { temperatureToLinearRgb } from './star-color.ts';
@@ -79,6 +80,11 @@ export function whiteBalanceGains(kelvin: number): Vec3 {
 
 /** 点测光圈的半径占视场的比例 */
 const SPOT_RADIUS = 0.15;
+/**
+ * 圆面中心距画面中心为「测光圈半径 + 视半径」的这些倍时，完全计入、完全不计入。
+ * 过渡须足够宽，否则拖动或播放时日月一闪而过，整幅画面忽明忽暗。
+ */
+const SPOT_EDGE = { inside: 0.5, outside: 1.5 };
 /** 圆面占到测光圈的这一比例，就完全以它为准，避免高光过曝 */
 const DOMINANT_AREA = 0.25;
 
@@ -100,9 +106,9 @@ export function meterLuminance(scene: number[], discs: MeteredDisc[], fov: numbe
   for (const { luminance, angularRadius, separation, spot = SPOT_RADIUS } of discs) {
     const radius = fov * spot;
     const area = Math.min(1, (angularRadius / radius) ** 2 / DOMINANT_AREA);
-    const reach = Math.max(radius, fov * SPOT_RADIUS);
-    const overlap = (reach + angularRadius - separation) / (2 * Math.min(reach, angularRadius));
-    const coverage = area * Math.min(1, Math.max(0, overlap));
+    const distance = separation / (Math.max(radius, fov * SPOT_RADIUS) + angularRadius);
+    const { inside, outside } = SPOT_EDGE;
+    const coverage = area * (1 - smoothstep(inside, outside, distance));
     logLuminance += coverage * (Math.log(luminance) - logLuminance);
   }
   return Math.exp(logLuminance);

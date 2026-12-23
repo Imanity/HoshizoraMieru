@@ -7,6 +7,7 @@ import {
   lommelSeeligerPhase,
 } from '../../core/photometry/discs.ts';
 import type { SkyBody } from '../../core/photometry/sky-state.ts';
+import { DISC_LIMIT } from '../disc-glare.ts';
 import { type FrameState, RENDER_ORDER } from '../frame.ts';
 import fragmentShader from '../shaders/moon.frag.glsl?raw';
 import { type SkyUniforms, setRows } from '../sky-uniforms.ts';
@@ -37,7 +38,7 @@ export class MoonLayer extends DiscLayer {
       'Moon',
       {
         fragmentShader,
-        defines: { MAX_SLOPE: MAX_SLOPE.toFixed(3) },
+        defines: { MAX_SLOPE: MAX_SLOPE.toFixed(3), DISC_LIMIT: DISC_LIMIT.toFixed(1) },
         uniforms: {
           fullLuminance: { value: 0 },
           earthshine: { value: new Vector3() },

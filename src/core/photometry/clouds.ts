@@ -1,3 +1,4 @@
+import { smoothstep } from '../math/smoothstep.ts';
 import { dot, type Vec3 } from '../math/vec3.ts';
 import { CLOUD_OPTICAL_DEPTH } from '../weather/cloud-layers.ts';
 import {
@@ -86,11 +87,6 @@ export const beamThroughClouds = (cover: Vec3, sinAltitude: number) =>
 function cloudPhase(cosAngle: number) {
   const g = CLOUD.ASYMMETRY;
   return (1 - g * g) / (4 * Math.PI * (1 + g * g - 2 * g * cosAngle) ** 1.5);
-}
-
-function smoothstep(from: number, to: number, x: number) {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
 }
 
 /** 云层对平行光的散射，已乘光源照度 1 */

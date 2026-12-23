@@ -16,5 +16,5 @@ void main() {
   // 幂律在圆面上的平均值为 2/(α+2)，除以它使总亮度不变
   vec3 limb = pow(vec3(max(mu, 1e-3)), LIMB) * (LIMB + 2.0) / 2.0;
   vec3 radiance = fullLuminance * limb * transmittance(abs(sinAltitude)) * exposure;
-  color = vec4(min(vec3(6e4), radiance), 1.0) * edge;
+  color = vec4(min(vec3(DISC_LIMIT), radiance), 1.0) * edge;
 }

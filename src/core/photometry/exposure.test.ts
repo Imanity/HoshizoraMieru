@@ -36,6 +36,18 @@ describe('曝光', () => {
     expect(meterLuminance([1e-3], [moon], 0.04)).toBeCloseTo(3000, 3);
   });
 
+  it('月亮离开画面中央时曝光逐渐改变，每移动视场的百分之一不超过总变化的一成', () => {
+    const fov = 0.14;
+    const levels = Array.from({ length: 40 }, (_, i) => {
+      const moon = { luminance: 3000, angularRadius: 0.0045, separation: (i / 100) * fov };
+      return Math.log2(autoExposure(meterLuminance([0.05], [moon], fov)));
+    });
+    expect(levels[39] - levels[0]).toBeGreaterThan(1);
+    const steps = levels.slice(1).map((level, i) => level - levels[i]);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...steps) / (levels[39] - levels[0])).toBeLessThan(0.1);
+  });
+
   it('大片雪地过亮时压低曝光使其恰为白，零星的雪影响很小，不亮的雪没有影响', () => {
     const exposure = autoExposure(4000);
     const bright = 3 / exposure;

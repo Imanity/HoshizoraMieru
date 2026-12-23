@@ -1,8 +1,12 @@
 uniform sampler2D radiance;
 uniform sampler2D bloom;
-/** 每一级光晕分走的光；级数 */
+/** 每一级光晕分走的光 */
 uniform float scatter;
-uniform float levels;
+/** 日月过曝的部分，见 disc-glare.ts */
+uniform vec2 screenSize;
+uniform vec2 glareCenters[2];
+uniform float glareSpreads[2];
+uniform vec3 glareFluxes[2];
 uniform vec3 whiteBalance;
 uniform float exposure;
 uniform bool eye;
@@ -38,7 +42,10 @@ vec3 develop(vec3 c) {
 }
 
 void main() {
+  float levels = float(BLOOM_LEVELS);
   vec3 light = mix(texture(radiance, screen).rgb, texture(bloom, screen).rgb / levels, scatter * levels);
+  for (int i = 0; i < 2; i++)
+    light += scatter * glareFluxes[i] * glare(screen * screenSize - glareCenters[i], glareSpreads[i]);
   light = eye ? nightVision(light) : develop(light);
   color = vec4(toSrgb(1.0 - exp(-light)) + dither(gl_FragCoord.xy) / 255.0, 1.0);
 }
