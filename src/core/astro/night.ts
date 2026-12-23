@@ -52,8 +52,12 @@ export function sampleAltitudes(startMs: number, site: Site, count: number) {
   };
 }
 
+/** 天文夜：天已完全黑下来 */
+export const isDark = (timeMs: number, site: Site) =>
+  bodyAltitude('Sun', timeMs, site) < ASTRONOMICAL_TWILIGHT_DEG * RAD;
+
 /** 当前已天黑则返回当前，否则返回下一次天文昏影终；极昼时返回当前。 */
 export function nextDarkTime(timeMs: number, site: Site) {
-  if (bodyAltitude('Sun', timeMs, site) < ASTRONOMICAL_TWILIGHT_DEG * RAD) return timeMs;
+  if (isDark(timeMs, site)) return timeMs;
   return nightEvents(timeMs, site).dusk ?? timeMs;
 }

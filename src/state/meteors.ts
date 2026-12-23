@@ -1,3 +1,4 @@
+import { DAY_MS, isDark } from '../core/astro/night.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import { RAD } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
@@ -34,7 +35,6 @@ import {
 } from './scene.ts';
 
 const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 /** 望向辐射点时的高度：辐射点很高时留出地景，不升起时也不看向地下 */
 const [LOWEST_VIEW, HIGHEST_VIEW] = [10 * RAD, 35 * RAD];
 
@@ -127,6 +127,7 @@ export const reshuffleMeteors = () =>
 /**
  * 跳到该流星雨极大前后最好的时刻，并望向辐射点。
  * 极大可能正值白天，或月光一夜之间相差很大，因此比较相邻的三夜。
+ * 市区的夜空本来就亮，晨光初现时目视数量仍在增加，因此优先在全黑的时刻里挑选。
  */
 export function flyToShower(shower: Shower) {
   const state = useScene.getState();
@@ -138,10 +139,12 @@ export function flyToShower(shower: Shower) {
       (sample, stream) => (stream.shower === shower ? eyeRate(sample, stream, terrain.skyline) : 0),
     ),
   );
+  const site = siteOf(state);
+  const dark = rates.filter(({ timeMs }) => isDark(timeMs, site));
+  const timeMs = (busiest(dark) ?? busiest(rates))?.timeMs ?? peak;
   const radiant: SkyObject = RADIANTS[SHOWERS.indexOf(shower)];
-  const timeMs = busiest(rates)?.timeMs ?? peak;
   useScene.setState({ timeMs, rate: 0, selection: radiant });
-  const { direction } = radiant.sight(timeMs, siteOf(state));
+  const { direction } = radiant.sight(timeMs, site);
   const [azimuth, altitude] = apparentPosition({ place, terrain, timeMs }, direction);
   flyTo({
     azimuth,

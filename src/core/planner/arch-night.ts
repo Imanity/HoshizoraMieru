@@ -1,6 +1,6 @@
 import { bodyDirection, celestialToHorizontal } from '../astro/ephemeris.ts';
 import { type Site, toHorizontal } from '../astro/horizontal.ts';
-import { bodyAltitude, DAY_MS } from '../astro/night.ts';
+import { DAY_MS, isDark } from '../astro/night.ts';
 import { type Span, visibleSpans } from '../astro/passage.ts';
 import { airDensityRatio, applyRefraction } from '../astro/refraction.ts';
 import { GALACTIC_CENTER } from '../astro/sky-object.ts';
@@ -9,8 +9,6 @@ import { RAD, type Vec3 } from '../math/vec3.ts';
 import { type Skyline, skylineAltitude } from '../terrain/skyline.ts';
 import { galacticArch } from './arch.ts';
 
-/** 天文夜：太阳低于此高度 */
-const DARK = -18 * RAD;
 /** 银心须高出山脊这么多，核球才完整露出；经验值 */
 const RIDGE_CLEARANCE = 5 * RAD;
 /** 且不低于此高度，否则大气消光过重；经验值 */
@@ -54,7 +52,7 @@ function conditions(site: Site, skyline: Skyline | null) {
 /** 当地正午 noonMs 之后一夜的推荐时段。 */
 export function findArchNight(noonMs: number, site: Site, skyline: Skyline | null): ArchNight {
   const { isCenterClear, isMoonless } = conditions(site, skyline);
-  const isGood = (time: number) => isCenterClear(time) && bodyAltitude('Sun', time, site) < DARK;
+  const isGood = (time: number) => isDark(time, site) && isCenterClear(time);
   const spans = visibleSpans(isGood, noonMs, noonMs + DAY_MS).filter(longEnough);
   const moonless = spans.flatMap((span) => visibleSpans(isMoonless, ...span)).filter(longEnough);
 
