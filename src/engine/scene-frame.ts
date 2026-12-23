@@ -170,7 +170,7 @@ export function createFrameBuilder() {
 
   return (
     state: SceneState,
-    canvas: { width: number; height: number; pixelRatio: number },
+    canvas: Pick<FrameState, 'width' | 'height' | 'pixelRatio' | 'screenRatio'>,
     now: number,
   ): FrameState => {
     const { destination, layers, terrain, timeMs, viewing, cameraBody } = state;

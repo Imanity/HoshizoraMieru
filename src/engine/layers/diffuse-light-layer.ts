@@ -18,6 +18,7 @@ import {
   ZODIACAL_LONGITUDES,
   ZODIACAL_LUMINANCE,
 } from '../../core/photometry/zodiacal-light.ts';
+import type { LoadStatus } from '../../state/scene.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
 import { createFullscreenMesh } from '../fullscreen.ts';
 import diffuseLight from '../shaders/diffuse-light.frag.glsl?raw';
@@ -56,7 +57,12 @@ export class DiffuseLightLayer implements SkyLayer {
   private loadedAt: number | null = null;
   private disposed = false;
 
-  constructor(shared: SkyUniforms, invalidate: () => void) {
+  /** 底图较大，等 after 完成后才开始载入 */
+  constructor(
+    shared: SkyUniforms,
+    after: Promise<void>,
+    private readonly report: (status: LoadStatus) => void,
+  ) {
     this.object = createFullscreenMesh({
       fragmentShader: `${GLSL.hAlpha}\n${GLSL.view}\n${GLSL.atmosphere}\n${zodiacalLight}\n${diffuseLight}`,
       uniforms: {
@@ -73,10 +79,11 @@ export class DiffuseLightLayer implements SkyLayer {
       transparent: true,
     });
     this.object.renderOrder = RENDER_ORDER.diffuseLight;
-    void this.load(invalidate);
+    void after.then(() => this.load());
   }
 
-  private async load(invalidate: () => void) {
+  private async load() {
+    if (this.disposed) return;
     try {
       const textures = await Promise.all(
         MAPS.map(([, file, format]) => loadMapTexture(file, { format })),
@@ -88,9 +95,10 @@ export class DiffuseLightLayer implements SkyLayer {
       });
       if (this.disposed) return this.dispose();
       this.loadedAt = performance.now();
-      invalidate();
+      this.report('ready');
     } catch (error) {
       console.warn('银河底图加载失败，只显示恒星', error);
+      if (!this.disposed) this.report('unavailable');
     }
   }
 

@@ -34,7 +34,7 @@ export interface Place {
 }
 
 export interface TerrainState {
-  status: 'loading' | 'ready' | 'unavailable';
+  status: LoadStatus;
   /** 机位地面海拔；未载入时按海平面 */
   elevationM: number;
   skyline: Skyline | null;
@@ -67,9 +67,11 @@ export type MeteorAlignment = 'stars' | 'ground';
 /** 相机：模拟照片；肉眼：模拟现场所见 */
 export type Viewing = 'camera' | 'eye';
 
+export type LoadStatus = 'loading' | 'ready' | 'unavailable';
+
 /** 异步载入的内容；未就绪时 items 为空 */
 export interface Loadable<T> {
-  status: 'loading' | 'ready' | 'unavailable';
+  status: LoadStatus;
   items: T;
 }
 
@@ -144,6 +146,8 @@ export interface SceneState {
   viewfinder: boolean;
   /** 正在查看的天体 */
   selection: SkyObject | null;
+  /** 绘制夜空必需的数据；milkyWay 包括发射星云 */
+  sources: Record<'stars' | 'milkyWay', LoadStatus>;
   /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
   survey: { pending: number; stalled: boolean };
 }
@@ -217,6 +221,7 @@ export const useScene = create<SceneState>(() => ({
   framing: false,
   viewfinder: false,
   selection: null,
+  sources: { stars: 'loading', milkyWay: 'loading' },
   survey: { pending: 0, stalled: false },
 }));
 

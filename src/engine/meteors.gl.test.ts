@@ -28,7 +28,7 @@ it.each([
     timeMs: Date.UTC(2026, 7, 12, 19),
     pointing: { azimuth: 180 * RAD, altitude: 60 * RAD, fov: fov * RAD },
   });
-  const canvas = { width: SIZE, height: SIZE, pixelRatio: 1 };
+  const canvas = { width: SIZE, height: SIZE, pixelRatio: 1, screenRatio: 1 };
   const frame = createFrameBuilder()(useScene.getState(), canvas, 0);
   const meteor: Meteor = {
     shower: SHOWERS[4],

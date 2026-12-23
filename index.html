@@ -4,11 +4,35 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#05070d" />
+    <meta name="description" content="给定机位和时间，看到那里真实的星空，并据此规划银河与流星雨的拍摄。" />
+    <meta property="og:title" content="HoshizoraMieru 星空预览" />
+    <meta property="og:description" content="给定机位和时间，看到那里真实的星空，并据此规划银河与流星雨的拍摄。" />
     <title>HoshizoraMieru 星空预览</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2l3 11 11 3-11 3-3 11-3-11L2 16l11-3z' fill='%23a9c8ff'/></svg>" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <style>
+      /* 脚本到达之前的画面 */
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        color: #9aa8c6;
+        font: 14px/1.5 system-ui, sans-serif;
+        letter-spacing: 0.08em;
+        background: radial-gradient(120% 90% at 50% 110%, #16213c, #05070d 65%);
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot">
+        <img src="./icon.svg" width="44" height="44" alt="" />
+        正在载入星空…
+        <noscript>需要启用 JavaScript</noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

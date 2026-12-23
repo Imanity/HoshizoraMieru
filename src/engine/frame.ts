@@ -62,10 +62,12 @@ export interface FrameState {
   moving: boolean;
   /** 飞行目的地的视线；不在飞行时为 null */
   destination: ViewFrame | null;
-  /** 画布尺寸，物理像素 */
+  /** 画布尺寸，像素；画面运动而跟不上时会低于屏幕的分辨率 */
   width: number;
   height: number;
   pixelRatio: number;
+  /** 屏幕的像素比；标注按此绘制，始终清晰 */
+  screenRatio: number;
   site: Site;
   /** J2000 → 地平坐标系 */
   celestial: Mat3;

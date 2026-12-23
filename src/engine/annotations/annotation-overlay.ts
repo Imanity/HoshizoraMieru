@@ -106,13 +106,16 @@ export class AnnotationOverlay {
     };
   }
 
-  private clear({ width, height, pixelRatio }: FrameState) {
+  private clear({ screenRatio }: FrameState) {
     const { canvas, context } = this;
+    const [width, height] = [this.sky.width, this.sky.height].map((side) =>
+      Math.round(side * screenRatio),
+    );
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    context.setTransform(screenRatio, 0, 0, screenRatio, 0, 0);
     context.clearRect(0, 0, width, height);
   }
 

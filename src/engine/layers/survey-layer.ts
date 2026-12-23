@@ -66,6 +66,7 @@ export class SurveyLayer implements SkyLayer {
     resolvedShare: { value: placeholder([0, 0, 0]) as Texture },
   };
   private readonly tiles: TileCache<SurveyTile>;
+  private corrected = false;
 
   constructor(
     private readonly survey: Survey,
@@ -84,10 +85,12 @@ export class SurveyLayer implements SkyLayer {
       dispose: (tile) => tile.dispose(),
       onChange: invalidate,
     });
-    void this.loadCorrections();
   }
 
+  /** 广角下用不到，首次显示影像时才载入 */
   private async loadCorrections() {
+    if (this.corrected) return;
+    this.corrected = true;
     const { plate, resolvedShare } = this.corrections;
     try {
       [plate.value, resolvedShare.value] = await Promise.all([
@@ -110,6 +113,7 @@ export class SurveyLayer implements SkyLayer {
     // 飞行途中画面一闪而过，只为目的地下载
     const goal = destination ?? view;
     const wanted = visibleAt(goal) ? tilesOf(goal) : [];
+    if (wanted.length > 0) void this.loadCorrections();
     const pending = this.tiles.request(
       [...this.ancestors(wanted), ...wanted].map(({ key }) => key),
     );

@@ -11,7 +11,8 @@ import { TONE_CURVE } from '../core/photometry/exposure.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { loadStars } from '../data/stars.ts';
 import { selectShot } from '../state/plan.ts';
-import { type SceneState, useScene } from '../state/scene.ts';
+import { type LoadStatus, type SceneState, useScene } from '../state/scene.ts';
+import { AdaptiveResolution } from './adaptive-resolution.ts';
 import { AnnotationOverlay } from './annotations/annotation-overlay.ts';
 import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
 import type { FrameState, SkyLayer } from './frame.ts';
@@ -43,6 +44,10 @@ import { SkyView } from './sky-view.ts';
 const MAX_PIXEL_RATIO = 2;
 /** 高分屏本身足够细密，不再叠加多重采样 */
 const SAMPLES = devicePixelRatio >= 2 ? 0 : 4;
+/** 视角或时间相隔不超过这么久又有变化，才算连续运动；实时模式每秒走一次，不在其列 */
+const CONTINUOUS_MS = 400;
+/** 停下这么久后，按原分辨率补画一帧 */
+const SHARPEN_AFTER_MS = 200;
 
 /** 画面静止时不重绘；状态变化或异步资源到达时由 invalidate 唤醒。 */
 export class SkyEngine {
@@ -85,10 +90,20 @@ export class SkyEngine {
   private readonly unsubscribe: () => void;
   private frameRequest = 0;
   private lastFrame = 0;
+  private readonly resolution = new AdaptiveResolution();
+  /** 当前画布相对屏幕分辨率的比例 */
+  private scale = 1;
+  private sharpening = 0;
+  /** 上一帧所画的场景 */
+  private drawn: SceneState | null = null;
+  private lastChange = 0;
   private disposed = false;
 
-  constructor(private readonly container: HTMLElement) {
-    container.append(this.canvas, this.labelCanvas);
+  /** 不能使用 WebGL 时抛出错误。显卡重置等原因使画面丢失时调用 onLost，此后须重新创建。 */
+  constructor(
+    private readonly container: HTMLElement,
+    onLost: () => void,
+  ) {
     this.renderer = new WebGLRenderer({
       canvas: this.canvas,
       antialias: false,
@@ -97,6 +112,8 @@ export class SkyEngine {
     });
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.autoClear = false;
+    this.canvas.addEventListener('webglcontextlost', () => !this.disposed && onLost());
+    container.append(this.canvas, this.labelCanvas);
 
     this.annotations = new AnnotationOverlay(this.labelCanvas, this.invalidate);
     this.controls = new SkyControls(container, this.invalidate, {
@@ -104,8 +121,7 @@ export class SkyEngine {
       grab: (point) => this.frame && this.annotations.grab(point, this.frame),
       hover: this.hover,
     });
-    this.addLayers();
-    void this.addStars();
+    this.addLayers(this.addStars());
 
     this.unsubscribe = useScene.subscribe(this.invalidate);
     this.resizeObserver = new ResizeObserver(this.resize);
@@ -115,6 +131,7 @@ export class SkyEngine {
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frameRequest);
+    window.clearTimeout(this.sharpening);
     this.unsubscribe();
     this.resizeObserver.disconnect();
     this.controls.dispose();
@@ -127,13 +144,17 @@ export class SkyEngine {
     this.labelCanvas.remove();
   }
 
-  private addLayers() {
+  private addLayers(starsLoaded: Promise<void>) {
     const report = (survey: SceneState['survey']) => {
       const { pending, stalled } = useScene.getState().survey;
       if (survey.pending !== pending || survey.stalled !== stalled) useScene.setState({ survey });
     };
     this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, report, this.uniforms));
-    this.addLayer(new DiffuseLightLayer(this.uniforms, this.invalidate));
+    this.addLayer(
+      new DiffuseLightLayer(this.uniforms, starsLoaded, (milkyWay) =>
+        this.reportSource({ milkyWay }),
+      ),
+    );
     this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));
     this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
     this.addLayer(new CometsLayer(this.uniforms));
@@ -149,8 +170,19 @@ export class SkyEngine {
   }
 
   private async addStars() {
-    const catalog = await loadStars();
-    if (!this.disposed) this.addLayer(new StarsLayer(catalog, this.uniforms));
+    try {
+      const catalog = await loadStars();
+      if (this.disposed) return;
+      this.addLayer(new StarsLayer(catalog, this.uniforms));
+      this.reportSource({ stars: 'ready' });
+    } catch (error) {
+      console.warn('星表未能载入', error);
+      if (!this.disposed) this.reportSource({ stars: 'unavailable' });
+    }
+  }
+
+  private reportSource(change: Partial<Record<'stars' | 'milkyWay', LoadStatus>>) {
+    useScene.setState(({ sources }) => ({ sources: { ...sources, ...change } }));
   }
 
   private addLayer(layer: SkyLayer) {
@@ -178,23 +210,53 @@ export class SkyEngine {
   };
 
   private readonly resize = () => {
-    const { clientWidth, clientHeight } = this.container;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
-    this.renderer.setSize(clientWidth, clientHeight, false);
-    this.target.setSize(this.canvas.width, this.canvas.height);
-    this.bloom.resize(this.canvas.width, this.canvas.height);
+    this.resolution.reset();
+    this.setScale(1);
     this.invalidate();
   };
 
+  private get screenRatio() {
+    return Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
+  }
+
+  private setScale(scale: number) {
+    const { clientWidth, clientHeight } = this.container;
+    this.scale = scale;
+    this.renderer.setPixelRatio(this.screenRatio * scale);
+    this.renderer.setSize(clientWidth, clientHeight, false);
+    this.target.setSize(this.canvas.width, this.canvas.height);
+    this.bloom.resize(this.canvas.width, this.canvas.height);
+  }
+
+  /** 视角或时间连续变化时，跟不上则降低分辨率；停下后恢复。 */
+  private adaptScale(state: SceneState, now: number, elapsed: number) {
+    const { drawn, lastChange } = this;
+    this.drawn = state;
+    const changed =
+      state.pointing !== drawn?.pointing ||
+      state.timeMs !== drawn.timeMs ||
+      state.plan !== drawn.plan;
+    if (changed) this.lastChange = now;
+    const inMotion = changed && now - lastChange < CONTINUOUS_MS;
+    if (inMotion) this.resolution.sample(elapsed);
+    const scale = inMotion ? this.resolution.scale : 1;
+    if (scale !== this.scale) this.setScale(scale);
+    window.clearTimeout(this.sharpening);
+    if (scale < 1) this.sharpening = window.setTimeout(this.invalidate, SHARPEN_AFTER_MS);
+  }
+
   private readonly render = (now: number) => {
     // 静止后重新开始时，不把空闲时间算进动画步长
-    const dt = Math.min(50, now - this.lastFrame);
+    const elapsed = now - this.lastFrame;
     this.lastFrame = now;
-    const moving = this.controls.step(now, dt);
+    const moving = this.controls.step(now, Math.min(50, elapsed));
+    const state = useScene.getState();
+    this.adaptScale(state, now, elapsed);
 
     const { width, height } = this.canvas;
-    const size = { width, height, pixelRatio: this.renderer.getPixelRatio() };
-    const frame = this.buildFrame(useScene.getState(), size, now);
+    const { screenRatio } = this;
+    const pixelRatio = this.renderer.getPixelRatio();
+    const frame = this.buildFrame(state, { width, height, pixelRatio, screenRatio }, now);
     this.frame = frame;
     applyView(this.camera, frame.view);
     updateSkyUniforms(this.uniforms, frame);

@@ -4,6 +4,7 @@ import {
   tilesAround,
   unpackTile,
 } from '../core/photometry/pollution-atlas.ts';
+import { loadAsset } from './assets.ts';
 
 export const LIGHT_POLLUTION_CREDIT = {
   text: 'Falchi 等 2016（CC BY-NC 4.0）',
@@ -14,9 +15,8 @@ export const LIGHT_POLLUTION_CREDIT = {
 const tiles = new Map<string, Promise<Uint8Array>>();
 
 async function fetchTile(name: string) {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/light-pollution/${name}.bin`);
-  if (!response.ok || !response.body) throw new Error(`光污染图集加载失败：${response.status}`);
-  const unpacked = response.body.pipeThrough(new DecompressionStream('gzip'));
+  const packed = await loadAsset(`light-pollution/${name}.bin`);
+  const unpacked = packed.stream().pipeThrough(new DecompressionStream('gzip'));
   return unpackTile(new Uint8Array(await new Response(unpacked).arrayBuffer()));
 }
 

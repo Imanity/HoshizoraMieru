@@ -1462,6 +1462,29 @@ select {
   pointer-events: auto;
 }
 
+/* ---- 无法绘制 ---- */
+
+.unsupported {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+
+.unsupported h1 {
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.unsupported p {
+  max-width: 34em;
+  color: var(--ink-dim);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

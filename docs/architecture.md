@@ -47,7 +47,7 @@ src/
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
     planner/      拱桥拼接、推荐时段；流星雨计划的生成与编辑、所需物资
     weather/      预报与历史云量的解析、云层的高度与形状
-  data/           hips / stars / catalog / constellations / comets / images / terrain / peaks / base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery
+  data/           hips / stars / catalog / constellations / comets / images / terrain / peaks / base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / assets（随应用发布的数据）/ credits（署名）
   engine/
     layers/       每个图层一个文件
     annotations/  画在二维画布上的标注与画框，每类一个文件
@@ -84,6 +84,7 @@ flowchart LR
 - 流星雨同样即时派生：`state/night.ts` 与 `state/meteors.ts` 逐级记住整晚的观测条件、流星率与模拟结果，只重算受影响的部分。时间在同一夜内移动时不必重算。
 - 流星雨计划也是派生的，由 `state/meteor-plan.ts` 即时生成；用户改动后才存入 `SceneState.plan.edited`，并记下当时的夜晚、机位与方案，其中任何一项变了就不再采用。此刻是哪一段由时间决定，不另存选中状态。
 - 计划中的每一张由 `state/plan.ts` 的 `shotsOf` 统一给出指向、颜色与编号，单张、拱桥与流星雨的画框、取景器和逐张查看都只依赖它。
+- 浏览器收回显卡资源（上下文丢失）时，`app.tsx` 重建整个引擎；场景都在 `SceneState` 中，不受影响。标签页在后台时，等回到前台再重建。
 - 高程瓦片的下载、解码与天际线计算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
 - 光污染与云写入 `SkyConditions`，天空亮度、自动曝光、地面照明与肉眼可见的星等都由它推出，不需要各自处理。
 
@@ -124,4 +125,4 @@ interface SkyLayer {
 
 ## 部署
 
-产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。体积较大的银河底图、月面贴图、较暗恒星在首次需要时才载入，天体目录与彗星根数在首屏之后载入；光污染图集分块存放，只载入机位四周 300 km 内的几块。
+产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。各项数据的先后见 [载入顺序](rendering.md#载入顺序)；月面贴图与较暗恒星在首次需要时才载入，天体目录与彗星根数在首屏之后载入；光污染图集分块存放，只载入机位四周 300 km 内的几块。

@@ -5,7 +5,7 @@ import { type AnnotationId, type LayerId, type SkyPointing, useScene } from '../
 import { createFrameBuilder } from '../scene-frame.ts';
 import { AnnotationOverlay } from './annotation-overlay.ts';
 
-const SIZE = { width: 1600, height: 900, pixelRatio: 1 };
+const SIZE = { width: 1600, height: 900, pixelRatio: 1, screenRatio: 1 };
 const buildFrame = createFrameBuilder();
 let overlay: AnnotationOverlay;
 

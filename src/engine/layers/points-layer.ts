@@ -16,7 +16,7 @@ import fragmentShader from '../shaders/stars.frag.glsl?raw';
 import vertexShader from '../shaders/stars.vert.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 
-/** 点扩散宽度，CSS 像素 */
+/** 点扩散宽度，CSS 像素；分辨率不足时改为画布像素，否则星点移动时会忽明忽暗 */
 const SPREAD = 0.9;
 /** 大气视宁使星像不会小于约 2.5″（半高全宽），高倍放大时起作用；此处为 Moffat 轮廓的尺度 */
 const SEEING = (2.2 / 3600) * RAD;
@@ -72,7 +72,7 @@ export function createPoints(
 export function updatePoints(points: Points, weight: number, { pixelRatio }: FrameState) {
   points.visible = weight > 0;
   points.material.uniforms.weight.value = weight;
-  points.material.uniforms.spread.value = SPREAD * pixelRatio;
+  points.material.uniforms.spread.value = SPREAD * Math.max(1, pixelRatio);
 }
 
 export function disposePoints(points: Points) {
