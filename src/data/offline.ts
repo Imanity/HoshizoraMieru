@@ -1,4 +1,5 @@
 import type { MissingFile } from './app-files.ts';
+import { retry } from './retry.ts';
 import type { OfflineReply, OfflineRequest } from './service-worker.ts';
 
 /** 同时下载的文件数 */
@@ -37,7 +38,8 @@ export async function keepAppFiles(onProgress: (doneBytes: number) => void) {
   let done = 0;
   const work = async () => {
     for (let file = queue.pop(); file; file = queue.pop()) {
-      await ask({ type: 'keep', path: file.path });
+      const { path } = file;
+      await retry(() => ask({ type: 'keep', path }));
       done += file.bytes;
       onProgress(done);
     }

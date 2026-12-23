@@ -5,6 +5,7 @@ import {
   registerServiceWorker,
 } from '../data/offline.ts';
 import { forgetPlace, forgetUnfinished, keepPlace } from '../data/place-cache.ts';
+import { retry } from '../data/retry.ts';
 import { loadTerrain } from '../data/terrain.ts';
 import { loadForecast } from '../data/weather.ts';
 import { type OfflineState, type Place, type SavedPlace, useScene } from './scene.ts';
@@ -63,12 +64,15 @@ async function download(place: Place) {
   await keepAppFiles(report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
   return keepPlace(place, async (keepIn) => {
-    // 依次进行：一项失败时，没有另一项还在写入
-    await loadForecast(place, signal, keepIn);
-    const terrain = await loadTerrain({ ...place, keepIn }, signal, (fraction) =>
-      report(appBytes + fraction * PLACE_BYTES),
-    );
-    if (terrain.raisedPeaks === null) throw new Error('山峰数据未能载入');
+    const keepTerrain = async () => {
+      const terrain = await loadTerrain({ ...place, keepIn }, signal, (fraction) =>
+        report(appBytes + fraction * PLACE_BYTES),
+      );
+      if (terrain.raisedPeaks === null) throw new Error('山峰数据未能载入');
+    };
+    // 依次进行：一项失败时，没有另一项还在写入。重试时已留存的瓦片不会重新下载
+    await retry(() => loadForecast(place, signal, keepIn), signal);
+    await retry(keepTerrain, signal);
   });
 }
 
