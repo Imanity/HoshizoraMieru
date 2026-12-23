@@ -1,11 +1,15 @@
 import { surveyTerrain } from '../core/terrain/elevation-map.ts';
 import { TERRAIN_TILE_SIZE } from '../core/terrain/mercator.ts';
 import { loadPeaks } from './peaks.ts';
+import { createQueue } from './queue.ts';
 import type { TerrainReply, TerrainRequest } from './terrain.ts';
 
 const TILES = 'https://tiles.mapterhorn.com';
 const TIMEOUT_MS = 20_000;
 const ATTEMPTS = 2;
+
+/** 一个机位有近百块瓦片：同时下载会在慢网络下互相拖到超时 */
+const enqueue = createQueue(12);
 
 /** 返回瓦片图像；公海没有瓦片（404），返回 null。 */
 async function fetchTile(zoom: number, x: number, y: number) {
@@ -25,7 +29,7 @@ async function fetchTile(zoom: number, x: number, y: number) {
 
 /** Terrarium 编码：海拔 = R·256 + G + B/256 − 32768 */
 async function loadTile(zoom: number, x: number, y: number) {
-  const tile = await fetchTile(zoom, x, y);
+  const tile = await enqueue(() => fetchTile(zoom, x, y));
   if (!tile) return new Float32Array(TERRAIN_TILE_SIZE ** 2);
   const image = await createImageBitmap(tile, {
     colorSpaceConversion: 'none',
