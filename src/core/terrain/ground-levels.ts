@@ -1,4 +1,4 @@
-import { toHalf } from '../math/half-float.ts';
+import { fromHalf, toHalf } from '../math/half-float.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ElevationGrid } from './elevation-grid.ts';
 import { type MapWindow, metersPerPixel, toPixel, windowAxes, worldSize } from './mercator.ts';
@@ -163,4 +163,15 @@ export function encodeLevel(window: ElevationWindow, eyeElevationM: number): Gro
   }
   const [normals, sky] = [drawNormals(window), drawSky(window)];
   return { ...rest, eyeElevationM, heights, highestM, normals, sky };
+}
+
+/** 某处地面相对眼睛的高度，取覆盖此处的最细一级；都不覆盖时为 0 */
+export function groundHeightAt(levels: GroundLevel[], latitude: number, longitude: number) {
+  for (const { zoom, left, top, size, heights } of levels) {
+    const [x, y] = toPixel(latitude, longitude, zoom);
+    const [column, row] = [Math.floor(x) - left, Math.floor(y) - top];
+    if (column >= 0 && row >= 0 && column < size && row < size)
+      return fromHalf(heights[row * size + column]);
+  }
+  return 0;
 }

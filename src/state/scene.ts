@@ -21,6 +21,7 @@ import type { Skyline } from '../core/terrain/skyline.ts';
 import type { Tide } from '../core/water/tide.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
+import type { Buildings } from '../data/buildings.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 
@@ -52,7 +53,7 @@ export interface TerrainState {
 /** 天空与地面 */
 export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
 /** 现场条件 */
-export type ConditionId = 'lightPollution' | 'snow' | 'water' | 'weather' | 'meteors';
+export type ConditionId = 'lightPollution' | 'buildings' | 'snow' | 'water' | 'weather' | 'meteors';
 /** 各类标注；labels 为总开关 */
 export type AnnotationId =
   | 'compass'
@@ -75,7 +76,7 @@ export type MeteorAlignment = 'stars' | 'ground';
 export type Viewing = 'camera' | 'eye';
 
 /** 保存机位时可以缺少的内容 */
-export type SavedScenery = 'imagery' | 'snow' | 'water';
+export type SavedScenery = 'imagery' | 'buildings' | 'snow' | 'water';
 
 /** 已存到本机的机位 */
 export interface SavedPlace extends Place {
@@ -97,7 +98,7 @@ export interface OfflineState {
 export type LoadStatus = 'loading' | 'ready' | 'unavailable';
 
 /** 知道完成了多少的下载；surroundings 为预载四周的内容 */
-export type DownloadId = 'terrain' | 'imagery' | 'snow' | 'water' | 'surroundings';
+export type DownloadId = 'terrain' | 'imagery' | 'buildings' | 'snow' | 'water' | 'surroundings';
 
 /** 异步载入的内容；未就绪时 items 为空 */
 export interface Loadable<T> {
@@ -158,6 +159,8 @@ export interface SceneState {
   atlas: Loadable<Atlas | null>;
   /** 手动指定的天顶亮度（SQM 读数）；null 为按图集估计 */
   skyQuality: number | null;
+  /** 四周的建筑；在附近移动时，新的就绪前仍是原来的 */
+  buildings: Loadable<Buildings | null>;
   /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
   snow: Loadable<Snow | null>;
   /** 海洋、湖泊与河流的范围 */
@@ -221,6 +224,7 @@ export const useScene = create<SceneState>(() => ({
     comets: true,
     ground: true,
     lightPollution: true,
+    buildings: true,
     snow: true,
     water: true,
     weather: false,
@@ -241,6 +245,7 @@ export const useScene = create<SceneState>(() => ({
   comets: { status: 'loading', items: [] },
   atlas: { status: 'loading', items: null },
   skyQuality: null,
+  buildings: { status: 'loading', items: null },
   snow: { status: 'loading', items: null },
   water: { status: 'loading', items: null },
   tide: { status: 'loading', items: null },

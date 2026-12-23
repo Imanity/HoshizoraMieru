@@ -17,18 +17,26 @@ export function autoExposure(luminance: number, eye = false) {
   return (level * (luminance / NIGHT.luminance) ** slope) / luminance;
 }
 
-/** 受光的雪面显示成的线性亮度不高于此值，经影调曲线后约为 90% 白，仍看得出起伏 */
+/** 高光处显示成的线性亮度不高于此值，经影调曲线后约为 90% 白，仍看得出起伏 */
 const HIGHLIGHT_LEVEL = 1;
-/** 雪占到画面的这一比例，就完全以它为准 */
-const DOMINANT_SNOW = 0.15;
 
-/**
- * 保住高光：画面里有大片受光的雪时降低曝光，相当于相机的「高光重点测光」。
- * luminance 为雪面的亮度，share 为雪占画面的比例。
- */
-export function protectHighlights(exposure: number, luminance: number, share: number) {
+/** 画面里明亮的部分 */
+export interface Highlight {
+  /** cd/m² */
+  luminance: number;
+  /** 占画面的比例 */
+  share: number;
+  /** 占到这一比例，就完全以它为准 */
+  dominantShare: number;
+}
+
+/** 保住高光：画面里有大片受光的雪或成排亮着的窗时降低曝光，相当于相机的「高光重点测光」。 */
+export function protectHighlights(
+  exposure: number,
+  { luminance, share, dominantShare }: Highlight,
+) {
   const excess = Math.max(1, (exposure * luminance) / HIGHLIGHT_LEVEL);
-  return exposure / excess ** Math.min(1, share / DOMINANT_SNOW);
+  return exposure / excess ** Math.min(1, share / dominantShare);
 }
 
 /**

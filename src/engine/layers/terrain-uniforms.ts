@@ -51,6 +51,7 @@ export const TERRAIN_DEFINES = {
 const array = () => ({ value: null as DataArrayTexture | null });
 
 export const createTerrainUniforms = () => ({
+  surveyed: { value: false },
   bounds: { value: null as DataTexture | null },
   heights: array(),
   normals: array(),

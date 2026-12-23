@@ -29,7 +29,7 @@ function litCenter({ apparent, angularRadius, phaseAngle }: SkyBody, sun: Vec3) 
 
 /** 太阳或月亮过曝的部分在镜头与眼中形成的光晕，在画面内外连续。width、height 为屏幕像素。 */
 export function discGlare(
-  frame: Pick<FrameState, 'bodies' | 'view' | 'exposure' | 'lighting' | 'clearance' | 'layers'>,
+  frame: Pick<FrameState, 'bodies' | 'view' | 'exposure' | 'lighting' | 'unobstructed' | 'layers'>,
   id: 'Sun' | 'Moon',
   width: number,
   height: number,
@@ -46,7 +46,7 @@ export function discGlare(
   const scale = ((1 + k * seen[2]) / (k + seen[2]) ** 3) * pixelsPerUnit ** 2;
   const litShare = isSun ? 1 : (1 + Math.cos(moon.phaseAngle)) / 2;
   const area = Math.PI * frame.bodies[id].angularRadius ** 2 * litShare * scale;
-  const visible = layers.ground ? frame.clearance[isSun ? 0 : 1] : 1;
+  const visible = layers.ground ? frame.unobstructed[isSun ? 0 : 1] : 1;
   const illuminance = isSun ? lighting.sunlight : lighting.moonlight;
   return {
     center: [width / 2 + plane[0] * pixelsPerUnit, height / 2 + plane[1] * pixelsPerUnit],

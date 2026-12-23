@@ -217,6 +217,12 @@ export function groundIndexAt(skyline: Skyline, azimuth: number, altitude: numbe
   return Math.round(height * (RELIEF_ROWS - 1)) * azimuthCount + a;
 }
 
+/** 某方向上看到的地面有多远，米；在天际线以上时为无穷远 */
+export function groundDistanceAt(skyline: Skyline, azimuth: number, altitude: number) {
+  const index = groundIndexAt(skyline, azimuth, altitude);
+  return index === null ? Number.POSITIVE_INFINITY : decodeDistance(skyline.relief[index]);
+}
+
 /** 某方位的天际线视高度，弧度。 */
 export function skylineAltitude({ azimuthCount, top }: Skyline, azimuth: number) {
   const position = ((azimuth / (2 * Math.PI)) % 1) * azimuthCount;

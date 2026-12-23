@@ -8,6 +8,7 @@ import { evaluateGlsl } from './evaluate-glsl.ts';
 import type { FrameState } from './frame.ts';
 import { TERRAIN_DEFINES } from './layers/terrain-uniforms.ts';
 import { createWaterUniforms, setWaves, WATER_DEFINES } from './layers/water-uniforms.ts';
+import daylight from './shaders/daylight.glsl?raw';
 import scattering from './shaders/scattering.glsl?raw';
 import terrain from './shaders/terrain.glsl?raw';
 import water from './shaders/water.glsl?raw';
@@ -18,7 +19,7 @@ const defines = Object.entries({ ...TERRAIN_DEFINES, ...WATER_DEFINES })
   .map(([name, value]) => `#define ${name} ${value}`)
   .join('\n');
 const declarations = `precision highp int;\nprecision highp sampler2DArray;\n${defines}
-  ${GLSL.skyBrightness}\n${scattering}\n${GLSL.view}\n${terrain}\n${water}
+  ${GLSL.skyBrightness}\n${scattering}\n${GLSL.view}\n${terrain}\n${daylight}\n${water}
   vec2 cell() { return gl_FragCoord.xy / ${SIZE}.0; }`;
 
 function evaluate(body: string, others: Record<string, IUniform> = {}, windMps = 5) {

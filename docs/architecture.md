@@ -47,14 +47,15 @@ src/
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
     planner/      拱桥拼接、推荐时段；流星雨计划的生成与编辑、所需物资
     water/        潮汐的调和分析与推算、波浪、粗糙水面的反射
+    buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密
     weather/      预报与历史云量的解析、云层的高度与形状
-  data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / snow（sentinel、geotiff）/ ground-imagery / assets（随应用发布的数据）/ credits（署名）
+  data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles）/ base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / snow（sentinel、geotiff）/ ground-imagery / assets（随应用发布的数据）/ credits（署名）
                   service-worker、app-files、place-cache、queue、offline：离线使用
   engine/
     layers/       每个图层一个文件
     annotations/  画在二维画布上的标注与画框，每类一个文件
     shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
-  state/          场景、拍摄计划与由它们派生的流星堆栈，以及随它运行的服务：时钟、地形、水面与潮汐、积雪、光污染、天气与目录的载入、四周内容的预载、网址同步、相机组合与机位的保存
+  state/          场景、拍摄计划与由它们派生的流星堆栈，以及随它运行的服务：时钟、地形、水面与潮汐、建筑、积雪、光污染、天气与目录的载入、四周内容的预载、网址同步、相机组合与机位的保存
   ui/
 tools/            构建期数据处理脚本；offline-plugin 在构建时生成 Service Worker
 public/data/      处理后的静态数据
@@ -87,7 +88,8 @@ flowchart LR
 - 流星雨计划也是派生的，由 `state/meteor-plan.ts` 即时生成；用户改动后才存入 `SceneState.plan.edited`，并记下当时的夜晚、机位与方案，其中任何一项变了就不再采用。此刻是哪一段由时间决定，不另存选中状态。
 - 计划中的每一张由 `state/plan.ts` 的 `shotsOf` 统一给出指向、颜色与编号，单张、拱桥与流星雨的画框、取景器和逐张查看都只依赖它。
 - 浏览器收回显卡资源（上下文丢失）时，`app.tsx` 重建整个引擎；场景都在 `SceneState` 中，不受影响。标签页在后台时，等回到前台再重建。
-- 高程瓦片的下载、解码与天际线计算，地表影像的解码，水面范围的描绘，积雪的拼合与推算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
+- 高程瓦片的下载、解码与天际线计算，地表影像的解码，水面范围的描绘，建筑的形体，积雪的拼合与推算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
+- 建筑是独立的图层，与地面以真实的深度互相遮挡。地面与建筑都要画的影子、疏密与路灯写在 `SkyUniforms` 与 `shaders/daylight.glsl` 中，两者共用。标注的遮挡与测光不读取画面，而是用 Worker 一并算出的天际轮廓 `Silhouette`。
 - 水面归入地面图层：是水、是雪还是岩石，在同一个像素里按比例混合。倒影中的天空由 `engine/mirror.ts` 在主画面之前单独画一遍，用的是同一批天体图层。
 - 光污染与云写入 `SkyConditions`，天空亮度、自动曝光、地面照明与肉眼可见的星等都由它推出，不需要各自处理。
 
@@ -134,12 +136,12 @@ interface SkyLayer {
 | -------------------------------------- | ------------------------------ | ---------------------- |
 | 程序、星表、银河等底图、搜索目录、星座 | 首次打开、底图载完之后         | 先用本机的             |
 | 其余随应用发布的数据（光污染、暗星等） | 用到时，或保存机位时全部存入   | 先用本机的             |
-| 机位四周的地形、山峰、水面与地表影像   | 保存机位时                     | 先用本机的             |
+| 机位四周的地形、山峰、水面、建筑与影像 | 保存机位时                     | 先用本机的             |
 | 天气预报、积雪、潮汐                   | 保存机位时；此后联网打开时更新 | 先联网，失败才用本机的 |
 | 页面                                   | 随 Service Worker 一起         | 先联网，3 秒后用本机的 |
 
 - **随应用发布的文件**由 Service Worker（`src/data/service-worker.ts`）提供。文件清单与内容摘要在构建时写入，缓存以「路径加摘要」为键：新旧版本可以并存，更新时只下载有变化的文件。下载内容与摘要不符时照常使用，但不存入。首页内嵌在 Service Worker 里，与它所引用的程序总是同一版本。
-- **机位的数据**由 `src/data/place-cache.ts` 管理，与 Service Worker 无关。每个机位占一份缓存；重新保存时先写新的，全部成功才删去旧的。四周多存 2 km，现场定位与事先所选略有出入也不会缺；预报与积雪可供 5 km 内借用。地表影像连同各级较粗的瓦片一起存，移动后新看到的地方由它们代替。积雪或地表影像未能载入时，其余内容照常保存，并在机位下注明。最近一次拼出的积雪图另存一份（`src/data/snow-store.ts`），一小时内刷新页面或保存同一机位时直接取用。瓦片排队下载，同时不超过 12 块，以免慢网络下互相拖到超时。
+- **机位的数据**由 `src/data/place-cache.ts` 管理，与 Service Worker 无关。每个机位占一份缓存；重新保存时先写新的，全部成功才删去旧的。四周多存 2 km，现场定位与事先所选略有出入也不会缺；预报与积雪可供 5 km 内借用。地表影像连同各级较粗的瓦片一起存，移动后新看到的地方由它们代替。积雪、建筑或地表影像未能载入时，其余内容照常保存，并在机位下注明。最近一次拼出的积雪图另存一份（`src/data/snow-store.ts`），一小时内刷新页面或保存同一机位时直接取用。瓦片排队下载，同时不超过 12 块，以免慢网络下互相拖到超时。
 - **保存到一半就关掉页面**留下的内容，在下次打开时清除。
 - **开发服务器不启用离线**，用 `pnpm build` 与任意静态服务器查看。
 - **Safari** 会清除七天没有打开的网站所存的内容，添加到主屏幕的不在此列（[WebKit 的说明](https://webkit.org/tracking-prevention/)）。因此在 iOS 的浏览器中保存时，提示先添加到主屏幕。

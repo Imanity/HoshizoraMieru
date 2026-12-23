@@ -1,6 +1,9 @@
 import { type Comet, cometState } from '../core/astro/comet.ts';
 import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
+import { cityPriority, streetLight } from '../core/buildings/lamps.ts';
+import { litWindows } from '../core/buildings/lit-windows.ts';
+import { silhouetteAltitude } from '../core/buildings/silhouette.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { angleBetween, combine, normalize, RAD } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
@@ -11,6 +14,7 @@ import {
   autoExposure,
   autoWhiteBalance,
   cameraExposure,
+  type Highlight,
   meterLuminance,
   protectHighlights,
   whiteBalanceGains,
@@ -24,6 +28,7 @@ import {
   skyStateAt,
 } from '../core/photometry/sky-state.ts';
 import { EYE_INTEGRATION_S } from '../core/photometry/vision.ts';
+import { groundHeightAt } from '../core/terrain/ground-levels.ts';
 import {
   flatSkyline,
   groundIndexAt,
@@ -31,11 +36,13 @@ import {
   type Skyline,
   skylineAltitude,
 } from '../core/terrain/skyline.ts';
+import { localHourAt, timeZoneAt } from '../core/time/zone.ts';
 import { tideAt } from '../core/water/tide.ts';
 import { waterCoverAt } from '../core/water/water-cover.ts';
 import type { Weather } from '../core/weather/forecast.ts';
+import type { Buildings } from '../data/buildings.ts';
 import type { Water } from '../data/water.ts';
-import { skyglowOf } from '../state/light-pollution.ts';
+import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
 import { cameraOf } from '../state/meteor-plan.ts';
 import { meteorStackOf } from '../state/meteors.ts';
 import { isMovable, shotsOf } from '../state/plan.ts';
@@ -49,6 +56,10 @@ const PLAIN = flatSkyline(0, 2);
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
 const GROUND_ALBEDO = 0.15;
 const SNOW_ALBEDO = 0.8;
+/** 海拔在此范围内的水面视为海，与 shaders/water.glsl 一致 */
+const SEA_BAND_M = 1.5;
+
+type Ground = NonNullable<FrameState['ground']>;
 
 const computeSky = (
   timeMs: number,
@@ -184,30 +195,53 @@ function groundInView(view: ViewFrame, skyline: Skyline) {
 const snowShare = (ground: (number | null)[], snow: Uint8Array) =>
   ground.reduce<number>((sum, i) => sum + (i === null ? 0 : snow[i] / 255), 0) / ground.length;
 
-/** 画面中看得见水面；太小的可能漏掉，只是没有星空的倒影与波动 */
-const showsWater = (ground: (number | null)[], skyline: Skyline, site: Site, water: Water) =>
-  ground.some(
-    (i) =>
-      i !== null &&
-      groundPointsAt(skyline, site, i).some((point) => waterCoverAt(water, ...point) > 0),
-  );
+/** 画面中的水面相对眼睛的高度；太小的可能漏掉，只是没有星空的倒影与波动 */
+function waterLevelIn(
+  inView: (number | null)[],
+  skyline: Skyline,
+  site: Site,
+  water: Water,
+  { levels }: Ground,
+  tideM: number,
+) {
+  const heights = inView
+    .flatMap((i) => (i === null ? [] : groundPointsAt(skyline, site, i)))
+    .filter((point) => waterCoverAt(water, ...point) > 0)
+    .map((point) => groundHeightAt(levels, ...point))
+    .sort((a, b) => a - b);
+  if (heights.length === 0) return null;
+  const middle = heights[heights.length >> 1];
+  const { eyeElevationM } = levels[0];
+  return Math.abs(middle + eyeElevationM) < SEA_BAND_M ? tideM - eyeElevationM : middle;
+}
 
 /** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
-function clearance({ apparent, angularRadius }: SkyBody, skyline: Skyline) {
+function clearance(
+  { apparent, angularRadius }: SkyBody,
+  skyline: Skyline,
+  buildings: Buildings | null = null,
+) {
   const [azimuth, altitude] = toHorizontal(apparent);
-  const above = altitude - skylineAltitude(skyline, azimuth);
+  const top = silhouetteAltitude(buildings?.silhouette, azimuth);
+  const above = altitude - Math.max(top, skylineAltitude(skyline, azimuth));
   return Math.min(1, Math.max(0, 0.5 + above / (2 * angularRadius)));
 }
+
+/** 雪与亮着的窗占到画面的这一比例，曝光就完全以它为准。窗零散而醒目，不必占到那么多 */
+const DOMINANT_SNOW = 0.15;
+const DOMINANT_WINDOWS = 0.01;
+/** 夜景照片里的窗通常过曝一挡多，街道与水面才不至于全黑 */
+const WINDOW_HEADROOM = 2.5;
 
 /** 手动曝光按相机参数，否则按测光结果。 */
 const exposureOf = (
   { viewing, manualExposure, cameraSettings, exposureEv }: SceneState,
   luminance: number,
-  snow: { luminance: number; share: number },
+  highlights: Highlight[],
 ) =>
   viewing === 'camera' && manualExposure
     ? cameraExposure(cameraSettings)
-    : protectHighlights(autoExposure(luminance, viewing === 'eye'), snow.luminance, snow.share) *
+    : highlights.reduce(protectHighlights, autoExposure(luminance, viewing === 'eye')) *
       2 ** exposureEv;
 
 /** 拍水面的快门。自动曝光时，按所设的光圈与感光度换算出画面所需的，但不长于所设的 */
@@ -236,6 +270,7 @@ export function createFrameBuilder() {
   const gainsAt = memoizeLast(whiteBalanceGains);
   const brightCometsOn = memoizeLast(brightComets);
   const cometsNow = memoizeLast(cometsAt);
+  const zoneAt = memoizeLast(timeZoneAt);
   const transition = createTransition();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -253,16 +288,31 @@ export function createFrameBuilder() {
     const view = viewFrom(viewpoint, canvas);
     const skyline = terrain.skyline ?? PLAIN;
     const snow = layers.snow ? state.snow.items : null;
-    const water = layers.water && terrain.ground ? state.water.items : null;
+    const { ground } = terrain;
+    const water = layers.water && ground ? state.water.items : null;
+    const buildings = layers.buildings && ground ? state.buildings.items : null;
+    const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
     const inView = snow || water ? groundInView(view, skyline) : [];
+    const localHour = localHourAt(timeMs, zoneAt(latitude, longitude));
     const luminance = meter(sky, view, skyline, snow?.relief ?? null);
     const { sunlight, moonlight } = sky.lighting;
     const brighter = sunlight[1] > moonlight[1] ? sky.bodies.Sun : sky.bodies.Moon;
-    const snowfield = {
-      luminance: groundLuminance(sky.lighting, 1, brightestFacing(brighter, view)),
-      share: snow ? snowShare(inView, snow.relief) : 0,
-    };
-    const exposure = exposureOf(state, luminance, snowfield);
+    const highlights: Highlight[] = [];
+    if (snow)
+      highlights.push({
+        luminance: groundLuminance(sky.lighting, 1, brightestFacing(brighter, view)),
+        share: snowShare(inView, snow.relief),
+        dominantShare: DOMINANT_SNOW,
+      });
+    if (buildings) {
+      const lit = litWindows(view, buildings.silhouette, skyline, localHour);
+      highlights.push({
+        luminance: lit.luminance / WINDOW_HEADROOM,
+        share: lit.share * cityPriority(luminance),
+        dominantShare: DOMINANT_WINDOWS,
+      });
+    }
+    const exposure = exposureOf(state, luminance, highlights);
     const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
     return {
       ...sky,
@@ -273,14 +323,24 @@ export function createFrameBuilder() {
       destination: destination && goalOf(viewpoint, destination, canvas),
       shots: state.framing ? shotsIn(state, viewpoint.finder) : null,
       skyline,
-      ground: terrain.ground,
+      ground,
       snow,
       water,
-      waterInView: water !== null && showsWater(inView, skyline, site, water),
+      waterLevelM:
+        water && ground ? waterLevelIn(inView, skyline, site, water, ground, tideM) : null,
+      buildings,
+      streetLight: layers.lightPollution
+        ? streetLight(artificialSky(state)?.(state.place) ?? 0)
+        : 0,
+      localHour,
       wind: windOf(state),
-      tideM: state.tide.items ? tideAt(state.tide.items, timeMs) : 0,
+      tideM,
       waterShutterS: waterShutter(state, exposure),
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
+      unobstructed: [
+        clearance(sky.bodies.Sun, skyline, buildings),
+        clearance(sky.bodies.Moon, skyline, buildings),
+      ],
       viewing,
       cameraBody,
       exposure,

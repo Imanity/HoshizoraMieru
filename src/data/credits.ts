@@ -44,6 +44,15 @@ export const TIDE_CREDIT = {
     'Generated using E.U. Copernicus Marine Service Information (https://doi.org/10.48670/moi-00017, https://doi.org/10.48670/moi-00016)',
 };
 
+/** 画出建筑的地方都要注明 */
+export const BUILDING_CREDIT = {
+  use: '建筑的轮廓、高度与屋顶',
+  name: '© OpenStreetMap 贡献者、Microsoft 等，Overture Maps Foundation 汇集',
+  url: 'https://docs.overturemaps.org/attribution/',
+  terms: 'ODbL 1.0',
+  changes: '拉伸成立体；没有高度的按占地面积估计，外墙、窗户与灯光为示意',
+};
+
 /** 铺在地形上的影像 */
 const GROUND_IMAGERY_CREDIT = {
   use: '地表的颜色',
@@ -181,6 +190,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         changes: '峰顶按 OpenStreetMap 的海拔抬高',
       },
       GROUND_IMAGERY_CREDIT,
+      BUILDING_CREDIT,
       SNOW_CREDIT,
       TIDE_CREDIT,
       {

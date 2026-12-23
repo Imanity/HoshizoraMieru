@@ -5,6 +5,7 @@ import { WEATHER_CREDIT } from '../data/credits.ts';
 import { artificialSky } from '../state/light-pollution.ts';
 import { useScene } from '../state/scene.ts';
 import { CLIMATE, clearChanceOf, isBeyondForecast, isStale, weatherOf } from '../state/weather.ts';
+import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
 import { formatMoment, formatPercent } from './format.ts';
 import { LayerSwitch } from './layer-switch.tsx';
@@ -15,9 +16,10 @@ import { WaterReport } from './water-report.tsx';
 /** 可手动指定的天顶亮度：由市中心到没有光污染 */
 const SKY_QUALITY = { min: 16, max: 22, step: 0.05 };
 
-/** 现场条件：光污染、积雪、水面、天气与流星雨 */
+/** 现场条件：光污染、建筑、积雪、水面、天气与流星雨 */
 export function Conditions() {
   const lightPollution = useScene((s) => s.layers.lightPollution);
+  const buildings = useScene((s) => s.layers.buildings);
   const snow = useScene((s) => s.layers.snow);
   const water = useScene((s) => s.layers.water);
   const weather = useScene((s) => s.layers.weather);
@@ -26,6 +28,12 @@ export function Conditions() {
     <div className="conditions">
       <LayerSwitch id="lightPollution" label="光污染" />
       {lightPollution && <SkyQuality />}
+      <LayerSwitch id="buildings" label="建筑" />
+      {buildings && (
+        <div className="condition">
+          <BuildingReport />
+        </div>
+      )}
       <LayerSwitch id="snow" label="积雪" />
       {snow && (
         <div className="condition">

@@ -50,3 +50,18 @@ export function groundTrack({ latitude, longitude }: Point, azimuth: number) {
     return [Math.atan2(z, Math.hypot(x, y) * (1 - E2)), longitude + Math.atan2(y, x)];
   };
 }
+
+/** 某点相对机位的位置：在机位处的水平面上，以东、以北的米数。与 groundTrack 用同一椭球 */
+export function eastNorthOf(from: Point) {
+  const [sin0, cos0] = [Math.sin(from.latitude), Math.cos(from.latitude)];
+  const { primeVertical: n0 } = curvatureRadii(from.latitude);
+  return ({ latitude, longitude }: Point): [east: number, north: number] => {
+    const [sin, cos] = [Math.sin(latitude), Math.cos(latitude)];
+    const { primeVertical: n } = curvatureRadii(latitude);
+    const turn = longitude - from.longitude;
+    // 两点的地心坐标之差，投影到机位处的东、北方向；相近的大数已先行相减
+    const outward = n * cos * Math.cos(turn) - n0 * cos0;
+    const upward = (1 - E2) * (n * sin - n0 * sin0);
+    return [n * cos * Math.sin(turn), upward * cos0 - outward * sin0];
+  };
+}

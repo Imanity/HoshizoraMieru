@@ -1,4 +1,5 @@
 import {
+  AlwaysDepth,
   BufferGeometry,
   DataTexture,
   DoubleSide,
@@ -17,6 +18,7 @@ import { LEVEL_SIZE, LEVELS } from '../../core/terrain/ground-levels.ts';
 import { RELIEF_ROWS, type Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
+import daylight from '../shaders/daylight.glsl?raw';
 import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
 import scattering from '../shaders/scattering.glsl?raw';
@@ -99,14 +101,15 @@ const createCoverTexture = (snow: FrameState['snow'], water: FrameState['water']
 export class GroundLayer implements SkyLayer {
   readonly pass = 'celestial';
   readonly object: Mesh<BufferGeometry, ShaderMaterial>;
+  /** 地形，与建筑共用 */
+  readonly terrain = createTerrainUniforms();
   private readonly uniforms = {
-    ...createTerrainUniforms(),
+    ...this.terrain,
     ...createImageryUniforms(),
     ...createWaterUniforms(),
     covers: { value: null as ReturnType<typeof createCoverTexture> | null },
     snowCenters: createCenters(),
     snowKnown: { value: false },
-    surveyed: { value: false },
     detail: { value: createDetailTexture() },
   };
   private skyline: Skyline | null = null;
@@ -131,14 +134,15 @@ export class GroundLayer implements SkyLayer {
         scattering,
         GLSL.view,
         terrain,
+        daylight,
         water,
         fragmentShader,
       ].join('\n'),
       uniforms: { ...shared, ...this.uniforms },
       side: DoubleSide,
       transparent: true, // 与其他图层一起按 renderOrder 排序
-      depthTest: false,
-      depthWrite: false,
+      // 自身不受遮挡，只为建筑留下远近
+      depthFunc: AlwaysDepth,
     });
     this.object = new Mesh(emptyGeometry('position', 'uv'), material);
     this.object.frustumCulled = false;
@@ -178,10 +182,10 @@ export class GroundLayer implements SkyLayer {
       if (water && this.home) setCenters(uniforms.waterCenters, water.windows, this.home);
     }
     if (!water || !ground) return false;
-    // 着色器遇水就画，因此无论 waterInView 如何都要写入
+    // 着色器遇水就画，因此无论画面中有没有水都要写入
     setSeaLevel(uniforms, frame.tideM, ground.levels[0].eyeElevationM);
     setWaves(uniforms, frame);
-    return layers.ground && frame.waterInView && frame.animate;
+    return layers.ground && frame.waterLevelM !== null && frame.animate;
   }
 
   dispose() {

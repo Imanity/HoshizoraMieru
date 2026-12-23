@@ -51,10 +51,12 @@ describe('曝光', () => {
   it('大片雪地过亮时压低曝光使其恰为白，零星的雪影响很小，不亮的雪没有影响', () => {
     const exposure = autoExposure(4000);
     const bright = 3 / exposure;
-    expect(protectHighlights(exposure, bright, 0.5) * bright).toBeCloseTo(1, 10);
-    expect(protectHighlights(exposure, bright, 0.01) / exposure).toBeGreaterThan(0.9);
-    expect(protectHighlights(exposure, bright, 0)).toBe(exposure);
-    expect(protectHighlights(exposure, 0.5 / exposure, 0.5)).toBe(exposure);
+    const protect = (luminance: number, share: number) =>
+      protectHighlights(exposure, { luminance, share, dominantShare: 0.15 });
+    expect(protect(bright, 0.5) * bright).toBeCloseTo(1, 10);
+    expect(protect(bright, 0.01) / exposure).toBeGreaterThan(0.9);
+    expect(protect(bright, 0)).toBe(exposure);
+    expect(protect(0.5 / exposure, 0.5)).toBe(exposure);
   });
 });
 

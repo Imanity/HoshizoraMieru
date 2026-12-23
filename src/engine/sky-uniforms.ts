@@ -1,4 +1,5 @@
-import { Matrix3, type Texture, Vector2, Vector3 } from 'three';
+import { type DepthTexture, Matrix3, Matrix4, type Texture, Vector2, Vector3 } from 'three';
+import { BUILT_UP_SPAN_M } from '../core/buildings/built-up.ts';
 import type { Vec3 } from '../core/math/vec3.ts';
 import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
 import { beamThroughClouds, CLOUD } from '../core/photometry/clouds.ts';
@@ -32,6 +33,10 @@ import view from './shaders/view.glsl?raw';
 
 /** 散射查找表的分辨率：相对方位 × 高度 */
 export const SKY_VIEW_SIZE = [96, 128] as const;
+/** 建筑的影子分为几幅，各自覆盖到多远，米：近处清晰，远处粗略 */
+export const SHADOW_SPANS_M = [100, 600, 3000];
+/** 离眼睛不到这么远的建筑不画；越小，远处的深度越不精确，米 */
+const NEAREST_DEPTH_M = 1;
 /** 同时处理底片光晕的亮星数；20° 视场内亮于 4 等的星很少超过此数 */
 export const MAX_HALOS = 16;
 
@@ -53,6 +58,8 @@ const constants = Object.entries({
   DSS_MAX_LUMINANCE,
   DSS_H_ALPHA_SLOPE: DSS_H_ALPHA.slope,
   LAMP_COLOR,
+  NEAREST_DEPTH_M,
+  BUILT_UP_SPAN_M,
   CLOUD_OPTICAL_DEPTH,
   NOISE_SIZE,
   ASYMMETRY_CLOUD: CLOUD.ASYMMETRY,
@@ -65,6 +72,7 @@ const constants = Object.entries({
   .concat(
     `#define VIEW_STEPS ${VIEW_STEPS}`,
     `#define MAX_HALOS ${MAX_HALOS}`,
+    `#define SHADOW_MAPS ${SHADOW_SPANS_M.length}`,
     `#define SKY_VIEW_SIZE ivec2(${SKY_VIEW_SIZE.join(', ')})`,
     // 按列填入原矩阵的行，因此使用时左乘：颜色 * TO_SRGB
     `#define TO_SRGB mat3(${TO_SRGB.map(vector).join(', ')})`,
@@ -106,10 +114,8 @@ export const createSkyUniforms = () => ({
   sunDirection: { value: new Vector3() },
   moonDirection: { value: new Vector3() },
   /** 散射查找表，由 SkyView 每帧重绘 */
-  sunSmooth: texture(),
-  sunAerosol: texture(),
-  moonSmooth: texture(),
-  moonAerosol: texture(),
+  scatteredSmooth: texture(),
+  scatteredAerosol: texture(),
   transmittanceTable: texture(),
   multipleTable: texture(),
   aerosolScale: { value: 1 },
@@ -146,6 +152,16 @@ export const createSkyUniforms = () => ({
   /** 上下颠倒的天空及其尺寸，由 Mirror 写入 */
   mirror: texture(),
   mirrorSize: { value: new Vector2(1, 1) },
+  /** 正在画倒影时，把建筑抬高这么多，米；由 Mirror 写入 */
+  mirrorRise: { value: 0 },
+  /** 各处建筑的密集程度、其中心相对机位的位移，与路灯的照度，由 BuildingsLayer 写入 */
+  builtUp: { value: placeholder([0, 0, 0]) as Texture },
+  builtUpCenter: { value: new Vector2() },
+  streetLight: { value: new Vector3() },
+  /** 建筑的影子，由 BuildingShadows 写入；shadowDirection 为投下影子的光源，没有时为零矢量 */
+  buildingShadow: { value: null as DepthTexture | null },
+  shadowMatrices: { value: Array.from({ length: SHADOW_SPANS_M.length }, () => new Matrix4()) },
+  shadowDirection: { value: new Vector3() },
 });
 
 export type SkyUniforms = ReturnType<typeof createSkyUniforms>;

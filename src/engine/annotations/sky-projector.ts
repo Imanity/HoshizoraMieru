@@ -1,5 +1,6 @@
 import { toHorizontal } from '../../core/astro/horizontal.ts';
 import { applyRefraction } from '../../core/astro/refraction.ts';
+import { silhouetteAltitude } from '../../core/buildings/silhouette.ts';
 import { rotate } from '../../core/math/mat3.ts';
 import type { Vec3 } from '../../core/math/vec3.ts';
 import { ndcToDirection, project, toViewSpace } from '../../core/optics/projection.ts';
@@ -13,7 +14,7 @@ export type Point = [x: number, y: number];
 export interface SkyPoint {
   /** 地平坐标系中的视方向 */
   apparent: Vec3;
-  /** 被地景遮挡；不显示地景时总为 false */
+  /** 被地景或建筑遮挡；不显示地景时总为 false */
   hidden: boolean;
 }
 
@@ -34,6 +35,7 @@ export class SkyProjector {
     if (
       last?.celestial !== frame.celestial ||
       last.skyline !== frame.skyline ||
+      last.buildings !== frame.buildings ||
       last.layers.ground !== frame.layers.ground
     )
       this.points.clear();
@@ -63,10 +65,13 @@ export class SkyProjector {
   }
 
   isHidden(apparent: Vec3) {
-    const { layers, skyline } = this.current;
+    const { layers, skyline, buildings } = this.current;
     if (!layers.ground) return false;
     const [azimuth, altitude] = toHorizontal(apparent);
-    return altitude < skylineAltitude(skyline, azimuth);
+    return (
+      altitude < skylineAltitude(skyline, azimuth) ||
+      altitude < silhouetteAltitude(buildings?.silhouette, azimuth)
+    );
   }
 
   /** 画面外的点也给出坐标；只有正后方的点无法投影 */

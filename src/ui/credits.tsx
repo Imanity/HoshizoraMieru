@@ -10,7 +10,8 @@ export function Credits() {
     <footer className="credits">
       <button type="button" onClick={() => setOpen(true)}>
         <small>
-          影像 DSS · 恒星 HYG · 地形 Mapterhorn · 地表 EOxCloudless · 地图 OpenStreetMap ·{' '}
+          影像 DSS · 恒星 HYG · 地形 Mapterhorn · 地表 EOxCloudless · 地图 OpenStreetMap · 建筑
+          Overture ·{' '}
         </small>
         数据来源与署名
       </button>

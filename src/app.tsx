@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SkyEngine } from './engine/sky-engine.ts';
+import { runBuildings } from './state/buildings.ts';
 import { runClock } from './state/clock.ts';
 import { runLightPollution } from './state/light-pollution.ts';
 import { runOffline } from './state/offline.ts';
@@ -53,6 +54,7 @@ export function App() {
       saveCameras(),
       runClock(),
       runTerrain(),
+      runBuildings(),
       runSnow(),
       runWater(),
       runLightPollution(),

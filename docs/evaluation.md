@@ -46,9 +46,12 @@
 | 机位选择底图           | OpenFreeMap 矢量瓦片，dark 样式                                        | 数据为 ODbL，需署名                                                                | 可用；原样式过暗，由 `data/base-map.ts` 提亮                                                               |
 | 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层                            | 同上                                                                               | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap                                                        |
 | 水面的范围             | OpenFreeMap 矢量瓦片的 `water` 图层                                    | 同上                                                                               | 青岛两处分别为 45 与 49 张，其中一部分与山峰共用；连同潮汐约占 4 MB                                        |
+| 建筑                   | Overture Maps 的建筑图层，PMTiles 瓦片，存于 AWS                       | **ODbL-1.0**，须署名 Overture 与 OpenStreetMap                                     | 每个机位 0.03–7.3 MB，2–7 s；每月更新，只保留最近两版；内地与小镇的高度多半缺失                            |
 | 潮汐                   | Open-Meteo Marine 的 `sea_level_height_msl`（MeteoFrance SMOC，0.08°） | 免费版仅限非商业；数据 CC BY 4.0，须按原文致谢哥白尼海洋服务；**注明不可用于航海** | 一年逐时约 143 KB；近岸的格子常无数据，改用附近的海面；西雅图一带没有                                      |
 
 Sentinel-2 的影像目录由 Element 84 的 [Earth Search](https://github.com/Element84/earth-search) 提供，文件存放在 AWS 的[公开数据集](https://registry.opendata.aws/sentinel-2-l2a-cogs/)中，两者都不需要账号，但没有服务承诺。只读取所需范围与分辨率的部分，不下载整景。
+
+Overture 的瓦片地址含有版本号，因此先查最新一版。这些瓦片由 Overture 作为[示例](https://docs.overturemaps.org/examples/overture-tiles/)提供，没有服务承诺；高度只在最细的 14 级才有。它汇集 OpenStreetMap、微软等多家的轮廓，署名方式见其[说明](https://docs.overturemaps.org/attribution/)。
 
 瓦片以 IRSA 为首选、CDS 为备用。CDS 的 `alaskybis` 镜像在开发机上连接超时，不采用。
 
@@ -87,7 +90,7 @@ Sentinel-2 的影像目录由 Element 84 的 [Earth Search](https://github.com/E
 
 ### 依赖库
 
-`astronomy-engine`（MIT，太阳、月球、行星位置与升落事件）、`three`（MIT）、`maplibre-gl`（BSD-3-Clause）、`@photostructure/tz-lookup`（CC0，由坐标查时区）、`@mapbox/vector-tile` 与 `pbf`（BSD-3-Clause，解码山峰与水面；MapLibre 本就依赖它们）。Aladin Lite 是 LGPL，只参考其思路，不复制代码。
+`astronomy-engine`（MIT，太阳、月球、行星位置与升落事件）、`three`（MIT）、`maplibre-gl`（BSD-3-Clause）、`@photostructure/tz-lookup`（CC0，由坐标查时区）、`@mapbox/vector-tile` 与 `pbf`（BSD-3-Clause，解码山峰与水面；MapLibre 本就依赖它们）、`pmtiles`（BSD-3-Clause，按范围读取建筑瓦片，自行解析目录与压缩并不划算）、`earcut`（ISC，把带天井的屋顶切成三角形）。Aladin Lite 是 LGPL，只参考其思路，不复制代码。
 
 ## 风险
 
@@ -105,6 +108,8 @@ Sentinel-2 的影像目录由 Element 84 的 [Earth Search](https://github.com/E
 | 地表影像服务停用                 | 地面退回素色               | 保存机位时跳过并注明；山形、光影与积雪不受影响                   |
 | 潮位被当作航海依据               | 安全风险                   | 面板写明是推算、不含风暴增水、不可用于航海                       |
 | 地表影像不随季节变化             | 冬天的草坡仍是绿的         | 机位面板注明；有雪处由积雪图覆盖                                 |
+| 建筑瓦片停用或改版               | 画面中没有建筑             | 界面说明；保存机位时跳过建筑，其余照常                           |
+| 建筑的高度多为估计               | 误判月亮与楼的位置关系     | 面板写明估计所占的比例；规划暂不计入建筑，见 M16                 |
 | 浏览器清除已保存的内容           | 到了野外才发现不能用       | 保存时请求持久存储；iOS 上提示先添加到主屏幕；机位旁写明保存时间 |
 | 地图坐标系不一致                 | 机位偏移数百米             | 全程使用 WGS-84；若改用国内底图，须在接入层转换 GCJ-02           |
 

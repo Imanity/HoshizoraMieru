@@ -2,10 +2,9 @@
 uniform float exposure;
 uniform vec3 sunDirection;
 uniform vec3 moonDirection;
-uniform sampler2D sunSmooth;
-uniform sampler2D sunAerosol;
-uniform sampler2D moonSmooth;
-uniform sampler2D moonAerosol;
+/** 散射查找表，左半为日光，右半为月光；两者合为一幅，以免超出纹理的数量限制 */
+uniform sampler2D scatteredSmooth;
+uniform sampler2D scatteredAerosol;
 uniform vec3 airglow;
 uniform vec3 rayleighDepth;
 uniform vec3 aerosolDepth;
@@ -19,13 +18,14 @@ float aerosolPhase(float cosAngle) {
     / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * ASYMMETRY * cosAngle, 1.5));
 }
 
-vec3 scatteredLight(vec3 direction, vec3 source, sampler2D smoothMap, sampler2D aerosolMap, float beam) {
+vec3 scatteredLight(vec3 direction, vec3 source, float side, float beam) {
   float relative = atan(abs(direction.x * source.y - direction.y * source.x), dot(direction.xy, source.xy));
   float elevation = atan(direction.z, length(direction.xy));
   vec2 cell = vec2(relative / PI, sqrt(elevation / (0.5 * PI)));
   vec2 uv = (cell * vec2(SKY_VIEW_SIZE - 1) + 0.5) / vec2(SKY_VIEW_SIZE);
-  return textureLod(smoothMap, uv, 0.0).rgb
-    + textureLod(aerosolMap, uv, 0.0).rgb * aerosolPhase(dot(direction, source)) * beam;
+  uv.x = 0.5 * (uv.x + side);
+  return textureLod(scatteredSmooth, uv, 0.0).rgb
+    + textureLod(scatteredAerosol, uv, 0.0).rgb * aerosolPhase(dot(direction, source)) * beam;
 }
 
 vec3 airglowLight(float sinAltitude) {
@@ -46,8 +46,8 @@ vec4 sampleSky(sampler2D table, vec3 direction) {
 // beams 为日、月直射光照到沿途空气的比例
 vec3 airlight(vec3 direction, vec2 beams) {
   vec3 mirrored = vec3(direction.xy, abs(direction.z));
-  vec3 scattered = scatteredLight(mirrored, sunDirection, sunSmooth, sunAerosol, beams.x)
-    + scatteredLight(mirrored, moonDirection, moonSmooth, moonAerosol, beams.y);
+  vec3 scattered = scatteredLight(mirrored, sunDirection, 0.0, beams.x)
+    + scatteredLight(mirrored, moonDirection, 1.0, beams.y);
   return max(vec3(0.0), scattered * TO_SRGB) + sampleSky(skyglow, direction).rgb * exposure;
 }
 

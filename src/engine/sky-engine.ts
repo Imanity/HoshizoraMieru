@@ -20,6 +20,7 @@ import { discGlare } from './disc-glare.ts';
 import type { FrameState, SkyLayer } from './frame.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
 import { GRID_IDS } from './grid.ts';
+import { BuildingsLayer } from './layers/buildings-layer.ts';
 import { CloudsLayer } from './layers/clouds-layer.ts';
 import { CometsLayer } from './layers/comets-layer.ts';
 import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
@@ -62,13 +63,15 @@ export class SkyEngine {
   private readonly scenes = { celestial: new Scene(), overlay: new Scene() };
   private readonly target = new WebGLRenderTarget(1, 1, {
     type: HalfFloatType,
-    depthBuffer: false,
     samples: SAMPLES,
+    resolveDepthBuffer: false,
   });
   private readonly uniforms = createSkyUniforms();
   private readonly skyView = new SkyView(this.uniforms);
   private readonly mirror = new Mirror(this.uniforms);
   private readonly bloom = new Bloom();
+  private readonly ground;
+  private readonly buildings;
   private readonly toneMapping = createFullscreenMesh({
     defines: {
       ...BLOOM_DEFINES,
@@ -130,6 +133,10 @@ export class SkyEngine {
       grab: (point) => this.frame && this.annotations.grab(point, this.frame),
       hover: this.hover,
     });
+    this.ground = new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
+      reportDownload('imagery', fraction),
+    );
+    this.buildings = new BuildingsLayer(this.uniforms, this.ground.terrain);
     this.addLayers(this.addStars());
 
     this.unsubscribe = useScene.subscribe(this.invalidate);
@@ -175,10 +182,9 @@ export class SkyEngine {
     this.addReflected(new SkyGlowLayer(this.uniforms));
     this.addReflected(new CloudsLayer(this.uniforms, this.invalidate));
     this.addReflected(new MeteorsLayer(this.uniforms));
-    const ground = new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
-      reportDownload('imagery', fraction),
-    );
-    void this.addLayer(ground).then(() => this.reportSource({ ground: 'ready' }));
+    const ground = this.addLayer(this.ground);
+    void ground.then(() => this.reportSource({ ground: 'ready' }));
+    this.addReflected(this.buildings, ground);
     for (const id of GRID_IDS) void this.addLayer(new GridLayer(id, this.uniforms));
   }
 
@@ -200,23 +206,23 @@ export class SkyEngine {
 
   /**
    * 着色器在后台编译，编好之前先不画这一层。地面的着色器很长，在 Windows 上首次编译
-   * 需要六秒多（此后有缓存），直接绘制会使整个页面停住。
+   * 需要六秒多（此后有缓存），直接绘制会使整个页面停住。after 为须先画出的另一层。
    */
-  private async addLayer(layer: SkyLayer) {
+  private async addLayer(layer: SkyLayer, after?: Promise<void>) {
     this.layers.push(layer);
     const scene = this.scenes[layer.pass];
     // 编译的结果与绘制的目标有关
     this.renderer.setRenderTarget(layer.pass === 'celestial' ? this.target : null);
-    await this.renderer.compileAsync(layer.object, this.camera, scene);
+    await Promise.all([this.renderer.compileAsync(layer.object, this.camera, scene), after]);
     if (this.disposed) return;
     scene.add(layer.object);
     this.invalidate();
   }
 
   /** 同时出现在水面的倒影中 */
-  private addReflected(layer: SkyLayer) {
+  private addReflected(layer: SkyLayer, after?: Promise<void>) {
     this.mirror.add(layer.object);
-    void this.addLayer(layer);
+    void this.addLayer(layer, after);
   }
 
   private readonly invalidate = () => {
@@ -311,7 +317,9 @@ export class SkyEngine {
     const animating = this.layers.map((layer) => layer.update(frame)).some(Boolean);
 
     this.skyView.render(this.renderer, frame.sky, frame.exposure);
-    if (frame.waterInView) this.mirror.render(this.renderer, this.scenes.celestial, this.camera);
+    this.buildings.castShadows(this.renderer);
+    if (frame.waterLevelM !== null)
+      this.mirror.render(this.renderer, this.scenes.celestial, this.camera, frame.waterLevelM);
     this.renderer.setRenderTarget(this.target);
     this.renderer.clear();
     this.renderer.render(this.scenes.celestial, this.camera);

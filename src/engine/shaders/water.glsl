@@ -13,15 +13,6 @@ uniform float seaLevel;
 /** 画面上下颠倒后的天空，见 mirror.ts */
 uniform sampler2D mirror;
 uniform vec2 mirrorSize;
-/** 被云遮住的天空的比例 */
-uniform float cloudiness;
-/** 天光在水平面上的照度，lx */
-uniform vec3 skylight;
-uniform float pixelAngle;
-
-/** 日月的角半径都约为 16′ */
-const float DISC_RADIUS = 0.00465;
-
 /** 海拔在此范围内的水面视为海，随潮汐涨落 */
 const float SEA_BAND_M = 1.5;
 /** 波峰约每四个波长弯曲一次：弯曲的波矢量在垂直、平行于波矢量方向上所占的比例，以及相位摆动的幅度 */
@@ -94,18 +85,19 @@ vec3 atElevation(vec3 direction, float elevation) {
   return vec3(normalize(direction.xy) * cos(elevation), sin(elevation));
 }
 
-/** 天空在某一方向的亮度，已乘曝光；blur 为横向散开的角度 */
-vec3 mirroredSky(vec3 direction, float blur) {
+/** 天空与建筑在某一方向的亮度，已乘曝光，第四通道为建筑的距离，没有时为 0；blur 为横向散开的角度 */
+vec4 mirroredSky(vec3 direction, float blur) {
   // 倒影离开画面后没有细节可用，只取平均的亮度
   vec3 average = mix(exposedSky(direction), skylight / PI * exposure, cloudiness);
   vec3 seen = vec3(direction.xy, -direction.z) * viewBasis;
-  if (k + seen.z <= 0.0) return average;
+  if (k + seen.z <= 0.0) return vec4(average, 0.0);
   vec2 spot = seen.xy / ((k + seen.z) * halfExtent);
   float inside = 1.0 - smoothstep(0.8, 1.0, max(abs(spot.x), abs(spot.y)));
-  if (inside <= 0.0) return average;
+  if (inside <= 0.0) return vec4(average, 0.0);
   float texel = 2.0 * halfExtent.y / mirrorSize.y;
-  vec3 detail = textureLod(mirror, spot * 0.5 + 0.5, log2(max(1.0, blur / texel))).rgb;
-  return mix(average, detail, inside);
+  vec4 detail = textureLod(mirror, spot * 0.5 + 0.5, log2(max(1.0, blur / texel)));
+  // 建筑的距离记为负数，见 building.frag.glsl
+  return vec4(mix(average, detail.rgb, inside), max(0.0, -detail.a));
 }
 
 /** 倒影中的岸与山 */

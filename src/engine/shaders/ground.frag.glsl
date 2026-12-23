@@ -1,12 +1,4 @@
-uniform vec3 haze;
-uniform vec2 clearance;
-/** 日、月在大气外的照度，lx，以及穿过云层后剩余的比例 */
-uniform vec2 beamIlluminance;
-uniform vec2 beamPassed;
-uniform float siteAltitude;
 uniform vec2 viewport;
-/** 有没有真实地形；没有时画成平地 */
-uniform bool surveyed;
 /** 前 LEVELS 层为被雪覆盖的比例，其后为被水覆盖的比例，合为一个纹理以免超出数量限制。
  * 每格与同一级地形一样大；移动机位后会错开，因此各有机位在其中的位置 */
 uniform sampler2DArray covers;
@@ -125,22 +117,14 @@ vec3 decodeSigned(vec3 code) {
   return code * (255.0 / 127.0) - (128.0 / 127.0);
 }
 
-/** 日或月到达某处的直射光，以垂直于光线的照度计；radius 为影子边缘过渡的角度 */
-vec3 beamTo(vec3 direction, float illuminance, vec2 offset, float height, float radius) {
-  // 白天的月光可以忽略，不必计算投影
-  if (illuminance < 1e-3 * skylight.g) return vec3(0.0);
-  // 高处的空气稀薄，地平线也更低：日出前、日落后山顶仍被照亮
-  vec3 up = normalize(vec3(offset / EARTH_RADIUS_M, 1.0));
-  vec3 light = max(vec3(0.0), directLight(EARTH + siteAltitude + height / 1000.0, dot(up, direction)) * TO_SRGB);
-  if (light.r <= 0.0) return vec3(0.0);
-  return light * illuminance * (surveyed ? sunlit(offset, height, direction, radius) : 1.0);
-}
-
 /** 日或月直射到坡面的照度 */
 vec3 beamOn(vec3 normal, vec3 direction, float illuminance, vec2 offset, float height, float radius) {
   float facing = dot(normal, direction);
   return facing > 0.0 ? facing * beamTo(direction, illuminance, offset, height, radius) : vec3(0.0);
 }
+
+/** 密集的街区中，地面平均见到的天空的比例，约数 */
+const float STREET_OPEN = 0.5;
 
 /** 某处的地面 */
 struct Ground {
@@ -197,16 +181,11 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
 /** 被日月与天空照亮的地面，已乘曝光 */
 vec3 litGround(Ground ground, vec2 offset, float radius) {
   vec2 beams = beamIlluminance * beamPassed;
-  vec3 illuminance = skylight * ground.open
+  float city = builtUpAt(offset);
+  vec3 illuminance = skylight * ground.open * mix(1.0, STREET_OPEN, city) + streetLight * city
     + beamOn(ground.normal, sunDirection, beams.x, offset, ground.height, radius)
     + beamOn(ground.normal, moonDirection, beams.y, offset, ground.height, radius);
   return ground.albedo * illuminance / PI * exposure;
-}
-
-/** 空气透视：远处逐渐融入同方位地平线附近的天空；日月被山挡住时，其间的空气也在阴影里 */
-vec3 throughAir(vec3 light, vec3 direction, float range) {
-  vec3 airlight = exposedSky(normalize(vec3(direction.xy, 0.02)), clearance);
-  return mix(airlight, light, exp(-haze * range));
 }
 
 /** 某处被水覆盖的比例，画成宽约一个像素的水岸。已被冰雪盖住的水面按雪地画 */
@@ -240,17 +219,20 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   vec3 reflected = reflect(-toEye, normal);
   float elevation = asin(clamp(reflected.z, -1.0, 1.0)) + view.g;
   float blur = max(2.0 * deviation * sin(altitude), pixelAngle);
-  vec3 mirrored = 0.5 * (mirroredSky(atElevation(reflected, elevation + view.b), blur)
-    + mirroredSky(atElevation(reflected, elevation - view.b), blur));
+  vec4 upper = mirroredSky(atElevation(reflected, elevation + view.b), blur);
+  vec4 lower = mirroredSky(atElevation(reflected, elevation - view.b), blur);
+  vec3 mirrored = 0.5 * (upper.rgb + lower.rgb);
+  float building = max(upper.a, lower.a);
 
   // 近山与远山的倒影本应互相渗透，而这里只取一处；各像素略微错开，才不会留下一道硬边
   vec3 center = atElevation(reflected, elevation);
   float rough = smoothstep(SHARP, DIFFUSE, view.b);
   vec3 toShore = rough > 0.0 ? atElevation(center, asin(center.z) + rough * view.b * grain()) : center;
   Shore shore = findShore(offset, height, toShore, view.b, asin(toShore.z) - asin(center.z));
-  if (shore.share > 0.0) {
-    vec2 landing = offset + toShore.xy * shore.distance;
-    float away = length(landing);
+  vec2 landing = offset + toShore.xy * shore.distance;
+  float away = length(landing);
+  // 岸边的建筑挡在山前
+  if (shore.share > 0.0 && (building <= 0.0 || building > away)) {
     float width = max(pixel, shore.distance * max(blur, view.b));
     // 高程在岸线处是渐变的，常先碰到还算作湖面的一格；往岸上再取一点，否则照出的是湖水的颜色
     if (waterShare(landing, away, width) > 0.0) landing += normalize(toShore.xy) * 2.0 * spacingAt(away);
@@ -276,12 +258,16 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
 /** 某处地面或水面到达眼睛的亮度，已乘曝光 */
 vec3 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
   vec2 offset = heading * range;
-  if (!surveyed) return throughAir(litGround(PLAIN, offset, DISC_RADIUS), direction, range);
   float pixel = range * pixelAngle;
   // 仰望时看不到水面：高程不准，河岸的坡面上也会标着水
-  float share = direction.z < -2.0 * CURVE * range ? waterShare(offset, range, pixel / max(0.05, -direction.z)) : 0.0;
+  float share = 0.0;
+  if (surveyed && direction.z < -2.0 * CURVE * range) share = waterShare(offset, range, pixel / max(0.05, -direction.z));
   vec3 light = vec3(0.0);
-  if (share < 1.0) light = (1.0 - share) * litGround(groundAt(direction, offset, range, pixel, foot), offset, DISC_RADIUS);
+  if (share < 1.0) {
+    Ground ground = PLAIN;
+    if (surveyed) ground = groundAt(direction, offset, range, pixel, foot);
+    light = (1.0 - share) * litGround(ground, offset, DISC_RADIUS);
+  }
   if (share > 0.0) {
     float height = coarseHeight(mercatorOffset(offset), range);
     bool sea = abs(height + eyeElevation) < SEA_BAND_M;
@@ -297,6 +283,11 @@ vec3 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
     light += share * waterLight(direction, offset, range, height, sea);
   }
   return min(vec3(6e4), throughAir(light, direction, range));
+}
+
+/** 深度缓冲中的值，由近到远为 0–1；与 building.glsl 一致，才能同建筑比较远近 */
+float depthAt(vec3 direction, float distance) {
+  return 1.0 - NEAREST_DEPTH_M / (distance * (dot(direction, viewBasis[2]) + k));
 }
 
 void main() {
@@ -319,4 +310,6 @@ void main() {
     ground = mix(ground, shade(direction, heading, front, foot), sight.share);
   }
   color = vec4(ground, 1.0);
+  float seen = sight.share > 0.5 ? sight.ridge : sight.range;
+  gl_FragDepth = depthAt(direction, seen / max(horizontal, 1e-6));
 }

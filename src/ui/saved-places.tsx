@@ -7,6 +7,7 @@ import { useOnline } from './online.ts';
 
 const SCENERY: Record<SavedScenery, string> = {
   imagery: '地表影像',
+  buildings: '建筑',
   snow: '积雪',
   water: '水面与潮汐',
 };
@@ -72,7 +73,7 @@ function SavingNote() {
     );
   if (!online)
     return places.length > 0
-      ? '没有网络，只有已保存的机位及其两公里内有山脊线、积雪与天气预报。'
+      ? '没有网络，只有已保存的机位及其两公里内有山脊线、建筑、积雪与天气预报。'
       : '没有网络，也没有保存过的机位，山脊线与天气预报暂不可用。';
   return <SizeNote />;
 }
@@ -86,7 +87,7 @@ function SizeNote() {
   return (
     <>
       {bytes !== null && `约需下载 ${Math.round(bytes / 1e6)} MB，`}
-      之后没有网络也能看这里的星空、山脊线、积雪与天气预报。
+      之后没有网络也能看这里的星空、山脊线、建筑、积雪与天气预报。
       {isSafariTab &&
         'Safari 会清除七天没有打开的网站，请先「添加到主屏幕」，再从主屏幕打开并保存。'}
     </>

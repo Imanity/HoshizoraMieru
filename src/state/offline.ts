@@ -1,4 +1,5 @@
 import { withAncestors } from '../core/terrain/imagery-tiles.ts';
+import { loadBuildings } from '../data/buildings.ts';
 import { loadImagery } from '../data/ground-imagery.ts';
 import {
   canWorkOffline,
@@ -33,7 +34,9 @@ const SNOW_BYTES = 3e6;
 const IMAGERY_BYTES = 2e6;
 /** 水面的地图瓦片与一年的潮位 */
 const WATER_BYTES = 2e6;
-const SCENERY_BYTES = PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES + WATER_BYTES;
+/** 建筑，实测山区不到 0.1 MB、县城 0.5–3.5 MB、城市 5–11 MB，按县城计 */
+const BUILDING_BYTES = 3e6;
+const SCENERY_BYTES = PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES + WATER_BYTES + BUILDING_BYTES;
 /** 1 Mbps 下也能下完 */
 const SAVE_TIMEOUT_MS = 300_000;
 /** 约 6 米，大于网址中坐标的舍入误差 */
@@ -104,7 +107,7 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
-  // 积雪、地表影像与水面来自第三方的公益服务，不因它们停用而让出行前无法保存
+  // 积雪、地表影像、水面与建筑来自第三方的公益服务，不因它们停用而让出行前无法保存
   const missing: SavedPlace['missing'] = [];
   const attempt = async (item: SavedScenery, load: () => Promise<unknown>) => {
     try {
@@ -137,7 +140,12 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
       const sea = nearbySea(water, place);
       if (sea) await loadTide(place, sea, signal, keepIn);
     });
-    report(appBytes + PLACE_BYTES + IMAGERY_BYTES + WATER_BYTES);
+    const beforeBuildings = appBytes + PLACE_BYTES + IMAGERY_BYTES + WATER_BYTES;
+    await attempt('buildings', () =>
+      loadBuildings({ ...place, marginM: KEPT_MARGIN_M, keepIn }, signal, (fraction) =>
+        report(beforeBuildings + fraction * BUILDING_BYTES),
+      ),
+    );
     await attempt('snow', async () => {
       await untilSnowSettles(signal);
       await loadSnow({ ...place, ...terrain, period: { kind: 'latest' }, keepIn }, signal);

@@ -80,3 +80,7 @@ export function formatOffset(timeMs: number, timeZone: string) {
   const [hours, rest] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60];
   return `UTC${minutes < 0 ? '−' : '+'}${hours}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`;
 }
+
+/** 当地时间，0–24 时 */
+export const localHourAt = (timeMs: number, timeZone: string) =>
+  ((timeMs + zoneOffsetMs(timeMs, timeZone)) / 3_600_000) % 24;

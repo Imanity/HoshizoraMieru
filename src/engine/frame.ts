@@ -16,6 +16,7 @@ import type { Lighting, SkyBody } from '../core/photometry/sky-state.ts';
 import type { Catch } from '../core/planner/composition.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
+import type { Buildings } from '../data/buildings.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 import type { LayerId, MeteorAlignment, TerrainState, Viewing } from '../state/scene.ts';
@@ -98,8 +99,12 @@ export interface FrameState {
   snow: Snow | null;
   /** 不显示水面，或未能载入时为 null */
   water: Water | null;
-  /** 画面中看得见水面 */
-  waterInView: boolean;
+  /** 画面中的水面相对眼睛的高度，米；看不见水面时为 null */
+  waterLevelM: number | null;
+  /** 市区地面上路灯的照度，lx；不计光污染时为 0 */
+  streetLight: number;
+  /** 不显示建筑，或尚未载入时为 null */
+  buildings: Buildings | null;
   /** 吹起波浪的风 */
   wind: Wind;
   /** 潮位，相对平均海面，米；离海很远时为 0 */
@@ -108,6 +113,8 @@ export interface FrameState {
   waterShutterS: number;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];
+  /** 日、月没有被山或建筑挡住的程度，0–1 */
+  unobstructed: [sun: number, moon: number];
   viewing: Viewing;
   cameraBody: CameraBody;
   /** 亮度（cd/m²）→ 色调映射输入 */
@@ -121,6 +128,8 @@ export interface FrameState {
   layers: Record<LayerId, boolean>;
   /** 场景时间，UTC 毫秒 */
   timeMs: number;
+  /** 机位的当地时间，0–24 时 */
+  localHour: number;
   /** 动画时间，毫秒 */
   now: number;
 }
@@ -148,6 +157,7 @@ export const RENDER_ORDER = {
   clouds: 250,
   meteors: 260,
   ground: 300,
+  buildings: 310,
 };
 
 /** 折射最多使天体偏移约 0.6°，查找画面内的天体时留出余量 */
