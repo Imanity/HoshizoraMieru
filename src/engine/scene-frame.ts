@@ -308,7 +308,8 @@ export function createFrameBuilder() {
       const lit = litWindows(view, buildings.silhouette, skyline, localHour);
       highlights.push({
         luminance: lit.luminance / WINDOW_HEADROOM,
-        share: lit.share * cityPriority(luminance),
+        // 近处的窗占得再多，也随天空的亮度逐渐计入，晨昏时曝光才不会骤变
+        share: Math.min(DOMINANT_WINDOWS, lit.share) * cityPriority(luminance),
         dominantShare: DOMINANT_WINDOWS,
       });
     }
