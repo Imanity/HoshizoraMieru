@@ -8,8 +8,10 @@ import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
+import type { Aim, CameraSetup } from '../core/optics/camera.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
+import type { ArchOptions } from '../core/planner/arch.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 
 export interface SkyPointing {
@@ -52,6 +54,17 @@ export interface Loadable<T> {
   items: T[];
 }
 
+/** 拍摄计划：单张取景，或拼接整条银河拱桥 */
+export interface ShootingPlan {
+  mode: 'single' | 'arch';
+  camera: CameraSetup;
+  /** 单张的指向 */
+  aim: Aim;
+  arch: ArchOptions;
+  /** 拱桥中正在查看的一张，按拍摄顺序 */
+  tile: number;
+}
+
 export interface SceneState {
   place: Place;
   terrain: TerrainState;
@@ -67,8 +80,9 @@ export interface SceneState {
   cameraBody: CameraBody;
   /** 自动曝光的补偿 */
   exposureEv: number;
-  /** 手动曝光参数；null 为自动曝光 */
-  manualExposure: CameraSettings | null;
+  /** 相机的曝光参数；快门建议以此为准，画面亮度仅在手动曝光时采用 */
+  cameraSettings: CameraSettings;
+  manualExposure: boolean;
   /** 白平衡色温；null 为自动 */
   whiteBalanceK: number | null;
   layers: Record<LayerId, boolean>;
@@ -77,6 +91,13 @@ export interface SceneState {
   comets: Loadable<Comet>;
   /** 界面占用的区域，CSS 像素；标注会避开 */
   panels: Box[];
+  plan: ShootingPlan;
+  /** 常用的相机与镜头组合 */
+  savedCameras: CameraSetup[];
+  /** 在天空中显示画框 */
+  framing: boolean;
+  /** 画面换成相机所见 */
+  viewfinder: boolean;
   /** 正在查看的天体 */
   selection: SkyObject | null;
   /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
@@ -100,7 +121,8 @@ export const useScene = create<SceneState>(() => ({
   viewing: 'camera',
   cameraBody: 'stock',
   exposureEv: 0,
-  manualExposure: null,
+  cameraSettings: { iso: 6400, aperture: 2.8, shutterS: 20 },
+  manualExposure: false,
   whiteBalanceK: null,
   layers: {
     stars: true,
@@ -122,6 +144,20 @@ export const useScene = create<SceneState>(() => ({
   catalog: { status: 'loading', items: [] },
   comets: { status: 'loading', items: [] },
   panels: [],
+  plan: {
+    mode: 'single',
+    camera: {
+      sensor: { widthMm: 36, heightMm: 24, megapixels: 24 },
+      focalLengthMm: 24,
+      portrait: false,
+    },
+    aim: { azimuth: 180 * RAD, altitude: 14 * RAD, roll: 0 },
+    arch: { overlap: 0.3, skyMargin: 12 * RAD, groundMargin: 10 * RAD, grid: null },
+    tile: 0,
+  },
+  savedCameras: [],
+  framing: false,
+  viewfinder: false,
   selection: null,
   survey: { pending: 0, stalled: false },
 }));

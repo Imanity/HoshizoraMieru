@@ -424,7 +424,7 @@ select {
   opacity: 1;
 }
 
-.layers {
+.tools {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -432,14 +432,28 @@ select {
   min-height: 0;
 }
 
+.tool-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+/* 面板收起后，仍看得出画框还开着 */
+.tool-buttons .button[data-active="true"] svg {
+  color: var(--warm);
+}
+
 /* 窗口较矮时在面板内滚动，不伸到时间栏下面 */
-.layers .panel {
+.tools .panel {
   display: grid;
   overflow-y: auto;
   scrollbar-width: thin;
   gap: 10px;
   width: 210px;
   padding: 14px 16px;
+}
+
+#plan-panel {
+  width: 268px;
 }
 
 .switch {
@@ -596,6 +610,195 @@ select {
   grid-column: 1 / -1;
   width: 100%;
   accent-color: var(--accent);
+}
+
+/* ---- 拍摄规划 ---- */
+
+.group-of-fields {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+.switch.group-of-fields {
+  display: flex;
+}
+
+.panel .button.primary {
+  color: #1a1408;
+  background-color: var(--warm);
+}
+
+.panel .button.primary:hover {
+  background-image: linear-gradient(rgb(255 255 255 / 25%), rgb(255 255 255 / 25%));
+}
+
+.choice input {
+  width: 72px;
+  height: 28px;
+  margin-right: 5px;
+  padding: 0 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  background: var(--fill);
+  border: 0;
+  border-radius: 7px;
+}
+
+.focal-length {
+  display: grid;
+  gap: 4px;
+}
+
+.focal-length > input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.saved {
+  display: inline-flex;
+  position: relative;
+}
+
+.saved .toggle {
+  padding-right: 24px;
+}
+
+.saved .remove {
+  position: absolute;
+  inset: 0 2px 0 auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  padding: 0;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.saved .remove:hover {
+  color: var(--ink);
+}
+
+.saved .remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.rules button {
+  padding: 5px 10px;
+  font-size: 16px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  background: var(--fill);
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.rules button:hover {
+  background: var(--fill-hover);
+}
+
+.rules small,
+.stepper small,
+.finder-bar small {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.aim {
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 0;
+  font-size: 15px;
+}
+
+.grid-size {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--ink-dim);
+}
+
+.grid-size strong {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 300;
+}
+
+.warning {
+  color: var(--warm);
+}
+
+.rows {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+  background: var(--fill);
+  border-radius: 9px;
+}
+
+.rows li {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr auto;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.arch-night {
+  display: grid;
+  gap: 6px;
+}
+
+.more {
+  display: grid;
+}
+
+.more summary {
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.more > :not(summary) {
+  margin-top: 10px;
+}
+
+/* 取景器中只留构图需要的内容 */
+.hud[data-viewfinder="true"] :is(.side, .readout, .chips, .bottom > .dock:not(.finder-bar)) {
+  display: none;
+}
+
+.dock.finder-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 26px;
+  width: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- 底部 ---- */
@@ -923,7 +1126,7 @@ select {
   }
 
   /* 面板向左伸出，不挤压机位卡片 */
-  .layers {
+  .tools {
     width: 0;
   }
 
@@ -937,13 +1140,13 @@ select {
     display: none;
   }
 
-  .position {
+  .object-card .position {
     gap: 14px;
     margin-top: 4px;
     font-size: 15px;
   }
 
-  .position small {
+  .object-card .position small {
     display: inline;
     margin-right: 4px;
   }
@@ -954,6 +1157,14 @@ select {
 
   .hud:has(.corner .panel, .place .panel) .object-card {
     display: none;
+  }
+
+  .finder-bar {
+    flex-wrap: wrap;
+  }
+
+  .finder-bar .stepper {
+    width: 100%;
   }
 
   .credits button {
@@ -999,7 +1210,7 @@ select {
 
   .palette,
   .place .panel,
-  .layers .panel {
+  .tools .panel {
     animation: appear 0.22s ease-out;
   }
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   type AnnotationId,
   type GridId,
@@ -7,7 +6,6 @@ import {
   useScene,
 } from '../state/scene.ts';
 import { ExposurePanel } from './exposure-panel.tsx';
-import { Icon } from './icons.tsx';
 
 const SCENERY: { id: SceneryId; label: string }[] = [
   { id: 'stars', label: '恒星与行星' },
@@ -31,35 +29,21 @@ const GRIDS: { id: GridId; label: string }[] = [
 ];
 
 export function LayersPanel() {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="layers">
-      <button
-        type="button"
-        className="button"
-        aria-expanded={open}
-        aria-controls="layers-panel"
-        onClick={() => setOpen(!open)}
-      >
-        <Icon name="layers" /> 图层
-      </button>
-      {open && (
-        <section id="layers-panel" className="panel" aria-label="图层与曝光">
-          {SCENERY.map((layer) => (
-            <LayerSwitch key={layer.id} {...layer} />
-          ))}
-          <CometsNote />
-          <Annotations />
-          <fieldset className="toggles">
-            <legend>坐标网格</legend>
-            {GRIDS.map((layer) => (
-              <LayerToggle key={layer.id} {...layer} />
-            ))}
-          </fieldset>
-          <ExposurePanel />
-        </section>
-      )}
-    </div>
+    <section id="layers-panel" className="panel" aria-label="图层与曝光">
+      {SCENERY.map((layer) => (
+        <LayerSwitch key={layer.id} {...layer} />
+      ))}
+      <CometsNote />
+      <Annotations />
+      <fieldset className="toggles">
+        <legend>坐标网格</legend>
+        {GRIDS.map((layer) => (
+          <LayerToggle key={layer.id} {...layer} />
+        ))}
+      </fieldset>
+      <ExposurePanel />
+    </section>
   );
 }
 

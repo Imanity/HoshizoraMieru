@@ -2,7 +2,7 @@ import { toHorizontal } from '../../core/astro/horizontal.ts';
 import { applyRefraction } from '../../core/astro/refraction.ts';
 import { rotate } from '../../core/math/mat3.ts';
 import type { Vec3 } from '../../core/math/vec3.ts';
-import { project, toViewSpace } from '../../core/optics/projection.ts';
+import { ndcToDirection, project, toViewSpace } from '../../core/optics/projection.ts';
 import { illuminanceToMagnitude } from '../../core/photometry/units.ts';
 import { thresholdIlluminance } from '../../core/photometry/vision.ts';
 import { skylineAltitude } from '../../core/terrain/skyline.ts';
@@ -79,6 +79,11 @@ export class SkyProjector {
         ((1 - plane[1] / view.halfExtent[1]) / 2) * this.height,
       ]
     );
+  }
+
+  /** 画面上的位置 → 视方向 */
+  toDirection([x, y]: Point): Vec3 {
+    return ndcToDirection((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, this.current.view);
   }
 
   /** 视方向在画面上的位置；在画面外时为 null */

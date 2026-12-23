@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { SkyEngine } from './engine/sky-engine.ts';
 import { runClock } from './state/clock.ts';
+import { runPlanStorage } from './state/plan-storage.ts';
 import { runSkyObjects } from './state/sky-objects.ts';
 import { runTerrain } from './state/terrain.ts';
 import { syncUrl } from './state/url.ts';
@@ -14,7 +15,14 @@ export function App() {
   useEffect(() => {
     if (!sky.current) return;
     // 先恢复网址中的场景，再启动依赖它的部分
-    const stops = [syncUrl(), runClock(), runTerrain(), runSkyObjects(), runShortcuts()];
+    const stops = [
+      syncUrl(),
+      runPlanStorage(),
+      runClock(),
+      runTerrain(),
+      runSkyObjects(),
+      runShortcuts(),
+    ];
     const engine = new SkyEngine(sky.current);
     stops.push(() => engine.dispose());
     return () => {

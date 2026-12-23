@@ -1,11 +1,12 @@
 import { RAD } from '../core/math/vec3.ts';
 import { hasModifier, isEditing } from '../state/keyboard.ts';
+import { toggleViewfinder } from '../state/plan.ts';
 import { flyTo, useScene } from '../state/scene.ts';
 
 const FACING: Record<string, number> = { n: 0, e: 90, s: 180, w: 270 };
 const DEFAULT_RATE = 600;
 
-/** 空格播放或暂停，N、E、S、W 转向四方；返回停止函数。方向键与缩放由 engine 处理。 */
+/** 空格播放或暂停，N、E、S、W 转向四方，Esc 退出取景器；返回停止函数。方向键与缩放由 engine 处理。 */
 export function runShortcuts() {
   const onKeyDown = (event: KeyboardEvent) => {
     if (hasModifier(event) || isEditing(event) || event.repeat) return;
@@ -14,7 +15,8 @@ export function runShortcuts() {
       // 飞行途中视场会临时拉开，应以目的地为准
       const { pointing, destination } = useScene.getState();
       flyTo({ ...(destination ?? pointing), azimuth: facing * RAD });
-    } else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+    } else if (event.key === 'Escape' && useScene.getState().viewfinder) toggleViewfinder();
+    else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
       useScene.setState(({ rate }) => ({ rate: rate === 0 ? DEFAULT_RATE : 0 }));
     }

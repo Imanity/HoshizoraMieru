@@ -1,28 +1,31 @@
-import { afterEach, expect, it } from 'vitest';
-import { fromHorizontal } from '../core/astro/horizontal.ts';
+import { afterEach, describe, expect, it } from 'vitest';
 import { angleBetween, RAD } from '../core/math/vec3.ts';
-import { frameView, ndcToDirection } from '../core/optics/projection.ts';
+import { cameraView } from '../core/optics/camera.ts';
+import { ndcToDirection } from '../core/optics/projection.ts';
+import { aimOf, changeAim, changeCamera, changePlan, toggleViewfinder } from '../state/plan.ts';
 import { useScene } from '../state/scene.ts';
 import { SkyControls } from './sky-controls.ts';
+import { createTransition, viewFrom, viewpointOf } from './viewpoint.ts';
 
 const [WIDTH, HEIGHT] = [1600, 900];
+const SIZE = { width: WIDTH, height: HEIGHT };
 const element = document.createElement('div');
 element.style.cssText = `position:fixed;inset:0;width:${WIDTH}px;height:${HEIGHT}px`;
 // 合成事件没有真实指针可供捕获
 element.setPointerCapture = () => {};
 document.body.append(element);
 const taps: [number, number][] = [];
-const controls = new SkyControls(
-  element,
-  () => {},
-  (point) => taps.push(point),
-);
+/** 按在画框的把手上时，记录指针经过的位置 */
+let dragged: [number, number][] | null = null;
+const controls = new SkyControls(element, () => {}, {
+  tap: (point) => taps.push(point),
+  grab: () => dragged && ((point) => dragged?.push(point)),
+  hover: () => {},
+});
 
 /** 光标处的天空方向，以及画面 */
 const skyAt = (x: number, y: number) => {
-  const { azimuth, altitude, fov } = useScene.getState().pointing;
-  const view = { forward: fromHorizontal(azimuth, altitude), fov, k: 1 };
-  const frame = frameView(view, WIDTH, HEIGHT);
+  const frame = viewFrom(viewpointOf(useScene.getState(), SIZE), SIZE);
   return { direction: ndcToDirection((x / WIDTH) * 2 - 1, 1 - (y / HEIGHT) * 2, frame), frame };
 };
 
@@ -110,4 +113,94 @@ it('飞行结束时准确到达目标', () => {
   expect(pointing.altitude).toBeCloseTo(destination.altitude, 9);
   expect(pointing.fov).toBeCloseTo(destination.fov, 9);
   expect(useScene.getState().destination).toBeNull();
+});
+
+it('按在画框上拖动时，天空不动；第二指按下后恢复缩放', () => {
+  const { pointing } = useScene.getState();
+  dragged = [];
+  pointer('pointerdown', 1, 700, 450);
+  pointer('pointermove', 1, 760, 430);
+  expect(dragged).toEqual([[760, 430]]);
+  expect(useScene.getState().pointing).toEqual(pointing);
+
+  pointer('pointerdown', 2, 900, 430);
+  pointer('pointermove', 2, 1000, 430);
+  expect(dragged).toHaveLength(1);
+  expect(useScene.getState().pointing.fov).toBeLessThan(pointing.fov);
+  pointer('pointerup', 1, 760, 430);
+  pointer('pointerup', 2, 1000, 430);
+  dragged = null;
+});
+
+describe('取景器中', () => {
+  const plan = () => useScene.getState().plan;
+  const wheel = (deltaY: number) => {
+    element.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX: 1200, clientY: 250 }));
+    settle();
+  };
+
+  it('照片完整显示在窗口中，占宽或高的 76%', () => {
+    toggleViewfinder();
+    for (const portrait of [false, true]) {
+      changeCamera({ portrait });
+      const photo = cameraView(plan().camera, plan().aim).halfExtent;
+      const { halfExtent } = skyAt(0, 0).frame;
+      expect(Math.max(photo[0] / halfExtent[0], photo[1] / halfExtent[1])).toBeCloseTo(0.76, 9);
+    }
+  });
+
+  it('滚轮改变焦距而不改变指向，且不超出范围', () => {
+    toggleViewfinder();
+    const { aim } = plan();
+    wheel(-600);
+    expect(plan().camera.focalLengthMm).toBeGreaterThan(40);
+    wheel(-20_000);
+    expect(plan().camera.focalLengthMm).toBeCloseTo(1200, 3);
+    wheel(40_000);
+    expect(plan().camera.focalLengthMm).toBeCloseTo(8, 3);
+    expect(plan().aim).toEqual(aim);
+  });
+
+  it('相机倾斜时拖动，手指仍压住原来的天空', () => {
+    toggleViewfinder();
+    changeAim({ altitude: 0.6, roll: 0.5 });
+    const before = skyAt(700, 450).direction;
+    pointer('pointerdown', 1, 700, 450);
+    pointer('pointermove', 1, 780, 380);
+    const { direction, frame } = skyAt(780, 380);
+    expect(angleBetween(before, direction) / frame.pixelAngle).toBeLessThan(0.5);
+    expect(plan().aim.roll).toBe(0.5);
+    pointer('pointerup', 1, 780, 380);
+  });
+
+  it('退出后画框位于画面中央，浏览的视场不变', () => {
+    const { fov } = useScene.getState().pointing;
+    toggleViewfinder();
+    changeAim({ azimuth: 1, altitude: 0.4 });
+    toggleViewfinder();
+    expect(useScene.getState().pointing).toEqual({ azimuth: 1, altitude: 0.4, fov });
+  });
+
+  it('拱桥各张的指向由求解得出，不能拖动', () => {
+    changePlan({ mode: 'arch' });
+    toggleViewfinder();
+    const before = aimOf(useScene.getState());
+    pointer('pointerdown', 1, 700, 450);
+    pointer('pointermove', 1, 780, 380);
+    pointer('pointerup', 1, 780, 380);
+    settle();
+    expect(aimOf(useScene.getState())).toEqual(before);
+  });
+});
+
+it('进出取景器时画面连续变化，可中途折返', () => {
+  const transition = createTransition();
+  const show = (now: number) => transition(useScene.getState(), SIZE, now).viewpoint;
+  const browsing = show(0);
+  toggleViewfinder();
+  expect(show(100)).toEqual(browsing);
+  expect(show(450).k).toBeCloseTo(0.5, 9);
+  toggleViewfinder();
+  expect(show(460).k).toBeCloseTo(0.5, 9);
+  expect(show(1500)).toEqual({ ...useScene.getState().pointing, k: 1, roll: 0 });
 });

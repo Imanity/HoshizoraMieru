@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { angleBetween, fromLonLat, RAD, type Vec3 } from '../math/vec3.ts';
 import {
+  fovOfExtent,
   frameView,
   ndcToDirection,
   planeHalfExtent,
@@ -31,6 +32,11 @@ describe('投影', () => {
   it('k=0 是直线投影，k=1 是球极投影', () => {
     expect(planeHalfExtent(90 * RAD, 0)).toBeCloseTo(Math.tan(45 * RAD), 12);
     expect(planeHalfExtent(90 * RAD, 1)).toBeCloseTo(Math.tan(22.5 * RAD), 12);
+  });
+
+  it.each([0, 0.4, 1])('k=%d 时由平面半宽可还原视场', (k) => {
+    for (const fov of [0.1, 24, 100, 160])
+      expect(fovOfExtent(planeHalfExtent(fov * RAD, k), k) / RAD).toBeCloseTo(fov, 6);
   });
 
   it('面向北时，东在左、天顶在上', () => {

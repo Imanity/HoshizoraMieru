@@ -1,10 +1,19 @@
 import { expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
-import { formatAzimuth, formatCoordinates, parseCoordinates } from './format.ts';
+import { formatAzimuth, formatCoordinates, formatDuration, parseCoordinates } from './format.ts';
 
 it('方位附带八方位名称', () => {
   expect(formatAzimuth(180 * RAD)).toBe('南 180.0°');
   expect(formatAzimuth(359.9 * RAD)).toBe('北 359.9°');
+});
+
+it.each([
+  [45, '45 秒'],
+  [120, '2 分'],
+  [145.4, '2 分 25 秒'],
+  [3900, '1 小时 5 分'],
+])('时长 %d 秒写作 %s', (seconds, expected) => {
+  expect(formatDuration(seconds)).toBe(expected);
 });
 
 it('坐标带半球字母', () => {

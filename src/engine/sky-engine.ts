@@ -10,6 +10,7 @@ import {
 import { TONE_CURVE } from '../core/photometry/exposure.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { loadStars } from '../data/stars.ts';
+import { changePlan } from '../state/plan.ts';
 import { type SceneState, useScene } from '../state/scene.ts';
 import { AnnotationOverlay } from './annotations/annotation-overlay.ts';
 import { BLOOM_LEVELS, BLOOM_SCATTER, Bloom } from './bloom.ts';
@@ -96,7 +97,11 @@ export class SkyEngine {
     this.renderer.autoClear = false;
 
     this.annotations = new AnnotationOverlay(this.labelCanvas, this.invalidate);
-    this.controls = new SkyControls(container, this.invalidate, this.select);
+    this.controls = new SkyControls(container, this.invalidate, {
+      tap: this.select,
+      grab: (point) => this.frame && this.annotations.grab(point, this.frame),
+      hover: this.hover,
+    });
     this.addLayers();
     void this.addStars();
 
@@ -156,7 +161,16 @@ export class SkyEngine {
 
   private readonly select = (point: [x: number, y: number]) => {
     if (!this.frame) return;
-    useScene.setState({ selection: this.annotations.objectAt(point, this.frame) });
+    const selection = this.annotations.objectAt(point, this.frame);
+    const tile = selection ? null : this.annotations.tileAt(point, this.frame);
+    if (tile !== null) changePlan({ tile });
+    useScene.setState({ selection });
+  };
+
+  private readonly hover = (point: [x: number, y: number] | null) => {
+    if (!this.frame) return;
+    this.container.style.cursor = this.annotations.hover(point, this.frame);
+    if (this.frame.shots) this.invalidate();
   };
 
   private readonly resize = () => {
@@ -196,6 +210,6 @@ export class SkyEngine {
 
     // 在绘制之后清零，避免本帧内的状态写入重复排队
     this.frameRequest = 0;
-    if (moving || animating || fading) this.invalidate();
+    if (moving || frame.moving || animating || fading) this.invalidate();
   };
 }

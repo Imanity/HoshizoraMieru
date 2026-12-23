@@ -10,7 +10,9 @@ import { airDensityRatio, applyRefraction } from '../core/astro/refraction.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
-import { frameView, type ViewFrame } from '../core/optics/projection.ts';
+import { memoizeLast } from '../core/memoize.ts';
+import { cameraView } from '../core/optics/camera.ts';
+import type { ViewFrame } from '../core/optics/projection.ts';
 import { atmosphereAt, transmittance } from '../core/photometry/atmosphere.ts';
 import { fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
 import {
@@ -27,22 +29,14 @@ import {
 } from '../core/photometry/sky-brightness.ts';
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { flatSkyline, type Skyline, skylineAltitude } from '../core/terrain/skyline.ts';
+import { shotsOf } from '../state/plan.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
-import type { FrameBody, FrameComet, FrameState, Lighting } from './frame.ts';
+import type { FrameBody, FrameComet, FrameState, Lighting, Shots } from './frame.ts';
+import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
 
 const PLAIN = flatSkyline(0, 2);
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
 const GROUND_ALBEDO = 0.15;
-
-/** 最近一次参数未变时直接返回上次的结果。 */
-function memoizeLast<A extends unknown[], R>(compute: (...args: A) => R) {
-  let last: { args: A; result: R } | null = null;
-  return (...args: A) => {
-    if (!last || args.some((arg, i) => arg !== last?.args[i]))
-      last = { args, result: compute(...args) };
-    return last.result;
-  };
-}
 
 function computeSky(timeMs: number, latitude: number, longitude: number, elevationM: number) {
   const site: Site = { latitude, longitude, elevationM };
@@ -184,16 +178,34 @@ function clearance({ apparent, angularRadius }: FrameBody, skyline: Skyline) {
 }
 
 /** 手动曝光按相机参数，否则按测光结果。 */
-const exposureOf = ({ viewing, manualExposure, exposureEv }: SceneState, luminance: number) =>
-  viewing === 'camera' && manualExposure
-    ? cameraExposure(manualExposure)
+const exposureOf = (state: SceneState, luminance: number) => {
+  const { viewing, manualExposure, cameraSettings, exposureEv } = state;
+  return viewing === 'camera' && manualExposure
+    ? cameraExposure(cameraSettings)
     : autoExposure(luminance, viewing === 'eye') * 2 ** exposureEv;
+};
+
+/** 飞行目的地的视线；取景器中视场不变 */
+const goalOf = (current: Viewpoint, destination: SkyPointing, size: Size) =>
+  viewFrom(
+    { ...current, ...destination, fov: current.k > 0 ? destination.fov : current.fov },
+    size,
+  );
+
+/** 计划中每一张的画面 */
+function shotsIn(state: SceneState): Shots {
+  const { plan, viewfinder } = state;
+  const { aims, selected } = shotsOf(state);
+  const views = aims.map((aim) => cameraView(plan.camera, aim));
+  return { views, selected, movable: plan.mode === 'single' && !viewfinder, viewfinder };
+}
 
 export function createFrameBuilder() {
   const skyAt = memoizeLast(computeSky);
   const gainsAt = memoizeLast(whiteBalanceGains);
   const brightCometsOn = memoizeLast(brightComets);
   const cometsNow = memoizeLast(cometsAt);
+  const transition = createTransition();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   return (
@@ -201,17 +213,12 @@ export function createFrameBuilder() {
     canvas: { width: number; height: number; pixelRatio: number },
     now: number,
   ): FrameState => {
-    const { pointing, destination, layers, terrain, timeMs, viewing, cameraBody } = state;
+    const { destination, layers, terrain, timeMs, viewing, cameraBody } = state;
     const site = siteOf(state);
     const { latitude, longitude, elevationM } = site;
     const sky = skyAt(timeMs, latitude, longitude, elevationM);
-    const viewOf = ({ azimuth, altitude, fov }: SkyPointing) =>
-      frameView(
-        { forward: fromHorizontal(azimuth, altitude), fov, k: 1 },
-        canvas.width,
-        canvas.height,
-      );
-    const view = viewOf(pointing);
+    const { viewpoint, moving } = transition(state, canvas, now);
+    const view = viewFrom(viewpoint, canvas);
     const skyline = terrain.skyline ?? PLAIN;
     const luminance = meter(sky, view);
     const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
@@ -220,7 +227,9 @@ export function createFrameBuilder() {
       ...canvas,
       site,
       view,
-      destination: destination && viewOf(destination),
+      moving,
+      destination: destination && goalOf(viewpoint, destination, canvas),
+      shots: state.framing ? shotsIn(state) : null,
       skyline,
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,

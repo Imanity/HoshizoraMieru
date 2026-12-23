@@ -16,7 +16,7 @@ const DIP_MS = 0.5 * HOUR_MS;
 /** 二分到 1 秒以内 */
 const BISECTIONS = 9;
 
-type Span = [from: number, to: number];
+export type Span = [from: number, to: number];
 
 /** 天体的一次东升西落。时刻为 UTC 毫秒 */
 export interface Passage {
@@ -58,7 +58,7 @@ function lastVisible(visible: Visibility, from: number, direction: 1 | -1) {
 }
 
 /** 两个时刻之间可见的各段；短于步长的缺口可能漏掉 */
-function visibleSpans(visible: Visibility, from: number, to: number) {
+export function visibleSpans(visible: Visibility, from: number, to: number) {
   const spans: Span[] = [];
   let start = visible(from) ? from : null;
   for (let time = from; time < to; time += STEP_MS) {

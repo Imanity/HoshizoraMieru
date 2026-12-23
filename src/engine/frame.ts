@@ -35,10 +35,22 @@ export interface Lighting {
   moonlight: Vec3;
 }
 
+/** 拍摄计划中的各张 */
+export interface Shots {
+  /** 按拍摄顺序 */
+  views: ViewFrame[];
+  selected: number;
+  /** 可以在天空中拖动 */
+  movable: boolean;
+  viewfinder: boolean;
+}
+
 /** 每帧的只读快照，各图层只读它，不各自重复推导。 */
 export interface FrameState {
   /** 视线，地平坐标系 */
   view: ViewFrame;
+  /** 视角正在过渡，需要继续绘制 */
+  moving: boolean;
   /** 飞行目的地的视线；不在飞行时为 null */
   destination: ViewFrame | null;
   /** 画布尺寸，物理像素 */
@@ -56,6 +68,8 @@ export interface FrameState {
   comets: FrameComet[];
   catalog: CatalogObject[];
   selection: SkyObject | null;
+  /** 不显示画框时为 null */
+  shots: Shots | null;
   /** 界面占用的区域，CSS 像素 */
   panels: Box[];
   lighting: Lighting;

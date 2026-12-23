@@ -8,6 +8,21 @@ export const formatDegrees = (radians: number, digits = 1) =>
 export const formatMagnitude = (magnitude: number) =>
   `${magnitude.toFixed(1).replace('-', '−')} 等`;
 
+export const formatShutter = (seconds: number) =>
+  seconds < 1 ? `1/${Math.round(1 / seconds)} 秒` : `${seconds} 秒`;
+
+/** 例如 45 秒、2 分 25 秒、1 小时 5 分 */
+export function formatDuration(seconds: number) {
+  const whole = Math.round(seconds);
+  const [hours, minutes, rest] = [
+    Math.floor(whole / 3600),
+    Math.floor(whole / 60) % 60,
+    whole % 60,
+  ];
+  if (hours) return `${hours} 小时 ${minutes} 分`;
+  return minutes ? `${minutes} 分${rest ? ` ${rest} 秒` : ''}` : `${rest} 秒`;
+}
+
 /** 例如 南 180.0° */
 export const formatAzimuth = (azimuth: number) =>
   `${DIRECTIONS[Math.round(azimuth / (45 * RAD)) % 8]} ${formatDegrees(azimuth)}`;

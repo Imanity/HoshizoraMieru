@@ -14,6 +14,7 @@ import { gridLabels } from './grid-labels.ts';
 import { drawHorizonTicks, horizonLabels } from './horizon-labels.ts';
 import { pickObject } from './pick.ts';
 import { drawSelection, selectionLabel } from './selection.ts';
+import { ShotFrames } from './shot-frames.ts';
 import { type Point, SkyProjector } from './sky-projector.ts';
 import { bodyLabels, cometLabels } from './solar-system.ts';
 
@@ -29,6 +30,7 @@ const fontOf = ({ size, weight = 400 }: TextStyle) => `${weight} ${size}px ${FON
 export class AnnotationOverlay {
   private readonly context: CanvasRenderingContext2D;
   private readonly sky = new SkyProjector();
+  private readonly shots = new ShotFrames(this.sky);
   private readonly widths = new Map<string, number>();
   private constellations = new Constellations([]);
   private catalog: { source: CatalogObject[]; stars: CatalogIndex; deepSky: CatalogIndex } = {
@@ -66,8 +68,22 @@ export class AnnotationOverlay {
     this.shown = this.arrange(this.collect(frame), frame.panels);
     const fading = this.drawLabels(frame.now);
     if (frame.selection) drawSelection(this.context, this.sky, frame);
+    this.shots.draw(this.context, frame);
     return fading;
   }
+
+  /** 按下处有画框的把手时，返回拖动的处理；画框可吸附到已标出的天体 */
+  grab(point: Point, { shots }: FrameState) {
+    if (!shots) return null;
+    const landmarks = this.shown.filter(({ object }) => object).map(({ at }) => at);
+    return this.shots.grab(point, shots, landmarks);
+  }
+
+  /** 返回光标样式 */
+  hover = (point: Point | null, { shots }: FrameState) => this.shots.hover(point, shots);
+
+  /** 点击处所属的拱桥画幅 */
+  tileAt = (point: Point, { shots }: FrameState) => shots && this.shots.tileAt(point, shots);
 
   /** 点击处的天体：先看文字，再看附近的星点与天体轮廓 */
   objectAt(point: Point, frame: FrameState): SkyObject | null {

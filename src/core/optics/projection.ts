@@ -21,12 +21,18 @@ export const unproject = (px: number, py: number, k: number): Vec3 => {
 export const planeHalfExtent = (fov: number, k: number) =>
   Math.sin(fov / 2) / (k + Math.cos(fov / 2));
 
+/** 平面半宽对应的视场角，planeHalfExtent 的反函数。 */
+export const fovOfExtent = (extent: number, k: number) =>
+  2 * Math.acos(Math.min(1, unproject(extent, 0, k)[2]));
+
 export interface View {
   /** 视线方向 */
   forward: Vec3;
   /** 画面长边的视场角 */
   fov: number;
   k: number;
+  /** 画面绕视线倾斜的角度，从后方看顺时针为正 */
+  roll?: number;
 }
 
 export interface ViewFrame extends View {
@@ -45,8 +51,9 @@ export function frameView(
   height: number,
   pole: Vec3 = [0, 0, 1],
 ): ViewFrame {
-  const { forward, fov, k } = view;
-  const right = normalize(cross(forward, pole));
+  const { forward, fov, k, roll = 0 } = view;
+  const level = normalize(cross(forward, pole));
+  const right = combine([Math.cos(roll), level], [-Math.sin(roll), cross(level, forward)]);
   const extent = planeHalfExtent(fov, k);
   const long = Math.max(width, height);
   return {

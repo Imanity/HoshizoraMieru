@@ -2,6 +2,9 @@ export type Vec3 = [number, number, number];
 
 export const RAD = Math.PI / 180;
 
+/** 折算到 −π..π */
+export const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
 export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 export const cross = (a: Vec3, b: Vec3): Vec3 => [

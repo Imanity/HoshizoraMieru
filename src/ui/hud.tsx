@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useScene } from '../state/scene.ts';
 import { Credits } from './credits.tsx';
+import { FinderBar } from './finder-bar.tsx';
 import { GotoBar } from './goto-bar.tsx';
-import { LayersPanel } from './layers-panel.tsx';
 import { ObjectCard } from './object-card.tsx';
 import { PlacePanel } from './place-panel.tsx';
 import { Readout } from './readout.tsx';
 import { TimeDock } from './time-dock.tsx';
+import { Toolbox } from './toolbox.tsx';
 
 /** 界面内容变化时，把各面板占用的区域告知标注布局。 */
 function useOccupiedRegions() {
@@ -29,8 +30,9 @@ function useOccupiedRegions() {
 
 export function Hud() {
   const hud = useOccupiedRegions();
+  const viewfinder = useScene((s) => s.viewfinder);
   return (
-    <div ref={hud} className="hud">
+    <div ref={hud} className="hud" data-viewfinder={viewfinder}>
       <h1 className="visually-hidden">HoshizoraMieru 星空预览</h1>
       <div className="side">
         <PlacePanel />
@@ -38,11 +40,12 @@ export function Hud() {
       </div>
       <aside className="corner">
         <Readout />
-        <LayersPanel />
+        <Toolbox />
       </aside>
       <div className="bottom">
         <GotoBar />
         <TimeDock />
+        {viewfinder && <FinderBar />}
         <Credits />
       </div>
     </div>

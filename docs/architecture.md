@@ -43,14 +43,14 @@ src/
     time/         机位时区与当地时间
     terrain/      地面轨迹、高程采样、天际线与浮雕
     photometry/   散射与消光、夜天光、银河与 DSS 标定、相机对 Hα 的响应、圆面亮度、极限星等、曝光；以后加入光污染
-    optics/       投影、相机视场
-    planner/      拱桥拼接、流星模拟、拍摄计划
+    optics/       投影、相机视场与快门建议
+    planner/      拱桥拼接、推荐时段；以后加入流星模拟
   data/           hips / stars / catalog / constellations / comets / images / terrain / peaks / base-map / geocoding；以后加入天气、光污染
   engine/
     layers/       每个图层一个文件
-    annotations/  画在二维画布上的标注，每类一个文件
+    annotations/  画在二维画布上的标注与画框，每类一个文件
     shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
-  state/          场景，以及随它运行的服务：时钟、地形与目录载入、网址同步
+  state/          场景与拍摄计划，以及随它运行的服务：时钟、地形与目录载入、网址同步、相机组合的保存
   ui/
 tools/            构建期数据处理脚本
 public/data/      处理后的静态数据
@@ -77,6 +77,8 @@ flowchart LR
 - `SkyView`：每帧为太阳和月亮各生成一张天空散射查找表，供天空、地景与图层取用。
 - 标注文字画在 WebGL 之上的二维画布里，不受曝光影响，也不占用 React 渲染。界面把各面板占用的区域写入 `SceneState.panels`，标注据此避开。
 - `SkyObject`：恒星、深空天体、日月行星、彗星与银心的统一接口，给出名称以及任意时刻的方向、星等与距离。搜索、飞往、标注、点选和信息卡都只依赖它。
+- 画面的视角统一由 `engine/viewpoint.ts` 给出：浏览时来自 `SceneState.pointing`，取景器中来自拍摄计划里相机的指向与焦距。平移与缩放也经由它写回对应的一方。
+- 拱桥拼接方案由时间、机位与相机即时算出，不存入 `SceneState`；`state/plan.ts` 记住最近一次结果，界面与画框共用。
 - 高程瓦片的下载、解码与天际线计算在 Web Worker 中进行，不阻塞画面。
 
 图层接口保持最小：
@@ -98,7 +100,7 @@ interface SkyLayer {
 
 - **浏览**（k = 1）：球极投影，广角不会严重拉伸，可以看到完整的银河拱桥。
 - **取景**（k = 0）：直线投影，与普通镜头一致，边缘拉伸也与实拍相同。
-- 两者之间改变 k 即可连续过渡。鱼眼镜头不属于这一族，需要时再单独处理。
+- 两者之间改变 k 即可连续过渡，进出取景器时即如此。鱼眼镜头不属于这一族，需要时再单独处理。
 
 实现上只需把 three.js 的透视相机放到视线后方 k 处（`engine/sky-camera.ts`），天球上的顶点使用普通矩阵即可，由 GPU 正确裁剪和插值。逐像素图层（网格、大气）使用反投影 `unproject`，GLSL 与 TypeScript 各一份，由 `projection.gl.test.ts` 在真实浏览器中校验一致。
 
