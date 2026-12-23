@@ -13,6 +13,8 @@ export interface Silhouette {
   bottoms: Float32Array;
   /** 它有多远，米 */
   distances: Float32Array;
+  /** 朝着机位的那面墙，外侧所对的方位，弧度 */
+  facings: Float32Array;
   /** 它是否为玻璃幕墙的高楼，0 或 1 */
   curtains: Uint8Array;
 }
@@ -22,12 +24,16 @@ export function silhouetteOf(walls: Float32Array, tints: Uint8Array): Silhouette
   const tops = new Float32Array(COLUMNS).fill(NOTHING);
   const bottoms = new Float32Array(COLUMNS).fill(NOTHING);
   const distances = new Float32Array(COLUMNS);
+  const facings = new Float32Array(COLUMNS);
   const curtains = new Uint8Array(COLUMNS);
   for (let i = 0; i < walls.length; i += WALL_STRIDE) {
     const [ax, ay, bx, by] = walls.subarray(i, i + 4);
     const ground = walls[i + 10];
     const top = Math.max(walls[i + 5], walls[i + 6]);
     const curtain = Number(tints[(i / WALL_STRIDE) * 4 + 3] === FACADE.curtain);
+    const cross = ax * by - ay * bx;
+    const outward = cross > 0 ? -1 : 1;
+    const facing = Math.atan2(outward * (by - ay), outward * (ax - bx));
     const raise = (column: number, distance: number) => {
       const c = ((column % COLUMNS) + COLUMNS) % COLUMNS;
       const altitude = Math.atan2(top, distance);
@@ -35,6 +41,7 @@ export function silhouetteOf(walls: Float32Array, tints: Uint8Array): Silhouette
       tops[c] = altitude;
       bottoms[c] = Math.atan2(ground, distance);
       distances[c] = distance;
+      facings[c] = facing;
       curtains[c] = curtain;
     };
     const start = (Math.atan2(ax, ay) / (2 * Math.PI)) * COLUMNS;
@@ -42,14 +49,13 @@ export function silhouetteOf(walls: Float32Array, tints: Uint8Array): Silhouette
     const [from, to] = [start, start + turn * COLUMNS].sort((p, q) => p - q);
     // 远处的一面墙不足一列宽，仍要算上
     raise(Math.floor((from + to) / 2), Math.hypot((ax + bx) / 2, (ay + by) / 2));
-    const cross = ax * by - ay * bx;
     for (let column = Math.ceil(from - 0.5); column + 0.5 <= to; column++) {
       const azimuth = ((column + 0.5) / COLUMNS) * 2 * Math.PI;
       const distance = cross / (Math.sin(azimuth) * (by - ay) - Math.cos(azimuth) * (bx - ax));
       raise(column, distance);
     }
   }
-  return { tops, bottoms, distances, curtains };
+  return { tops, bottoms, distances, facings, curtains };
 }
 
 /** 某方位在第几列 */

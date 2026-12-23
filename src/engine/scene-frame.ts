@@ -1,9 +1,11 @@
 import { type Comet, cometState } from '../core/astro/comet.ts';
 import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
+import { daylitWalls } from '../core/buildings/daylit-walls.ts';
 import { cityPriority, streetLight } from '../core/buildings/lamps.ts';
 import { litWindows } from '../core/buildings/lit-windows.ts';
 import { silhouetteAltitude } from '../core/buildings/silhouette.ts';
+import { wallsInView } from '../core/buildings/walls-in-view.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { angleBetween, combine, normalize, RAD } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
@@ -13,6 +15,7 @@ import { fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs
 import {
   autoExposure,
   autoWhiteBalance,
+  blendLuminance,
   cameraExposure,
   type Highlight,
   meterLuminance,
@@ -113,7 +116,7 @@ const METERING_POINTS = [
 const PLANET_SPOT = 0.005;
 const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
 
-/** 画面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
+/** 天空与地面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
 function meter(
   { bodies, celestial, sky, lighting }: SkyState,
   view: ViewFrame,
@@ -227,6 +230,20 @@ function clearance(
   return Math.min(1, Math.max(0, 0.5 + above / (2 * angularRadius)));
 }
 
+/** 四周的建筑在画面中的部分，与墙面的亮度，供测光 */
+function meterWalls(
+  { bodies: { Sun }, lighting }: SkyState,
+  view: ViewFrame,
+  skyline: Skyline,
+  { silhouette }: Buildings,
+) {
+  const walls = wallsInView(view, silhouette, skyline);
+  const [azimuth, altitude] = toHorizontal(Sun.apparent);
+  const illuminance = lighting.sunlight[1] * clearance(Sun, skyline);
+  const sun = { azimuth, altitude, angularRadius: Sun.angularRadius, illuminance };
+  return { walls, daylit: daylitWalls(walls, silhouette, lighting.skylight[1], sun) };
+}
+
 /** 雪与亮着的窗占到画面的这一比例，曝光就完全以它为准。窗零散而醒目，不必占到那么多 */
 const DOMINANT_SNOW = 0.15;
 const DOMINANT_WINDOWS = 0.01;
@@ -294,7 +311,11 @@ export function createFrameBuilder() {
     const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
     const inView = snow || water ? groundInView(view, skyline) : [];
     const localHour = localHourAt(timeMs, zoneAt(latitude, longitude));
-    const luminance = meter(sky, view, skyline, snow?.relief ?? null);
+    const metered = buildings && meterWalls(sky, view, skyline, buildings);
+    const open = meter(sky, view, skyline, snow?.relief ?? null);
+    const luminance = metered
+      ? blendLuminance(open, metered.daylit.luminance, metered.daylit.share)
+      : open;
     const { sunlight, moonlight } = sky.lighting;
     const brighter = sunlight[1] > moonlight[1] ? sky.bodies.Sun : sky.bodies.Moon;
     const highlights: Highlight[] = [];
@@ -304,8 +325,8 @@ export function createFrameBuilder() {
         share: snowShare(inView, snow.relief),
         dominantShare: DOMINANT_SNOW,
       });
-    if (buildings) {
-      const lit = litWindows(view, buildings.silhouette, skyline, localHour);
+    if (metered) {
+      const lit = litWindows(metered.walls, buildings.silhouette, localHour);
       highlights.push({
         luminance: lit.luminance / WINDOW_HEADROOM,
         // 近处的窗占得再多，也随天空的亮度逐渐计入，晨昏时曝光才不会骤变

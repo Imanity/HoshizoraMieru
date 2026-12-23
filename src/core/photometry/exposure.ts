@@ -17,6 +17,10 @@ export function autoExposure(luminance: number, eye = false) {
   return (level * (luminance / NIGHT.luminance) ** slope) / luminance;
 }
 
+/** 画面中占 share 的部分换成 luminance 后的对数平均；rest 为其余部分的平均亮度 */
+export const blendLuminance = (rest: number, luminance: number, share: number) =>
+  share > 0 ? rest * (luminance / rest) ** share : rest;
+
 /** 高光处显示成的线性亮度不高于此值，经影调曲线后约为 90% 白，仍看得出起伏 */
 const HIGHLIGHT_LEVEL = 1;
 

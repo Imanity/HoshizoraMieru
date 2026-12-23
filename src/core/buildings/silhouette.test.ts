@@ -23,6 +23,13 @@ describe('建筑的轮廓', () => {
     expect(silhouetteAltitude(tops, Math.PI)).toBeCloseTo(-Math.PI / 2);
   });
 
+  it('记下墙面所对的方位，与两端的先后无关', () => {
+    const south = [wall(-100, 100, 100, 100, 50), wall(100, 100, -100, 100, 50)];
+    for (const each of south) expect(Math.cos(outline(each).facings[0])).toBeCloseTo(-1, 5);
+    const west = outline(wall(-80, 100, -80, -100, 50)).facings[270 * 4];
+    expect(west).toBeCloseTo(Math.PI / 2, 5);
+  });
+
   it('不足一列宽的墙也算上，重叠处取较高者', () => {
     const far = outline(wall(5000, 0, 5000, -10, 100));
     expect(Math.max(...far.tops)).toBeCloseTo(0.02, 3);

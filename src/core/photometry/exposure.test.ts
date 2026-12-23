@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   autoExposure,
   autoWhiteBalance,
+  blendLuminance,
   cameraExposure,
   meterLuminance,
   protectHighlights,
@@ -46,6 +47,12 @@ describe('曝光', () => {
     const steps = levels.slice(1).map((level, i) => level - levels[i]);
     expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...steps) / (levels[39] - levels[0])).toBeLessThan(0.1);
+  });
+
+  it('一部分画面换成较暗的墙面时，按所占的比例作对数平均', () => {
+    expect(blendLuminance(4000, 250, 0)).toBe(4000);
+    expect(blendLuminance(4000, 250, 0.5)).toBeCloseTo(1000);
+    expect(blendLuminance(4000, 250, 1)).toBeCloseTo(250);
   });
 
   it('大片雪地过亮时压低曝光使其恰为白，零星的雪影响很小，不亮的雪没有影响', () => {
