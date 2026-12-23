@@ -24,6 +24,7 @@ import terrain from '../shaders/terrain.glsl?raw';
 import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture, stackTexture } from './array-texture.ts';
+import { emptyGeometry } from './empty-geometry.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
 import {
   createCenters,
@@ -139,7 +140,7 @@ export class GroundLayer implements SkyLayer {
       depthTest: false,
       depthWrite: false,
     });
-    this.object = new Mesh(new BufferGeometry(), material);
+    this.object = new Mesh(emptyGeometry('position', 'uv'), material);
     this.object.frustumCulled = false;
     this.object.renderOrder = RENDER_ORDER.ground;
   }

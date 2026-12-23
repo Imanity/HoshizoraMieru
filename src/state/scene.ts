@@ -186,7 +186,7 @@ export interface SceneState {
   /** 正在查看的天体 */
   selection: SkyObject | null;
   /** 绘制夜空必需的数据；milkyWay 包括发射星云 */
-  sources: Record<'stars' | 'milkyWay', LoadStatus>;
+  sources: Record<'stars' | 'milkyWay' | 'ground', LoadStatus>;
   /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
   survey: { pending: number; stalled: boolean };
   /** 正在进行的下载，以及完成的比例 */
@@ -270,7 +270,7 @@ export const useScene = create<SceneState>(() => ({
   framing: false,
   viewfinder: false,
   selection: null,
-  sources: { stars: 'loading', milkyWay: 'loading' },
+  sources: { stars: 'loading', milkyWay: 'loading', ground: 'loading' },
   survey: { pending: 0, stalled: false },
   downloads: {},
 }));

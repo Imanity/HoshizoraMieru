@@ -12,7 +12,7 @@ import { TONE_CURVE } from '../core/photometry/exposure.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { loadStars } from '../data/stars.ts';
 import { selectShot } from '../state/plan.ts';
-import { type LoadStatus, reportDownload, type SceneState, useScene } from '../state/scene.ts';
+import { reportDownload, type SceneState, useScene } from '../state/scene.ts';
 import { AdaptiveResolution } from './adaptive-resolution.ts';
 import { AnnotationOverlay } from './annotations/annotation-overlay.ts';
 import { BLOOM_DEFINES, BLOOM_SCATTER, Bloom } from './bloom.ts';
@@ -159,28 +159,27 @@ export class SkyEngine {
       const { pending, stalled } = useScene.getState().survey;
       if (survey.pending !== pending || survey.stalled !== stalled) useScene.setState({ survey });
     };
-    this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, report, this.uniforms));
+    void this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, report, this.uniforms));
     this.addReflected(
       new DiffuseLightLayer(this.uniforms, starsLoaded, (milkyWay) =>
         this.reportSource({ milkyWay }),
       ),
     );
-    this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));
-    this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
+    void this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));
+    void this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
     this.addReflected(new CometsLayer(this.uniforms));
     this.addReflected(new PlanetsLayer(this.uniforms));
-    for (const id of PLANET_IDS) this.addLayer(new PlanetDiscLayer(id, this.uniforms));
-    this.addLayer(new SunLayer(this.uniforms));
-    this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
+    for (const id of PLANET_IDS) void this.addLayer(new PlanetDiscLayer(id, this.uniforms));
+    void this.addLayer(new SunLayer(this.uniforms));
+    void this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
     this.addReflected(new SkyGlowLayer(this.uniforms));
     this.addReflected(new CloudsLayer(this.uniforms, this.invalidate));
     this.addReflected(new MeteorsLayer(this.uniforms));
-    this.addLayer(
-      new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
-        reportDownload('imagery', fraction),
-      ),
+    const ground = new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
+      reportDownload('imagery', fraction),
     );
-    for (const id of GRID_IDS) this.addLayer(new GridLayer(id, this.uniforms));
+    void this.addLayer(ground).then(() => this.reportSource({ ground: 'ready' }));
+    for (const id of GRID_IDS) void this.addLayer(new GridLayer(id, this.uniforms));
   }
 
   private async addStars() {
@@ -195,20 +194,29 @@ export class SkyEngine {
     }
   }
 
-  private reportSource(change: Partial<Record<'stars' | 'milkyWay', LoadStatus>>) {
+  private reportSource(change: Partial<SceneState['sources']>) {
     useScene.setState(({ sources }) => ({ sources: { ...sources, ...change } }));
   }
 
-  private addLayer(layer: SkyLayer) {
+  /**
+   * 着色器在后台编译，编好之前先不画这一层。地面的着色器很长，在 Windows 上首次编译
+   * 需要六秒多（此后有缓存），直接绘制会使整个页面停住。
+   */
+  private async addLayer(layer: SkyLayer) {
     this.layers.push(layer);
-    this.scenes[layer.pass].add(layer.object);
+    const scene = this.scenes[layer.pass];
+    // 编译的结果与绘制的目标有关
+    this.renderer.setRenderTarget(layer.pass === 'celestial' ? this.target : null);
+    await this.renderer.compileAsync(layer.object, this.camera, scene);
+    if (this.disposed) return;
+    scene.add(layer.object);
     this.invalidate();
   }
 
   /** 同时出现在水面的倒影中 */
   private addReflected(layer: SkyLayer) {
     this.mirror.add(layer.object);
-    this.addLayer(layer);
+    void this.addLayer(layer);
   }
 
   private readonly invalidate = () => {
