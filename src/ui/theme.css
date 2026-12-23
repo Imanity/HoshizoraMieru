@@ -10,6 +10,9 @@
   --fill-hover: rgb(169 200 255 / 17%);
   --fill-active: rgb(169 200 255 / 22%);
   --radius: 14px;
+  --top: 16px;
+  --side: 18px;
+  --bottom: 8px;
   font:
     14px / 1.5 "Segoe UI Variable",
     "PingFang SC",
@@ -23,6 +26,13 @@
 * {
   box-sizing: border-box;
   margin: 0;
+}
+
+html {
+  /* 下拉不刷新页面，双击不放大 */
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -50,6 +60,7 @@ select {
   position: fixed;
   inset: 0;
   touch-action: none;
+  user-select: none;
   cursor: grab;
 }
 
@@ -69,7 +80,9 @@ select {
 .hud {
   position: fixed;
   inset: 0;
-  padding: 16px 18px 8px;
+  /* 避开手机的刘海与底部横条 */
+  padding: max(var(--top), env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right))
+    max(var(--bottom), env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
   display: grid;
   grid-template: "place corner" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1fr) auto;
   gap: 12px;
@@ -156,6 +169,10 @@ select {
   gap: 8px;
   min-width: 0;
   min-height: 0;
+}
+
+.place:not(:has(.panel)) {
+  flex: none;
 }
 
 .place {
@@ -1403,8 +1420,9 @@ select {
 
 .plan-edge {
   position: absolute;
+  --grip: 14px;
   inset-block: -3px;
-  width: 14px;
+  width: var(--grip);
   cursor: ew-resize;
   touch-action: none;
   transform: translateX(-50%);
@@ -1413,7 +1431,7 @@ select {
 .plan-edge::before {
   content: "";
   position: absolute;
-  inset: 5px 5.5px;
+  inset: 5px calc(var(--grip) / 2 - 1.5px);
   background: rgb(232 238 252 / 75%);
   border-radius: 2px;
   opacity: 0;
@@ -1429,11 +1447,11 @@ select {
 }
 
 .plan-edge[data-side="start"]::before {
-  inset-inline: 11px 0;
+  inset-inline: calc(var(--grip) - 3px) 0;
 }
 
 .plan-edge[data-side="end"]::before {
-  inset-inline: 0 11px;
+  inset-inline: 0 calc(var(--grip) - 3px);
 }
 
 .plan-edge:is(:hover, :focus-visible, :active)::before {
@@ -1552,11 +1570,46 @@ select {
   }
 }
 
-@media (width < 640px) {
-  .hud {
-    padding: 10px 10px 4px;
+/* 手机竖屏或横屏：面板展开时让出其他内容 */
+@media (width < 640px), (height < 520px) {
+  :root {
+    --top: 10px;
+    --side: 10px;
+    --bottom: 4px;
   }
 
+  .hud:has(.tools .panel) :is(.side, .readout, .chips),
+  .hud:has(.place .panel) :is(.object-card, .chips) {
+    display: none;
+  }
+
+  /* 信息卡只留文字，让出画面中心 */
+  .object-card {
+    width: 236px;
+    padding-block: 10px;
+  }
+
+  .object-card :is(.passage svg, .aliases) {
+    display: none;
+  }
+
+  .object-card .position {
+    gap: 14px;
+    margin-top: 4px;
+    font-size: 15px;
+  }
+
+  .object-card .position small {
+    display: inline;
+    margin-right: 4px;
+  }
+
+  .card-actions {
+    margin-top: 6px;
+  }
+}
+
+@media (width < 640px) {
   .place-card {
     gap: 8px;
     padding-inline: 10px;
@@ -1577,33 +1630,9 @@ select {
     width: 0;
   }
 
-  /* 信息卡只留文字，让出画面中心；展开其他面板时先收起 */
+  /* 与右侧的按钮错开 */
   .object-card {
-    width: 236px;
-    padding-block: 10px;
-  }
-
-  .object-card :is(svg:not(.icon), .aliases) {
-    display: none;
-  }
-
-  .object-card .position {
-    gap: 14px;
-    margin-top: 4px;
-    font-size: 15px;
-  }
-
-  .object-card .position small {
-    display: inline;
-    margin-right: 4px;
-  }
-
-  .card-actions {
-    margin-top: 6px;
-  }
-
-  .hud:has(.corner .panel, .place .panel) .object-card {
-    display: none;
+    margin-top: 80px;
   }
 
   .finder-bar {
@@ -1622,8 +1651,14 @@ select {
     display: none;
   }
 
+  /* 日期与时刻一行，播放一行 */
   .time-row {
     justify-content: center;
+    gap: 2px 8px;
+  }
+
+  .time-row .group {
+    gap: 2px;
   }
 
   .events button:is([data-event="sunset"], [data-event="sunrise"]) {
@@ -1637,6 +1672,196 @@ select {
 
   .timeline[data-zoomed="false"] .events button[data-event="dawn"] {
     transform: none;
+  }
+}
+
+@media (width < 380px) {
+  .clock small {
+    display: none;
+  }
+}
+
+@media (width < 640px) and (height < 720px) {
+  .moon-summary {
+    display: none;
+  }
+}
+
+/* 手机横屏：时间栏收成一行，只留时间轴本身 */
+@media (height < 520px) {
+  .hud,
+  .bottom {
+    gap: 6px;
+  }
+
+  .dock:not(.finder-bar) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 4px 12px;
+  }
+
+  .time-row {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .time-row .group {
+    gap: 2px;
+  }
+
+  .clock input {
+    font-size: 19px;
+  }
+
+  .timeline {
+    margin-top: 0;
+  }
+
+  .track {
+    height: 30px;
+  }
+
+  :is(.clock small, .events, .moon-summary, .credits > button small) {
+    display: none;
+  }
+
+  .readout {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .readout-main dd {
+    font-size: 20px;
+  }
+
+  .readout .loading:empty {
+    display: none;
+  }
+
+  /* 照片两侧空着，操作放在左边 */
+  .dock.finder-bar {
+    flex-direction: column;
+    align-items: stretch;
+    justify-self: start;
+    width: 172px;
+    padding: 10px 12px;
+  }
+
+  .sheet {
+    max-height: calc(100vh - 16px);
+  }
+
+  .palette {
+    margin-top: 8px;
+  }
+
+  .map {
+    height: 180px;
+  }
+}
+
+@media (height < 520px) and (width < 780px) {
+  :is(.time-row select, .hour),
+  .hud:has(.tools .panel) .time-row .group:first-child {
+    display: none;
+  }
+}
+
+/* 面板占满右侧，时间栏让到左边 */
+@media (height < 520px) {
+  .hud:has(.tools .panel) {
+    grid-template: "place corner" minmax(0, 1fr) "bottom corner" auto / minmax(0, 1fr) auto;
+  }
+
+  .hud:has(.tools .panel) :is(.time-row .group:last-child, .hour) {
+    display: none;
+  }
+}
+
+/* 手指没有鼠标精确：控件加大到 40 像素上下 */
+@media (pointer: coarse) {
+  .button,
+  .icon-button {
+    height: 40px;
+  }
+
+  .icon-button {
+    width: 40px;
+  }
+
+  .chip {
+    padding: 8px 14px;
+    border-radius: 19px;
+  }
+
+  .toggle {
+    padding: 7px 13px;
+    border-radius: 18px;
+  }
+
+  .saved .toggle {
+    padding-right: 34px;
+  }
+
+  .saved .remove {
+    width: 32px;
+  }
+
+  .segmented button {
+    height: 36px;
+  }
+
+  /* 小于 16 像素时，iOS 会在获得焦点后放大整个页面 */
+  :is(.search, .choice, .time-row) :is(input, select) {
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .time-row.time-row .clock input {
+    font-size: 24px;
+  }
+
+  .switch {
+    min-height: 34px;
+  }
+
+  .slider input,
+  .focal-length > input {
+    height: 30px;
+  }
+
+  .segment {
+    padding-block: 9px;
+  }
+
+  .more summary {
+    padding-block: 7px;
+  }
+
+  .text-button,
+  .events button,
+  .passage-times button {
+    padding-block: 7px;
+  }
+
+  .events {
+    height: 30px;
+  }
+
+  .plan-track {
+    height: 32px;
+  }
+
+  .plan-edge {
+    --grip: 26px;
+  }
+
+  .credits > button {
+    padding-block: 6px;
   }
 }
 

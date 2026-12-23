@@ -16,7 +16,7 @@ const ink = (color: string, percent: number) => `rgb(${color} / ${percent}%)`;
 const FONT = '"Segoe UI Variable", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif';
 /** 把手的可触范围，像素 */
 const REACH = 22;
-const EDGE_REACH = 9;
+const EDGE_REACH = matchMedia('(pointer: coarse)').matches ? 16 : 9;
 /** 旋转把手到上边的距离 */
 const STEM = 30;
 /** 靠近到此距离以内即吸附，像素 */
