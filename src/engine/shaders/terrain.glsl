@@ -70,10 +70,14 @@ float spacingAt(float range) {
   return levelSpacing * exp2(float(levelAt(range)));
 }
 
-/** 墨卡托偏移 → 某一级纹理中的坐标 */
-vec3 levelCell(vec2 mercator, int level) {
+/** 墨卡托偏移 → 某一级纹理中的坐标；center 为机位在其中的位置，像素 */
+vec3 cellFrom(vec2 center, vec2 mercator, int level) {
   float scale = PIXELS_PER_RADIAN * exp2(-float(level));
-  return vec3((levelCenters[level] + mercator * vec2(scale, -scale)) / LEVEL_SIZE, float(level));
+  return vec3((center + mercator * vec2(scale, -scale)) / LEVEL_SIZE, float(level));
+}
+
+vec3 levelCell(vec2 mercator, int level) {
+  return cellFrom(levelCenters[level], mercator, level);
 }
 
 /** 硬件插值的权重只有 8 位，在眼前会现出台阶，由此代替 */

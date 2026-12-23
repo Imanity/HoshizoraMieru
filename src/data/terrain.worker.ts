@@ -1,8 +1,8 @@
 import type { TileLoader } from '../core/terrain/elevation-grid.ts';
-import { surveyTerrain } from '../core/terrain/elevation-map.ts';
+import { surveyTerrain, terrainTiles } from '../core/terrain/elevation-map.ts';
 import { TERRAIN_TILE_SIZE } from '../core/terrain/mercator.ts';
 import { loadPeaks } from './peaks.ts';
-import { KEPT_MARGIN_M, keep, keptFirst } from './place-cache.ts';
+import { keep, keptFirst } from './place-cache.ts';
 import type { TerrainReply, TerrainRequest } from './terrain.ts';
 
 const TILES = 'https://tiles.mapterhorn.com';
@@ -30,14 +30,17 @@ async function decode(tile: Response) {
   context.drawImage(image, 0, 0);
   image.close();
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-  return Float32Array.from(
-    { length: data.length / 4 },
-    (_, i) => data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32_768,
-  );
+  // 逐个写入比 Float32Array.from 快十几倍，一个机位可省 0.3 秒
+  const elevations = new Float32Array(data.length / 4);
+  for (let i = 0; i < elevations.length; i++)
+    elevations[i] = data[i * 4] * 256 + data[i * 4 + 1] + data[i * 4 + 2] / 256 - 32_768;
+  return elevations;
 }
 
+const urlOf = (zoom: number, x: number, y: number) => `${TILES}/${zoom}/${x}/${y}.webp`;
+
 async function loadTile(zoom: number, x: number, y: number, keepIn?: string) {
-  const url = `${TILES}/${zoom}/${x}/${y}.webp`;
+  const url = urlOf(zoom, x, y);
   for (let attempt = 1; ; attempt++) {
     try {
       const tile = await keptFirst(url, () => request(url));
@@ -51,27 +54,48 @@ async function loadTile(zoom: number, x: number, y: number, keepIn?: string) {
   }
 }
 
+/** 载入一块后报告进度，各块同时开始 */
+function counted<A extends unknown[], T>(load: (...parameters: A) => Promise<T>) {
+  let [started, finished] = [0, 0];
+  return async (...parameters: A) => {
+    started++;
+    const result = await load(...parameters);
+    self.postMessage({ progress: ++finished / started } satisfies TerrainReply);
+    return result;
+  };
+}
+
+function survey({ latitude, longitude, marginM, keepIn }: TerrainRequest) {
+  const peaks = loadPeaks(latitude, longitude, marginM, keepIn).catch((error) => {
+    console.warn('山峰数据载入失败，尖峰可能偏低', error);
+    return null;
+  });
+  const loader: TileLoader = counted((zoom, x, y) => loadTile(zoom, x, y, keepIn));
+  return surveyTerrain(latitude, longitude, loader, peaks, marginM);
+}
+
+/** 只下载，由浏览器留存；不占用解码与计算的时间 */
+async function preload({ latitude, longitude, marginM }: TerrainRequest) {
+  const load = counted((zoom: number, x: number, y: number) => {
+    const url = urlOf(zoom, x, y);
+    return keptFirst(url, () => request(url));
+  });
+  const tiles = terrainTiles(latitude, longitude, marginM);
+  await Promise.all([
+    loadPeaks(latitude, longitude, marginM),
+    ...tiles.map(({ zoom, x, y }) => load(zoom, x, y)),
+  ]);
+  return null;
+}
+
 self.onmessage = async ({ data }: MessageEvent<TerrainRequest>) => {
-  const { latitude, longitude, keepIn } = data;
-  const marginM = keepIn ? KEPT_MARGIN_M : 0;
   let reply: TerrainReply;
   try {
-    const peaks = loadPeaks(latitude, longitude, keepIn).catch((error) => {
-      console.warn('山峰数据载入失败，尖峰可能偏低', error);
-      return null;
-    });
-    let [started, finished] = [0, 0];
-    const loader: TileLoader = async (zoom, x, y) => {
-      started++;
-      const tile = await loadTile(zoom, x, y, keepIn);
-      self.postMessage({ progress: ++finished / started } satisfies TerrainReply);
-      return tile;
-    };
-    reply = { terrain: await surveyTerrain(latitude, longitude, loader, peaks, marginM) };
+    reply = { terrain: await (data.preload ? preload(data) : survey(data)) };
   } catch (error) {
     reply = { error: String(error) };
   }
-  const levels = 'terrain' in reply ? reply.terrain.levels : [];
+  const levels = 'terrain' in reply && reply.terrain ? reply.terrain.levels : [];
   const transfer = levels.flatMap((l) => [l.heights, l.normals, l.sky].map(({ buffer }) => buffer));
   self.postMessage(reply, { transfer });
 };

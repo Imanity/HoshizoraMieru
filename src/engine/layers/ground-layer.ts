@@ -25,8 +25,10 @@ import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture, stackTexture } from './array-texture.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
 import {
+  createCenters,
   createTerrainUniforms,
   disposeTerrain,
+  setCenters,
   setLevels,
   setSkyline,
   TERRAIN_DEFINES,
@@ -90,18 +92,22 @@ export class GroundLayer implements SkyLayer {
     ...createTerrainUniforms(),
     ...createImageryUniforms(),
     snow: { value: null as ReturnType<typeof createSnowTexture> | null },
+    snowCenters: createCenters(),
     snowKnown: { value: false },
     surveyed: { value: false },
     detail: { value: createDetailTexture() },
   };
   private skyline: Skyline | null = null;
   private ground: FrameState['ground'] = null;
+  /** 现有地形所属的机位；移动后，新地形就绪前仍是原来的 */
+  private home: FrameState['site'] | null = null;
   private snow: FrameState['snow'] = null;
   private imagery: ImageryAtlas | null = null;
 
   constructor(
     shared: SkyUniforms,
     private readonly invalidate: () => void,
+    private readonly report: (imageryFraction: number | null) => void,
   ) {
     const material = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -132,17 +138,21 @@ export class GroundLayer implements SkyLayer {
     }
     if (ground !== this.ground) {
       this.ground = ground;
+      this.home = site;
       uniforms.surveyed.value = ground !== null;
-      if (ground) {
-        setLevels(uniforms, ground.levels, site);
-        this.imagery?.dispose();
-        this.imagery = new ImageryAtlas(uniforms, ground.imagery, site, this.invalidate);
-      }
+      if (ground) setLevels(uniforms, ground.levels, site);
+      const { imagery: former, invalidate, report } = this;
+      this.imagery =
+        ground && new ImageryAtlas(uniforms, ground.imagery, site, { invalidate, report }, former);
+      former?.dispose();
+      if (!ground) report(null);
+      if (snow) setCenters(uniforms.snowCenters, snow.windows, site);
     }
     if (snow !== this.snow) {
       this.snow = snow;
       uniforms.snowKnown.value = snow !== null;
-      replaceTexture(uniforms.snow, snow && createSnowTexture(snow));
+      replaceTexture(uniforms.snow, snow && createSnowTexture(snow.cover));
+      if (snow && this.home) setCenters(uniforms.snowCenters, snow.windows, this.home);
     }
     return false;
   }

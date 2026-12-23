@@ -1,5 +1,5 @@
-import { loadSnow, type SnowPeriod } from '../data/snow.ts';
-import { type SceneState, useScene } from './scene.ts';
+import { loadSnow, type SnowPeriod, type SnowSource } from '../data/snow.ts';
+import { isNearby, type Place, reportDownload, type SceneState, useScene } from './scene.ts';
 
 const DAY_MS = 86_400_000;
 /** 场景时间比此刻早或晚不超过这么多天时，都以最近的影像为准 */
@@ -30,52 +30,79 @@ export function snowPeriodAt(timeMs: number, nowMs: number): SnowPeriod {
   return { kind: 'past', datesMs: datesMs.slice(0, PAST_YEARS) };
 }
 
+/** 积雪已经载入、不需要或无法载入，不必再等 */
+export const isSnowSettled = ({ layers, terrain, snow }: SceneState) =>
+  !layers.snow || terrain.status === 'unavailable' || snow.status !== 'loading';
+
 /** 打开积雪图层、地形就绪后载入积雪；机位或日期改变时更新。返回停止函数。 */
 export function runSnow() {
   let controller = new AbortController();
   let settling = 0;
   /** 已经请求过的地形与时段 */
   let requested: { terrain: SceneState['terrain']; period: string } | null = null;
+  /** 现有积雪所属的机位与时段 */
+  let shown: { place: Place; period: string } | null = null;
 
-  const load = async (state: SceneState, period: SnowPeriod) => {
+  const stop = () => {
     controller.abort();
+    window.clearTimeout(settling);
+    reportDownload('snow', null);
+  };
+
+  const load = async (state: SceneState, period: SnowPeriod, former?: SnowSource) => {
     controller = new AbortController();
     const { signal } = controller;
     const {
-      place: { latitude, longitude },
+      place,
       terrain: { skyline, ground },
     } = state;
     if (!skyline || !ground) return;
+    const onProgress = (fraction: number) => reportDownload('snow', fraction);
+    onProgress(0);
     try {
-      const request = { latitude, longitude, skyline, levels: ground.levels, period };
-      const items = await loadSnow(request, signal);
-      if (!signal.aborted) useScene.setState({ snow: { status: 'ready', items } });
+      const { latitude, longitude } = place;
+      const request = { latitude, longitude, skyline, levels: ground.levels, period, former };
+      const items = await loadSnow(request, signal, {
+        onDraft: (draft) => useScene.setState({ snow: { status: 'loading', items: draft } }),
+        onProgress,
+      });
+      if (signal.aborted) return;
+      shown = { place, period: JSON.stringify(period) };
+      useScene.setState({ snow: { status: 'ready', items } });
     } catch (error) {
       if (signal.aborted) return;
       console.warn('积雪未能载入', error);
       useScene.setState({ snow: { status: 'unavailable', items: null } });
     }
+    if (!signal.aborted) reportDownload('snow', null);
   };
 
   const refresh = () => {
     const state = useScene.getState();
+    // 积雪依附于地形，退回平地后不能再参与测光
+    if (state.terrain.status === 'unavailable' && state.snow.items)
+      useScene.setState({ snow: LOADING });
     if (!state.layers.snow || state.terrain.status !== 'ready') return;
     const period = snowPeriodAt(state.timeMs, Date.now());
     const key = JSON.stringify(period);
     if (requested?.terrain === state.terrain && requested.period === key) return;
+    const dragging = requested && requested.period !== key;
     requested = { terrain: state.terrain, period: key };
-    controller.abort();
-    // 换日期时先留着原来的积雪，新的载入后再换
+    stop();
+    // 换日期或在附近移动时先留着原来的积雪，新的载入后再换
     useScene.setState(({ snow }) => ({ snow: { ...snow, status: 'loading' } }));
-    window.clearTimeout(settling);
-    settling = window.setTimeout(() => load(state, period), SETTLE_MS);
+    const reusable = shown?.period === key && isNearby(shown.place, state.place);
+    const former = reusable ? state.snow.items?.source : undefined;
+    settling = window.setTimeout(() => load(state, period, former), dragging ? SETTLE_MS : 0);
   };
 
   const unsubscribe = useScene.subscribe((state, previous) => {
     if (state.place !== previous.place) {
-      controller.abort();
-      window.clearTimeout(settling);
-      useScene.setState({ snow: LOADING });
+      stop();
+      const { items } = state.snow;
+      useScene.setState({
+        snow: isNearby(state.place, previous.place) ? { status: 'loading', items } : LOADING,
+      });
     }
     if (
       state.terrain !== previous.terrain ||
@@ -94,7 +121,6 @@ export function runSnow() {
   return () => {
     unsubscribe();
     window.removeEventListener('online', retry);
-    window.clearTimeout(settling);
-    controller.abort();
+    stop();
   };
 }

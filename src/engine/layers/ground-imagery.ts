@@ -60,6 +60,12 @@ export const createImageryUniforms = () => ({
 
 type ImageryUniforms = ReturnType<typeof createImageryUniforms>;
 
+interface Listener {
+  invalidate(): void;
+  /** 报告已载入的比例；载入完毕或不再继续时为 null */
+  report(fraction: number | null): void;
+}
+
 /** 铺在地形上的影像：所有瓦片放在一个纹理数组中，另有索引表记下各处用哪一层。 */
 export class ImageryAtlas {
   private readonly pixels: Uint8Array<ArrayBuffer>;
@@ -76,7 +82,9 @@ export class ImageryAtlas {
     uniforms: ImageryUniforms,
     private readonly wanted: GroundImagery,
     { latitude, longitude }: { latitude: number; longitude: number },
-    private readonly invalidate: () => void,
+    private readonly listener: Listener,
+    /** 移动机位之前的影像，两处都需要的瓦片直接沿用 */
+    former: ImageryAtlas | null,
   ) {
     const depth = Math.max(1, wanted.tiles.length);
     this.pixels = new Uint8Array(TILE_BYTES * depth);
@@ -105,7 +113,21 @@ export class ImageryAtlas {
       (metersPerPixel(latitude, FINEST_ZOOM) * TERRAIN_TILE_SIZE) / IMAGERY_TILE_SIZE;
     uniforms.imagery.value = this.tiles;
     uniforms.imageryIndex.value = this.index;
+    if (former) this.adopt(former);
     void this.load();
+  }
+
+  private adopt({ loaded, pixels }: ImageryAtlas) {
+    this.wanted.tiles.forEach((tile, layer) => {
+      const former = loaded.get(tileKey(tile));
+      if (former === undefined) return;
+      this.pixels.set(
+        pixels.subarray(former * TILE_BYTES, (former + 1) * TILE_BYTES),
+        layer * TILE_BYTES,
+      );
+      this.loaded.set(tileKey(tile), layer);
+    });
+    this.updateIndex();
   }
 
   /** 载入还没有的瓦片；失败的等网络恢复后再试 */
@@ -113,6 +135,7 @@ export class ImageryAtlas {
     const { signal } = this.controller;
     const missing = this.wanted.tiles.filter((tile) => !this.loaded.has(tileKey(tile)));
     if (missing.length === 0) return;
+    this.listener.report(this.fraction);
     try {
       await loadImagery({ tiles: missing }, this.receive, signal);
     } catch (error) {
@@ -120,7 +143,12 @@ export class ImageryAtlas {
       console.warn('部分地表影像未能载入', error);
       window.addEventListener('online', this.load, { once: true, signal });
     }
+    this.listener.report(null);
   };
+
+  private get fraction() {
+    return this.loaded.size / this.wanted.tiles.length;
+  }
 
   private readonly receive = (tile: ImageryTile, pixels: Uint8Array) => {
     const layer = this.wanted.tiles.findIndex((wanted) => tileKey(wanted) === tileKey(tile));
@@ -131,7 +159,8 @@ export class ImageryAtlas {
       this.batching = 0;
       this.tiles.needsUpdate = true;
       this.updateIndex();
-      this.invalidate();
+      this.listener.invalidate();
+      if (this.fraction < 1) this.listener.report(this.fraction);
     }, BATCH_MS);
   };
 

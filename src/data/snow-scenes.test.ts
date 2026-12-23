@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
 import { windowAround } from '../core/terrain/mercator.ts';
-import { BARE, SNOW, UNSEEN } from '../core/terrain/snow-survey.ts';
+import { BARE, HIDDEN, SNOW } from '../core/terrain/snow-survey.ts';
 import { readRaster } from './geotiff.ts';
 import { findScenes, parseScene, type Scene } from './sentinel.ts';
 import { surveySnow } from './snow-scenes.ts';
@@ -35,7 +35,8 @@ function offer(scenes: Scene[], kinds: Record<string, number>) {
   vi.mocked(findScenes).mockResolvedValue(scenes);
   vi.mocked(readRaster).mockImplementation(async (url) => uniform(kinds[url]));
 }
-const survey = () => surveySnow(window, everyCell, 100, 0, 100 * DAY_MS);
+const survey = (options?: Parameters<typeof surveySnow>[4]) =>
+  surveySnow(window, everyCell, 100, [0, 100 * DAY_MS], options);
 
 beforeEach(() => vi.mocked(readRaster).mockReset());
 afterEach(() => vi.clearAllMocks());
@@ -69,6 +70,20 @@ it('有云时用更早的影像填补，日期只计看得清的', async () => {
 it('跳过与所需范围不相交的影像', async () => {
   offer([sceneOn(20, [110, 30, 111, 32])], { 20: SNOWY });
   const { ground } = await survey();
-  expect(ground[middle]).toBe(UNSEEN);
+  expect(ground[middle]).toBe(HIDDEN);
   expect(readRaster).not.toHaveBeenCalled();
+});
+
+it('在附近移动时只找新出现的地方，一直有云的不再重找', async () => {
+  offer([sceneOn(20)], { 20: CLOUD });
+  const former = await survey();
+  vi.mocked(readRaster).mockClear();
+  offer([sceneOn(20)], { 20: SNOWY });
+  await survey({ former });
+  expect(findScenes).toHaveBeenCalledTimes(1);
+
+  const moved = { ...window, left: window.left + window.size / 2 };
+  const { ground } = await surveySnow(moved, everyCell, 100, [0, 100 * DAY_MS], { former });
+  expect(ground[middle - 2]).toBe(HIDDEN);
+  expect(ground[middle + 2]).toBe(SNOW);
 });

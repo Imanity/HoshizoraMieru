@@ -23,7 +23,7 @@ export function SnowReport() {
   return (
     <p className="message">
       <strong>{summarize(items)}</strong>
-      {items.past ? <PastNote {...items} /> : <SourceNote {...items} />}
+      {items.source.past ? <PastNote {...items} /> : <SourceNote {...items} />}
       {status === 'loading' && '正在更新…'} <Notice {...items} />
     </p>
   );
@@ -54,7 +54,7 @@ function SourceNote({ fromMs, toMs }: Snow) {
   return `由 ${formatDates(fromMs, toMs)} 的卫星影像拼成，此后的降雪不在其中；云与阴影遮住的部分为推算。`;
 }
 
-function PastNote({ toMs, past }: Snow) {
+function PastNote({ toMs, source: { past } }: Snow) {
   return (
     <>
       所选日期还没有影像，画的是 {new Date(toMs).getUTCFullYear()} 年同期的积雪，

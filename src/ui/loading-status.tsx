@@ -1,0 +1,119 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { type SceneState, useScene } from '../state/scene.ts';
+import { formatPercent } from './format.ts';
+
+/** 很快就能载完的不显示，例如平移时补上的几块影像 */
+const APPEAR_MS = 500;
+/** 全部载完后停留片刻，看得清结果 */
+const LINGER_MS = 1_200;
+/** 与 theme.css 中淡出的时长一致 */
+const FADE_MS = 300;
+
+interface Item {
+  label: string;
+  /** 完成的比例；不知道时为 null */
+  fraction: number | null;
+  /** 代替百分比的说明 */
+  detail?: string;
+  done?: true;
+}
+
+type Watched = Pick<
+  SceneState,
+  'sources' | 'survey' | 'downloads' | 'catalog' | 'comets' | 'atlas' | 'forecast' | 'layers'
+>;
+
+const watch = (state: SceneState): Watched => ({
+  sources: state.sources,
+  survey: state.survey,
+  downloads: state.downloads,
+  catalog: state.catalog,
+  comets: state.comets,
+  atlas: state.atlas,
+  forecast: state.forecast,
+  layers: state.layers,
+});
+
+/** 正在载入的各类资源 */
+function loadingItems(state: Watched): Item[] {
+  const { sources, survey, downloads, layers } = state;
+  const unknown = (label: string, loading: boolean) => (loading ? [{ label, fraction: null }] : []);
+  const known = (label: string, fraction: number | undefined) =>
+    fraction === undefined ? [] : [{ label, fraction }];
+  return [
+    ...unknown('恒星', sources.stars === 'loading'),
+    ...unknown('银河', sources.milkyWay === 'loading'),
+    ...(survey.pending > 0
+      ? [{ label: '深空影像', fraction: null, detail: `${survey.pending} 块` }]
+      : []),
+    ...unknown('天体目录', state.catalog.status === 'loading'),
+    ...unknown('彗星', layers.comets && state.comets.status === 'loading'),
+    ...known('地形', downloads.terrain),
+    ...known('地表影像', downloads.imagery),
+    ...known('积雪', downloads.snow),
+    ...unknown('光污染', layers.lightPollution && state.atlas.status === 'loading'),
+    ...unknown('天气', layers.weather && state.forecast.status === 'loading'),
+    ...known('预载四周', downloads.surroundings),
+  ];
+}
+
+/** 各类资源的载入进度，载完后自行消失。换机位时重新开始，中断了的才不会当成载完。 */
+export function LoadingStatus() {
+  const { latitude, longitude } = useScene((s) => s.place);
+  return <Batch key={`${latitude},${longitude}`} />;
+}
+
+function Batch() {
+  const watched = useScene(useShallow(watch));
+  const loading = useMemo(() => loadingItems(watched), [watched]);
+  /** 这一批出现过的各项；载完的留在原处，直到整批结束，清单才不会跳动 */
+  const [labels, setLabels] = useState<string[]>([]);
+  const [shown, setShown] = useState(false);
+  const busy = loading.length > 0;
+  const added = loading.map(({ label }) => label).filter((label) => !labels.includes(label));
+  if (added.length > 0) setLabels([...labels, ...added]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShown(busy), busy ? APPEAR_MS : LINGER_MS);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
+  useEffect(() => {
+    if (busy || shown) return;
+    const timer = window.setTimeout(() => setLabels([]), FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [busy, shown]);
+
+  if (labels.length === 0) return null;
+  const items = labels.map(
+    (label): Item =>
+      loading.find((item) => item.label === label) ?? { label, fraction: 1, done: true },
+  );
+  return (
+    <section className="downloads" data-shown={shown} aria-label="载入进度">
+      {items.map((item) => (
+        <Row key={item.label} {...item} />
+      ))}
+    </section>
+  );
+}
+
+function Row({ label, fraction, detail, done }: Item) {
+  return (
+    <div className="download" data-done={done}>
+      <span>{label}</span>
+      <span>{done ? '✓' : (detail ?? (fraction === null ? '…' : formatPercent(fraction)))}</span>
+      <div
+        className="bar"
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={1}
+        aria-valuenow={fraction ?? undefined}
+        data-unknown={fraction === null}
+      >
+        <i style={{ scale: `${fraction ?? 1} 1` }} />
+      </div>
+    </div>
+  );
+}

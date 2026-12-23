@@ -466,15 +466,58 @@ select {
   line-height: 1.2;
 }
 
-.loading {
-  height: 18px;
+.missing {
   color: var(--accent);
   font-size: 12px;
+}
+
+.downloads {
+  display: grid;
+  gap: 7px;
+  flex: none;
+  width: 152px;
+  padding: 10px 12px;
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
   opacity: 0;
 }
 
-.loading[data-active="true"] {
+.downloads[data-shown="true"] {
   opacity: 1;
+}
+
+.download {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  line-height: 1.35;
+}
+
+.download[data-done="true"] {
+  opacity: 0.55;
+}
+
+.bar {
+  grid-column: 1 / -1;
+  height: 2px;
+  margin-top: 3px;
+  overflow: hidden;
+  background: var(--fill-hover);
+  border-radius: 1px;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.bar[data-unknown="true"] i {
+  width: 35%;
 }
 
 .tools {
@@ -990,7 +1033,8 @@ select {
 }
 
 /* 取景器中只留构图需要的内容 */
-.hud[data-viewfinder="true"] :is(.side, .readout, .chips, .bottom > .dock:not(.finder-bar)) {
+.hud[data-viewfinder="true"]
+  :is(.side, .readout, .downloads, .chips, .bottom > .dock:not(.finder-bar)) {
   display: none;
 }
 
@@ -1570,6 +1614,12 @@ select {
   clip-path: inset(50%);
 }
 
+@keyframes seek {
+  to {
+    translate: 186% 0;
+  }
+}
+
 @keyframes appear {
   from {
     opacity: 0;
@@ -1745,10 +1795,6 @@ select {
     font-size: 20px;
   }
 
-  .readout .loading:empty {
-    display: none;
-  }
-
   /* 照片两侧空着，操作放在左边 */
   .dock.finder-bar {
     flex-direction: column;
@@ -1873,14 +1919,25 @@ select {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .downloads {
+    transition: opacity 0.3s;
+  }
+
+  .bar i {
+    transition: scale 0.25s;
+  }
+
+  .bar[data-unknown="true"] i {
+    animation: seek 1.4s ease-in-out infinite alternate;
+  }
+
   .button,
   .icon-button,
   .place-card,
   .chip,
   .segmented button,
   .switch input,
-  .switch input::after,
-  .loading {
+  .switch input::after {
     transition:
       background-color 0.18s,
       transform 0.18s,

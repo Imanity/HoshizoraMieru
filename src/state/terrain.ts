@@ -1,5 +1,8 @@
 import { loadTerrain } from '../data/terrain.ts';
-import { type Place, useScene } from './scene.ts';
+import { type Place, reportDownload, useScene } from './scene.ts';
+
+/** 下载在进度中所占的比例，其余为计算天际线等；瓦片已有留存时大半时间在计算 */
+const DOWNLOAD_SHARE = 0.7;
 
 /** 机位变化时载入四周地形，返回停止函数。 */
 export function runTerrain() {
@@ -9,8 +12,11 @@ export function runTerrain() {
     controller.abort();
     controller = new AbortController();
     const { signal } = controller;
+    const report = (fraction: number) => reportDownload('terrain', DOWNLOAD_SHARE * fraction);
+    report(0);
     try {
-      const { levels, imagery, ...terrain } = await loadTerrain(place, signal);
+      const request = { ...place, marginM: 0 };
+      const { levels, imagery, ...terrain } = await loadTerrain(request, signal, report);
       if (!signal.aborted)
         useScene.setState({
           terrain: { status: 'ready', ground: { levels, imagery }, ...terrain },
@@ -28,6 +34,7 @@ export function runTerrain() {
         },
       });
     }
+    if (!signal.aborted) reportDownload('terrain', null);
   };
 
   void load(useScene.getState().place);

@@ -1,3 +1,5 @@
+import { wrapAngle } from '../math/vec3.ts';
+
 /** WGS-84 椭球 */
 export const SEMI_MAJOR_M = 6_378_137;
 export const FLATTENING = 1 / 298.257223563;
@@ -9,14 +11,27 @@ export function curvatureRadii(latitude: number) {
   return { primeVertical: SEMI_MAJOR_M / w, meridional: (SEMI_MAJOR_M * (1 - E2)) / w ** 3 };
 }
 
+interface Point {
+  /** 弧度 */
+  latitude: number;
+  longitude: number;
+}
+
+/** 相距不远的两点间的距离，米 */
+export function distanceBetween(a: Point, b: Point) {
+  const middle = (a.latitude + b.latitude) / 2;
+  const { primeVertical, meridional } = curvatureRadii(middle);
+  return Math.hypot(
+    wrapAngle(b.longitude - a.longitude) * Math.cos(middle) * primeVertical,
+    (b.latitude - a.latitude) * meridional,
+  );
+}
+
 /**
  * 从某点出发、沿固定方位前进的地面轨迹：距离 → [纬度, 经度]，弧度。
  * 取通过该点法线的竖直平面与椭球的交线，也就是相机画面中的一条竖线。
  */
-export function groundTrack(
-  { latitude, longitude }: { latitude: number; longitude: number },
-  azimuth: number,
-) {
+export function groundTrack({ latitude, longitude }: Point, azimuth: number) {
   const [sinLat, cosLat] = [Math.sin(latitude), Math.cos(latitude)];
   const [sinAz, cosAz] = [Math.sin(azimuth), Math.cos(azimuth)];
   const { primeVertical, meridional } = curvatureRadii(latitude);

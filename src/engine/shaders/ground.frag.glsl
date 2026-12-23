@@ -10,8 +10,9 @@ uniform float pixelAngle;
 uniform vec2 viewport;
 /** 有没有真实地形；没有时画成平地 */
 uniform bool surveyed;
-/** 被雪覆盖的比例，与各级地形逐像素对应 */
+/** 被雪覆盖的比例，每格与同一级地形一样大；移动机位后会错开，因此另有机位在其中的位置 */
 uniform sampler2DArray snow;
+uniform vec2 snowCenters[LEVELS];
 uniform bool snowKnown;
 /** 卫星影像的瓦片，以及各处用哪一块的索引：层号、比所查的级别粗几级 */
 uniform sampler2DArray imagery;
@@ -130,7 +131,8 @@ struct Ground {
 Ground groundAt(vec3 direction, vec2 heading, float range, Footprint footprint) {
   vec2 offset = heading * range;
   vec2 mercator = mercatorOffset(offset);
-  vec3 at = levelCell(mercator, levelAt(range));
+  int level = levelAt(range);
+  vec3 at = levelCell(mercator, level);
   vec2 slope = decodeSigned(textureLod(normals, at, 0.0).rgr).xy;
   vec3 normal = vec3(slope, sqrt(max(0.0, 1.0 - dot(slope, slope))));
   float pixel = range * pixelAngle;
@@ -155,7 +157,8 @@ Ground groundAt(vec3 direction, vec2 heading, float range, Footprint footprint) 
     float wide = max(1.0, SURROUNDINGS_M / pixel);
     vec4 around = imageryAt(mercator, range, Footprint(footprint.across * wide, footprint.along * wide));
     float contrast = seen.a * log((dot(seen.rgb, LUMA) + 0.01) / (dot(around.rgb, LUMA) + 0.01));
-    albedo = mix(albedo, SNOW_ALBEDO, snowCover(textureLod(snow, at, 0.0).r, contrast, rough.b, normal.z));
+    float cover = textureLod(snow, cellFrom(snowCenters[level], mercator, level), 0.0).r;
+    albedo = mix(albedo, SNOW_ALBEDO, snowCover(cover, contrast, rough.b, normal.z));
   }
   normal = normalize(normal - vec3(rough.rg * DETAIL_SLOPE, 0.0));
   float open = clamp(dot(normal, decodeSigned(textureLod(sky, at, 0.0).rgb)), 0.0, 1.0);

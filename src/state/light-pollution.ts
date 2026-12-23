@@ -3,7 +3,7 @@ import { EARTH } from '../core/photometry/light-path.ts';
 import { buildSkyglow, fromSqm, REACH_KM } from '../core/photometry/light-pollution.ts';
 import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import { loadAtlas } from '../data/light-pollution.ts';
-import { type Place, type SceneState, useScene } from './scene.ts';
+import { isNearby, type Place, type SceneState, useScene } from './scene.ts';
 
 /** 图集在机位处低于此值（cd/m²，约合 0.03 等）时，方向分布没有意义，手动指定的亮度按各处均匀处理 */
 const NEGLIGIBLE = 5e-6;
@@ -38,9 +38,12 @@ export function skyglowOf(state: SceneState) {
 /** 机位变化时载入四周的光污染，返回停止函数。 */
 export function runLightPollution() {
   let active = true;
-  const load = async (place: Place) => {
+  const load = async (place: Place, previous: Place) => {
     const isCurrent = () => active && useScene.getState().place === place;
-    useScene.setState({ atlas: { status: 'loading', items: null }, skyQuality: null });
+    // 图集远大于移动的距离，附近的读数也仍可参考
+    if (isNearby(place, previous))
+      useScene.setState(({ atlas }) => ({ atlas: { ...atlas, status: 'loading' } }));
+    else useScene.setState({ atlas: { status: 'loading', items: null }, skyQuality: null });
     try {
       const items = await loadAtlas(place, REACH_KM / EARTH);
       if (isCurrent()) useScene.setState({ atlas: { status: 'ready', items } });
@@ -49,9 +52,10 @@ export function runLightPollution() {
       if (isCurrent()) useScene.setState({ atlas: { status: 'unavailable', items: null } });
     }
   };
-  void load(useScene.getState().place);
+  const { place } = useScene.getState();
+  void load(place, place);
   const unsubscribe = useScene.subscribe(({ place }, previous) => {
-    if (place !== previous.place) void load(place);
+    if (place !== previous.place) void load(place, previous.place);
   });
   return () => {
     active = false;

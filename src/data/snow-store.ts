@@ -22,23 +22,32 @@ export async function latestSurveys(
   return unpack(await latestFirst(KEY, near, request, keepIn, PATIENCE_MS));
 }
 
-async function loadOnce({ latitude, longitude }: Point, load: () => Promise<Response>) {
-  const key = `${KEY}?${new URLSearchParams({ at: `${latitude},${longitude}` })}`;
+const keyAt = ({ latitude, longitude }: Point) =>
+  `${KEY}?${new URLSearchParams({ at: `${latitude},${longitude}` })}`;
+
+async function loadOnce(near: Point, load: () => Promise<Response>) {
+  const key = keyAt(near);
   // 隐私模式下缓存可能停用，空间也可能不足：都不影响显示
   const cache = 'caches' in globalThis ? await caches.open(RECENT).catch(() => null) : null;
   const recent = await cache?.match(key);
   if (recent && Date.now() - loadedAtMs(recent) < FRESH_MS) return recent;
   const response = await stamp(await load());
-  if (cache)
-    await replaceRecent(key, response.clone()).catch((error) =>
-      console.warn('积雪未能留存', error),
-    );
+  if (cache) await replaceRecent(key, response.clone());
   return response;
 }
 
 async function replaceRecent(key: string, response: Response) {
-  await caches.delete(RECENT);
-  await (await caches.open(RECENT)).put(key, response);
+  try {
+    await caches.delete(RECENT);
+    await (await caches.open(RECENT)).put(key, response);
+  } catch (error) {
+    console.warn('积雪未能留存', error);
+  }
+}
+
+/** 换成更完整的积雪图 */
+export async function keepRecent(near: Point, surveys: SnowSurvey[]) {
+  if ('caches' in globalThis) await replaceRecent(keyAt(near), await stamp(pack(surveys)));
 }
 
 /** 合为一份压缩文件：首行为各图的范围与日期，其后为各图的内容 */

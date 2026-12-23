@@ -2,7 +2,7 @@ import { memoizeLast } from '../core/memoize.ts';
 import { clearChance } from '../core/weather/climate.ts';
 import { type Forecast, isForecast, weatherAt } from '../core/weather/forecast.ts';
 import { loadForecast, loadPastCover } from '../data/weather.ts';
-import { type SceneState, useScene } from './scene.ts';
+import { isNearby, type SceneState, useScene } from './scene.ts';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -94,12 +94,15 @@ export function runWeather() {
     const newPlace = state.place !== previous.place;
     const newDay = dayOf(state.timeMs) !== dayOf(previous.timeMs);
     // 不论图层是否打开，过时的内容都要清除，进行中的请求也不再有用
+    // 预报的网格约 10 km，在附近移动时先用原来的
+    const elsewhere = newPlace && !isNearby(state.place, previous.place);
     if (newPlace) {
       forecastRequest.abort();
       requested = false;
-      useScene.setState({ forecast: LOADING });
+      const { items } = state.forecast;
+      useScene.setState({ forecast: elsewhere ? LOADING : { status: 'loading', items } });
     }
-    if (newPlace || newDay) {
+    if (elsewhere || newDay) {
       climateRequest.abort();
       if (state.climate.status !== 'loading') useScene.setState({ climate: LOADING });
     }

@@ -1,6 +1,6 @@
 import { fromHalf } from '../math/half-float.ts';
 import { decodeSigned, type GroundLevel } from './ground-levels.ts';
-import { BARE, SNOW, UNSEEN } from './snow-survey.ts';
+import { BARE, isSeen, SNOW } from './snow-survey.ts';
 
 /** 坡面：海拔与法线的东、北分量 */
 interface Slope {
@@ -47,12 +47,12 @@ interface Sample extends Slope {
 
 /** 均匀抽取看清了的格子 */
 function sampleGround(slopes: Slopes, ground: Uint8Array): Sample[] {
-  const seen = ground.reduce((count, state) => count + (state === UNSEEN ? 0 : 1), 0);
+  const seen = ground.reduce((count, state) => count + (isSeen(state) ? 1 : 0), 0);
   const stride = Math.max(1, Math.floor(seen / FIT_SAMPLES));
   const samples: Sample[] = [];
   let n = 0;
   ground.forEach((state, i) => {
-    if (state !== UNSEEN && n++ % stride === 0)
+    if (isSeen(state) && n++ % stride === 0)
       samples.push({ ...slopeAt(slopes, i), snowy: state === SNOW });
   });
   return samples;

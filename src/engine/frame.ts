@@ -16,6 +16,7 @@ import type { Lighting, SkyBody } from '../core/photometry/sky-state.ts';
 import type { Catch } from '../core/planner/composition.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
+import type { Snow } from '../data/snow.ts';
 import type { LayerId, MeteorAlignment, TerrainState, Viewing } from '../state/scene.ts';
 
 export interface FrameComet extends CometState {
@@ -91,8 +92,8 @@ export interface FrameState {
   skyline: Skyline;
   /** 供绘制的地形；没有高程数据时为 null */
   ground: TerrainState['ground'];
-  /** 各级地形每格被雪覆盖的比例，0–255；不显示积雪时为 null */
-  snow: Uint8Array[] | null;
+  /** 不显示积雪，或没有可用的影像时为 null */
+  snow: Snow | null;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];
   viewing: Viewing;

@@ -12,6 +12,9 @@ export interface Peak {
 
 type Pixel = [x: number, y: number];
 
+/** 越过 180° 经线时回到另一侧 */
+export const wrapTile = (x: number, zoom: number) => ((x % 2 ** zoom) + 2 ** zoom) % 2 ** zoom;
+
 /** 山峰点与高程数据中的峰顶常有偏差，在此半径内寻找 */
 const SUMMIT_RADIUS_M = 150;
 /**
@@ -35,8 +38,7 @@ export class ElevationGrid {
   }
 
   async load(x: number, y: number, loader: TileLoader) {
-    if (y < 0 || y >= this.count) return;
-    this.tiles.set(this.key(x, y), await loader(this.zoom, this.wrap(x), y));
+    this.tiles.set(this.key(x, y), await loader(this.zoom, x, y));
   }
 
   sample(latitude: number, longitude: number) {
@@ -123,12 +125,7 @@ export class ElevationGrid {
   }
 
   private key(x: number, y: number) {
-    return y * this.count + this.wrap(x);
-  }
-
-  /** 越过 180° 经线时回到另一侧 */
-  private wrap(x: number) {
-    return ((x % this.count) + this.count) % this.count;
+    return y * this.count + wrapTile(x, this.zoom);
   }
 }
 

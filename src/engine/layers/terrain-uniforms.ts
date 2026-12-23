@@ -18,7 +18,7 @@ import {
   NEAREST_ZOOM,
   SKY_SIZE,
 } from '../../core/terrain/ground-levels.ts';
-import { toPixel, worldSize } from '../../core/terrain/mercator.ts';
+import { type MapWindow, toPixel, worldSize } from '../../core/terrain/mercator.ts';
 import {
   EARTH_RADIUS_M,
   FARTHEST_M,
@@ -55,7 +55,7 @@ export const createTerrainUniforms = () => ({
   heights: array(),
   normals: array(),
   sky: array(),
-  levelCenters: { value: Array.from({ length: LEVELS }, () => new Vector2()) },
+  levelCenters: createCenters(),
   levelSpacing: { value: 1 },
   latitude: { value: new Vector2() },
   curvature: { value: new Vector2(1, 1) },
@@ -65,6 +65,27 @@ export const createTerrainUniforms = () => ({
 
 type TerrainUniforms = ReturnType<typeof createTerrainUniforms>;
 
+interface Point {
+  latitude: number;
+  longitude: number;
+}
+
+/** 机位在各级图中的位置，像素 */
+export const createCenters = () => ({
+  value: Array.from({ length: LEVELS }, () => new Vector2()),
+});
+
+export function setCenters(
+  { value }: ReturnType<typeof createCenters>,
+  windows: MapWindow[],
+  { latitude, longitude }: Point,
+) {
+  windows.forEach(({ zoom, left, top }, i) => {
+    const [x, y] = toPixel(latitude, longitude, zoom);
+    value[i].set(x - left, y - top);
+  });
+}
+
 export function setSkyline(uniforms: TerrainUniforms, { bounds, azimuthCount }: Skyline) {
   const texture = new DataTexture(bounds, azimuthCount, RELIEF_ROWS, RGFormat);
   texture.unpackAlignment = 1;
@@ -72,20 +93,14 @@ export function setSkyline(uniforms: TerrainUniforms, { bounds, azimuthCount }: 
   replaceTexture(uniforms.bounds, texture);
 }
 
-export function setLevels(
-  uniforms: TerrainUniforms,
-  levels: GroundLevel[],
-  { latitude, longitude }: { latitude: number; longitude: number },
-) {
+export function setLevels(uniforms: TerrainUniforms, levels: GroundLevel[], site: Point) {
   const { heights, normals, sky } = uniforms;
   const stack = <K extends 'heights' | 'normals' | 'sky'>(key: K) => levels.map((l) => l[key]);
   replaceTexture(heights, stackTexture(stack('heights'), LEVEL_SIZE, RedFormat, HalfFloatType));
   replaceTexture(normals, stackTexture(stack('normals'), LEVEL_SIZE, RGFormat, UnsignedByteType));
   replaceTexture(sky, stackTexture(stack('sky'), SKY_SIZE, RGBAFormat, UnsignedByteType));
-  levels.forEach(({ zoom, left, top }, i) => {
-    const [x, y] = toPixel(latitude, longitude, zoom);
-    uniforms.levelCenters.value[i].set(x - left, y - top);
-  });
+  setCenters(uniforms.levelCenters, levels, site);
+  const { latitude } = site;
   const { primeVertical, meridional } = curvatureRadii(latitude);
   uniforms.levelSpacing.value = levels[0].spacingM;
   uniforms.latitude.value.set(Math.sin(latitude), Math.cos(latitude));

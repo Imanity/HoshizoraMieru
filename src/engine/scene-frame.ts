@@ -251,7 +251,7 @@ export function createFrameBuilder() {
       shots: state.framing ? shotsIn(state, viewpoint.finder) : null,
       skyline,
       ground: terrain.ground,
-      snow: snow?.cover ?? null,
+      snow,
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,
       cameraBody,

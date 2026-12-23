@@ -5,6 +5,10 @@ import { type Skyline, type Viewpoint, visitGround } from './skyline.ts';
 export const UNSEEN = 0;
 export const BARE = 1;
 export const SNOW = 2;
+/** 找过影像，但一直被云或阴影挡住；不必再找 */
+export const HIDDEN = 3;
+
+export const isSeen = (state: number) => state === BARE || state === SNOW;
 
 /** 一幅由多日影像拼成的积雪图，逐行排列 */
 export interface SnowSurvey extends MapWindow {

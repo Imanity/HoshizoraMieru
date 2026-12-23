@@ -16,6 +16,7 @@ import type { ArchOptions } from '../core/planner/arch.ts';
 import type { Scheme } from '../core/planner/meteor-plan.ts';
 import type { Segment } from '../core/planner/segments.ts';
 import type { Terrain } from '../core/terrain/elevation-map.ts';
+import { distanceBetween } from '../core/terrain/geodesy.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
@@ -37,7 +38,7 @@ export interface Place {
 
 export interface TerrainState {
   status: LoadStatus;
-  /** 机位地面海拔；未载入时按海平面 */
+  /** 机位地面海拔；未载入时按海平面。在附近移动时，新地形就绪前以下各项仍是原来的 */
   elevationM: number;
   skyline: Skyline | null;
   /** 供绘制的地形与所需的影像；没有高程数据时为 null */
@@ -92,6 +93,9 @@ export interface OfflineState {
 }
 
 export type LoadStatus = 'loading' | 'ready' | 'unavailable';
+
+/** 知道完成了多少的下载；surroundings 为预载四周的内容 */
+export type DownloadId = 'terrain' | 'imagery' | 'snow' | 'surroundings';
 
 /** 异步载入的内容；未就绪时 items 为空 */
 export interface Loadable<T> {
@@ -177,6 +181,8 @@ export interface SceneState {
   sources: Record<'stars' | 'milkyWay', LoadStatus>;
   /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
   survey: { pending: number; stalled: boolean };
+  /** 正在进行的下载，以及完成的比例 */
+  downloads: Partial<Record<DownloadId, number>>;
 }
 
 const LOADING_TERRAIN: TerrainState = {
@@ -254,6 +260,7 @@ export const useScene = create<SceneState>(() => ({
   selection: null,
   sources: { stars: 'loading', milkyWay: 'loading' },
   survey: { pending: 0, stalled: false },
+  downloads: {},
 }));
 
 /** 决定天空位置的部分：机位与时间 */
@@ -265,7 +272,26 @@ export const siteOf = ({ place, terrain }: Pick<Moment, 'place' | 'terrain'>): S
   elevationM: terrain.elevationM,
 });
 
-export const setPlace = (place: Place) => useScene.setState({ place, terrain: LOADING_TERRAIN });
+/** 移动不到这么远时，原来的地形、积雪与天气大致仍然适用，留到新的就绪为止 */
+export const NEARBY_M = 10_000;
+export const isNearby = (a: Place, b: Place) => distanceBetween(a, b) < NEARBY_M;
+
+export const setPlace = (place: Place) =>
+  useScene.setState((state) => ({
+    place,
+    terrain: isNearby(place, state.place)
+      ? { ...state.terrain, status: 'loading' }
+      : LOADING_TERRAIN,
+  }));
+
+/** 报告一项下载的进度；结束后以 null 移除。只留到百分之一：缓存中的瓦片会在一瞬间报告几十次 */
+export const reportDownload = (id: DownloadId, fraction: number | null) =>
+  useScene.setState((state) => {
+    const { [id]: former, ...others } = state.downloads;
+    const rounded = fraction === null ? undefined : Math.round(fraction * 100) / 100;
+    if (rounded === former) return state;
+    return { downloads: rounded === undefined ? others : { ...others, [id]: rounded } };
+  });
 
 export const setTime = (timeMs: number) => useScene.setState({ timeMs });
 

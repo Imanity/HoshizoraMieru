@@ -1,4 +1,4 @@
-import { ElevationGrid, type Peak, type TileLoader } from './elevation-grid.ts';
+import { ElevationGrid, type Peak, type TileLoader, wrapTile } from './elevation-grid.ts';
 import {
   cutWindow,
   EYE_HEIGHT_M,
@@ -54,6 +54,26 @@ function touchesRing(dx: number, dy: number, from: number, to: number) {
   return near <= to && far >= from;
 }
 
+/** 机位四周所需的高程瓦片；机位移动不超过 marginM 时仍然够用 */
+export const terrainTiles = (latitude: number, longitude: number, marginM: number) =>
+  rings(latitude).flatMap(({ zoom, fromM, toM, spacingM }) => {
+    const [cx, cy] = toPixel(latitude, longitude, zoom);
+    // 墨卡托比例随纬度变化，两侧留出余量；另加 2 像素供双线性插值。最近一级还要覆盖机位自身
+    const [narrow, wide] = scaleRange(latitude, toM);
+    const [from, to] = [
+      zoom === NEAREST_ZOOM ? 0 : (narrow * fromM - marginM) / spacingM - 2,
+      (wide * toM + marginM) / spacingM + 2,
+    ];
+    const [tx, ty] = [Math.floor(cx / SIZE), Math.floor(cy / SIZE)];
+    const reach = Math.ceil(to / SIZE);
+    const tiles: { zoom: number; x: number; y: number }[] = [];
+    for (let y = Math.max(0, ty - reach); y <= Math.min(2 ** zoom - 1, ty + reach); y++)
+      for (let x = tx - reach; x <= tx + reach; x++)
+        if (touchesRing(x * SIZE - cx, y * SIZE - cy, from, to))
+          tiles.push({ zoom, x: wrapTile(x, zoom), y });
+    return tiles;
+  });
+
 export interface Terrain {
   /** 机位地面海拔，米 */
   elevationM: number;
@@ -79,23 +99,9 @@ export async function surveyTerrain(
 ): Promise<Terrain> {
   const levels = rings(latitude).map((ring) => ({ ...ring, grid: new ElevationGrid(ring.zoom) }));
   await Promise.all(
-    levels.flatMap(({ zoom, fromM, toM, spacingM, grid }, i) => {
-      const [cx, cy] = toPixel(latitude, longitude, zoom);
-      // 墨卡托比例随纬度变化，两侧留出余量；另加 2 像素供双线性插值。最近一级还要覆盖机位自身
-      const [narrow, wide] = scaleRange(latitude, toM);
-      const [from, to] = [
-        i === 0 ? 0 : (narrow * fromM - marginM) / spacingM - 2,
-        (wide * toM + marginM) / spacingM + 2,
-      ];
-      const [tx, ty] = [Math.floor(cx / SIZE), Math.floor(cy / SIZE)];
-      const reach = Math.ceil(to / SIZE);
-      const loads: Promise<void>[] = [];
-      for (let y = ty - reach; y <= ty + reach; y++)
-        for (let x = tx - reach; x <= tx + reach; x++)
-          if (touchesRing(x * SIZE - cx, y * SIZE - cy, from, to))
-            loads.push(grid.load(x, y, loader));
-      return loads;
-    }),
+    terrainTiles(latitude, longitude, marginM).map(({ zoom, x, y }) =>
+      levels.find((level) => level.zoom === zoom)?.grid.load(x, y, loader),
+    ),
   );
 
   // 逐级修正，每一级都要抬高，不能在首个成功后停下

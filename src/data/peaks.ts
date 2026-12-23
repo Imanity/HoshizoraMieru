@@ -3,7 +3,7 @@ import { PbfReader } from 'pbf';
 import { RAD } from '../core/math/vec3.ts';
 import type { Peak } from '../core/terrain/elevation-grid.ts';
 import { metersPerPixel, TERRAIN_TILE_SIZE, toPixel } from '../core/terrain/mercator.ts';
-import { KEPT_MARGIN_M, keptFirst } from './place-cache.ts';
+import { keptFirst } from './place-cache.ts';
 
 const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
 const TIMEOUT_MS = 8_000;
@@ -50,6 +50,7 @@ function toPeak(feature: VectorTileFeature, zoom: number, x: number, y: number):
 export async function loadPeaks(
   latitude: number,
   longitude: number,
+  marginM: number,
   keepIn?: string,
 ): Promise<Peak[]> {
   let template: Promise<string> | undefined;
@@ -68,7 +69,7 @@ export async function loadPeaks(
   };
   const jobs = ZOOMS.flatMap((zoom) => {
     const count = 2 ** zoom;
-    const margin = keepIn ? KEPT_MARGIN_M / metersPerPixel(latitude, zoom) : 0;
+    const margin = marginM / metersPerPixel(latitude, zoom);
     // 所在的瓦片及其四周各一块
     const [columns, rows] = toPixel(latitude, longitude, zoom).map((p) => {
       const [first, last] = [p - margin, p + margin].map((q) => Math.floor(q / TERRAIN_TILE_SIZE));

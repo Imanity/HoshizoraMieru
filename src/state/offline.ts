@@ -6,7 +6,7 @@ import {
   missingBytes,
   registerServiceWorker,
 } from '../data/offline.ts';
-import { forgetPlace, forgetUnfinished, keepPlace } from '../data/place-cache.ts';
+import { forgetPlace, forgetUnfinished, KEPT_MARGIN_M, keepPlace } from '../data/place-cache.ts';
 import { retry } from '../data/retry.ts';
 import { loadSnow } from '../data/snow.ts';
 import { loadTerrain } from '../data/terrain.ts';
@@ -16,9 +16,9 @@ import {
   type Place,
   type SavedPlace,
   type SavedScenery,
-  type SceneState,
   useScene,
 } from './scene.ts';
+import { isSnowSettled } from './snow.ts';
 import { isRecord, recall, remember } from './storage.ts';
 
 const KEY = 'hoshizora:places';
@@ -28,6 +28,7 @@ const PLACE_BYTES = 14e6;
 const SNOW_BYTES = 3e6;
 /** 地表影像，实测 0.4–2 MB */
 const IMAGERY_BYTES = 2e6;
+const SCENERY_BYTES = PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES;
 /** 1 Mbps 下也能下完 */
 const SAVE_TIMEOUT_MS = 300_000;
 /** 约 6 米，大于网址中坐标的舍入误差 */
@@ -45,8 +46,7 @@ export const savedAs = (places: SavedPlace[], place: Place) =>
   places.find((saved) => isAt(saved, place)) ?? null;
 
 /** 保存一个机位还需下载的字节数，约数 */
-export const bytesToSave = async () =>
-  (await missingBytes()) + PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES;
+export const bytesToSave = async () => (await missingBytes()) + SCENERY_BYTES;
 
 const isWithin = (value: unknown, limit: number) =>
   typeof value === 'number' && Math.abs(value) <= limit;
@@ -73,9 +73,6 @@ function setPlaces(places: SavedPlace[]) {
   remember(KEY, JSON.stringify(places));
 }
 
-const isSnowSettled = ({ layers, terrain, snow }: SceneState) =>
-  !layers.snow || terrain.status === 'unavailable' || snow.status !== 'loading';
-
 /** 画面也在载入这里的积雪时，等它载完便可直接取用，不必同时下载两遍。 */
 function untilSnowSettles(signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -98,7 +95,7 @@ function untilSnowSettles(signal: AbortSignal) {
 
 async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   const appBytes = await missingBytes();
-  const total = appBytes + PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES;
+  const total = appBytes + SCENERY_BYTES;
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
@@ -114,7 +111,8 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   };
   const savedAtMs = await keepPlace(place, async (keepIn) => {
     const keepTerrain = async () => {
-      const terrain = await loadTerrain({ ...place, keepIn }, signal, (fraction) =>
+      const request = { ...place, marginM: KEPT_MARGIN_M, keepIn };
+      const terrain = await loadTerrain(request, signal, (fraction) =>
         report(appBytes + fraction * PLACE_BYTES),
       );
       if (terrain.raisedPeaks === null) throw new Error('山峰数据未能载入');

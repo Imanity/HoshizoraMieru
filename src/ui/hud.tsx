@@ -3,6 +3,7 @@ import { useScene } from '../state/scene.ts';
 import { Credits } from './credits.tsx';
 import { FinderBar } from './finder-bar.tsx';
 import { GotoBar } from './goto-bar.tsx';
+import { LoadingStatus } from './loading-status.tsx';
 import { ObjectCard } from './object-card.tsx';
 import { PlacePanel } from './place-panel.tsx';
 import { Readout } from './readout.tsx';
@@ -41,6 +42,7 @@ export function Hud() {
       <aside className="corner">
         <Readout />
         <Toolbox />
+        <LoadingStatus />
       </aside>
       <div className="bottom">
         <GotoBar />

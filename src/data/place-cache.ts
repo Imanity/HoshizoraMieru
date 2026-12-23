@@ -1,6 +1,6 @@
-import { RAD, wrapAngle } from '../core/math/vec3.ts';
-import { EARTH } from '../core/photometry/light-path.ts';
+import { RAD } from '../core/math/vec3.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
+import { distanceBetween } from '../core/terrain/geodesy.ts';
 import { createQueue } from './queue.ts';
 
 /** 每个保存的机位占一份缓存，名称为前缀、坐标与保存时间；同源的其他网站也看得到，故加前缀 */
@@ -32,8 +32,7 @@ function distanceTo(point: Point, name: string) {
     .slice(PREFIX.length)
     .split(/[,:]/)
     .map((n) => Number(n) * RAD);
-  const east = wrapAngle(point.longitude - longitude) * Math.cos(latitude);
-  return Math.hypot(point.latitude - latitude, east) * EARTH * 1000;
+  return distanceBetween(point, { latitude, longitude });
 }
 
 /** 留存的内容，最近保存的优先；给出 near 时只在附近的机位中寻找 */

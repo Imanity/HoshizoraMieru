@@ -1,6 +1,12 @@
 import { RAD } from '../core/math/vec3.ts';
 import { type MapWindow, windowAxes } from '../core/terrain/mercator.ts';
-import { addScene, type SnowSurvey, UNSEEN } from '../core/terrain/snow-survey.ts';
+import {
+  addScene,
+  alignSurvey,
+  HIDDEN,
+  type SnowSurvey,
+  UNSEEN,
+} from '../core/terrain/snow-survey.ts';
 import { utmProjection } from '../core/terrain/utm.ts';
 import { readRaster } from './geotiff.ts';
 import { type Box, findScenes, type Scene } from './sentinel.ts';
@@ -48,6 +54,12 @@ function byDay(scenes: Scene[]) {
   return days;
 }
 
+interface SurveyOptions {
+  /** 附近已有的积雪图，在此基础上补齐 */
+  former?: SnowSurvey;
+  onProgress?(fraction: number): void;
+}
+
 /**
  * 拼出一幅积雪图：从 toMs 逐日往前，每格取最近一次看清时的状态。
  * wanted 标出需要的格子；影像的分辨率不粗于 spacingM。
@@ -56,8 +68,8 @@ export async function surveySnow(
   window: MapWindow,
   wanted: Uint8Array,
   spacingM: number,
-  fromMs: number,
-  toMs: number,
+  [fromMs, toMs]: [fromMs: number, toMs: number],
+  { former, onProgress }: SurveyOptions = {},
 ): Promise<SnowSurvey> {
   const { zoom, left, top, size } = window;
   const survey = {
@@ -65,17 +77,23 @@ export async function surveySnow(
     left,
     top,
     size,
-    ground: new Uint8Array(size * size),
-    fromMs: toMs,
-    toMs: fromMs,
+    ground: former ? alignSurvey(former, window) : new Uint8Array(size * size),
+    fromMs: former?.fromMs ?? toMs,
+    toMs: former?.toMs ?? fromMs,
   };
   const axes = windowAxes(window);
   const degrees = (values: Float64Array) => [values[0], values[size - 1]].map((v) => v / RAD);
   const [[west, east], [north, south]] = [degrees(axes.longitudes), degrees(axes.latitudes)];
   const needed = wanted.reduce((sum, value) => sum + value, 0);
-  if (needed === 0) return survey;
+  // 上次一直没看清的也算在内，不再重找
+  let seen = wanted.reduce((sum, value, i) => sum + (survey.ground[i] === UNSEEN ? 0 : value), 0);
+  const isEnough = () => {
+    onProgress?.(Math.min(1, seen / (ENOUGH * needed || 1)));
+    return seen >= ENOUGH * needed;
+  };
+  if (isEnough()) return survey;
 
-  let [seen, days] = [0, 0];
+  let days = 0;
   for (const [dayMs, scenes] of byDay(await findScenes([west, south, east, north], fromMs, toMs))) {
     const useful = scenes.filter(
       ({ bbox }) => countMissing(survey, wanted, bbox, axes) > WORTHWHILE * needed,
@@ -97,7 +115,10 @@ export async function surveySnow(
       survey.fromMs = Math.min(survey.fromMs, dayMs);
       survey.toMs = Math.max(survey.toMs, dayMs);
     }
-    if (seen > ENOUGH * needed || ++days === MAX_DAYS) break;
+    if (isEnough() || ++days === MAX_DAYS) break;
   }
+  survey.ground.forEach((state, i) => {
+    if (wanted[i] && state === UNSEEN) survey.ground[i] = HIDDEN;
+  });
   return survey;
 }

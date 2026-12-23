@@ -12,7 +12,7 @@ import { TONE_CURVE } from '../core/photometry/exposure.ts';
 import { DSS2_COLOR } from '../data/hips.ts';
 import { loadStars } from '../data/stars.ts';
 import { selectShot } from '../state/plan.ts';
-import { type LoadStatus, type SceneState, useScene } from '../state/scene.ts';
+import { type LoadStatus, reportDownload, type SceneState, useScene } from '../state/scene.ts';
 import { AdaptiveResolution } from './adaptive-resolution.ts';
 import { AnnotationOverlay } from './annotations/annotation-overlay.ts';
 import { BLOOM_DEFINES, BLOOM_SCATTER, Bloom } from './bloom.ts';
@@ -172,7 +172,11 @@ export class SkyEngine {
     this.addLayer(new SkyGlowLayer(this.uniforms));
     this.addLayer(new CloudsLayer(this.uniforms, this.invalidate));
     this.addLayer(new MeteorsLayer(this.uniforms));
-    this.addLayer(new GroundLayer(this.uniforms, this.invalidate));
+    this.addLayer(
+      new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
+        reportDownload('imagery', fraction),
+      ),
+    );
     for (const id of GRID_IDS) this.addLayer(new GridLayer(id, this.uniforms));
   }
 
