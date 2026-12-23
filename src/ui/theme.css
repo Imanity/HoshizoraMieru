@@ -396,6 +396,12 @@ select {
   vector-effect: non-scaling-stroke;
 }
 
+.passage-towers {
+  fill: #26344d;
+  stroke: rgb(255 214 150 / 45%);
+  vector-effect: non-scaling-stroke;
+}
+
 .passage-now {
   stroke: var(--warm);
   stroke-width: 1.5;
@@ -426,6 +432,41 @@ select {
   display: block;
   color: var(--ink-dim);
   font-size: 11px;
+}
+
+/* 依次露出、没入哪些楼 */
+.crossings {
+  max-height: 176px;
+  margin: 4px -6px 0;
+  padding: 0;
+  overflow-y: auto;
+  font-size: 12px;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.crossings button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 6px;
+  color: var(--ink-dim);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.crossings button:hover {
+  color: var(--ink);
+  background: var(--fill-hover);
+}
+
+.crossings time {
+  flex: none;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .card-actions {

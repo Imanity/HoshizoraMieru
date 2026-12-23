@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { createSearch } from '../core/astro/catalog.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import { hasModifier, isEditing } from '../state/keyboard.ts';
-import { flyToObject, useScene } from '../state/scene.ts';
+import { flyToObject, townscapeOf, useScene } from '../state/scene.ts';
 import { formatDegrees, formatMagnitude } from './format.ts';
 import { Icon } from './icons.tsx';
 import { BUILT_IN, FAVORITES, visibilityOf } from './targets.ts';
@@ -139,7 +139,8 @@ function Result(props: {
   onHover(): void;
 }) {
   const { names, kind } = props.target;
-  const { altitude, hidden, magnitude } = visibilityOf(useScene.getState(), props.target);
+  const state = useScene.getState();
+  const { altitude, hidden, magnitude } = visibilityOf(state, townscapeOf(state), props.target);
   const details = [kind, magnitude !== null && formatMagnitude(magnitude), ...names.slice(1, 4)];
   return (
     <button

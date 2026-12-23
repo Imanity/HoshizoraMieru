@@ -1,7 +1,6 @@
 import { Body, DefineStar, SearchHourAngle, SearchRiseSet } from 'astronomy-engine';
 import { describe, expect, it } from 'vitest';
 import { fromLonLat, RAD } from '../math/vec3.ts';
-import type { Skyline } from '../terrain/skyline.ts';
 import { type BodyId, toObserver } from './ephemeris.ts';
 import { findPassage } from './passage.ts';
 import { BODIES, fixedObject } from './sky-object.ts';
@@ -77,8 +76,7 @@ describe('升起、中天与落下', () => {
   });
 
   it('被山脊推迟升起、提前落下', () => {
-    const ridge = (altitudeDeg: number) =>
-      ({ azimuthCount: 4, top: new Float32Array(4).fill(altitudeDeg * RAD) }) as Skyline;
+    const ridge = (altitudeDeg: number) => () => altitudeDeg * RAD;
     const passage = findPassage(star(83.82, -5.39), now, site, ridge(20));
     if (passage.rise === null || passage.clear?.length !== 1) throw new Error('应能越过山脊');
     const [[clear, hide]] = passage.clear;
@@ -90,19 +88,25 @@ describe('升起、中天与落下', () => {
 
   it('山峰挡住中天时，两侧各有一段可见', () => {
     // 正南 ±20° 内有高 60° 的山，其余方向平坦
-    const top = Float32Array.from({ length: 360 }, (_, az) =>
-      Math.abs(az - 180) <= 20 ? 60 * RAD : 0,
-    );
-    const peak = { azimuthCount: 360, top } as Skyline;
+    const peak = (azimuth: number) => (Math.abs(azimuth / RAD - 180) <= 20 ? 60 * RAD : 0);
     const { clear, transit } = findPassage(star(83.82, -5.39), now, site, peak);
     expect(clear).toHaveLength(2);
     expect(clear?.[0][1]).toBeLessThan(transit);
     expect(clear?.[1][0]).toBeGreaterThan(transit);
   });
 
+  it('一分钟内掠过的窄楼也不会漏掉，时刻由楼的边缘决定', () => {
+    // 东南方宽 0.2° 的塔；天体在那里约每分钟向西移动 0.25°
+    const tower = (azimuth: number) => (Math.abs(azimuth / RAD - 130) < 0.1 ? 80 * RAD : 0);
+    const { clear } = findPassage(star(83.82, -5.39), now, site, tower);
+    expect(clear).toHaveLength(2);
+    const gap = ((clear?.[1][0] ?? 0) - (clear?.[0][1] ?? 0)) / 1000;
+    expect(gap).toBeGreaterThan(20);
+    expect(gap).toBeLessThan(80);
+  });
+
   it('不被山遮挡的恒显天体全天可见', () => {
-    const flat = { azimuthCount: 4, top: new Float32Array(4) } as Skyline;
-    const { clear } = findPassage(star(37.95, 89.26), now, site, flat);
+    const { clear } = findPassage(star(37.95, 89.26), now, site, () => 0);
     expect(clear).toHaveLength(1);
     expect(((clear?.[0][1] ?? 0) - (clear?.[0][0] ?? 0)) / (60 * MINUTE)).toBeCloseTo(23.93, 1);
   });

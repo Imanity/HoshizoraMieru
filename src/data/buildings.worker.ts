@@ -9,6 +9,7 @@ import {
   statedHeight,
 } from '../core/buildings/height.ts';
 import { areaOf, extentOf, MassBuilder } from '../core/buildings/massing.ts';
+import { nameOf, type Tower, townscapeOf } from '../core/buildings/obstacles.ts';
 import { clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
 import { silhouetteOf } from '../core/buildings/silhouette.ts';
 import { fromHalf } from '../core/math/half-float.ts';
@@ -34,6 +35,8 @@ const CURVE = (1 - REFRACTION_COEFFICIENT) / (2 * EARTH_RADIUS_M);
 type Tags = HeightTags &
   LookTags & {
     id: string;
+    '@name'?: string;
+    names?: string;
     /** 部件所属的建筑 */
     building_id?: string;
     is_underground?: boolean;
@@ -42,6 +45,12 @@ type Tags = HeightTags &
     roof_direction?: number;
     roof_orientation?: string;
   };
+
+/** 分成部件描绘的一栋楼；owner 为它在楼的列表中的序号 */
+interface Whole {
+  tags: Tags;
+  owner: number;
+}
 
 interface Tile {
   x: number;
@@ -153,12 +162,28 @@ function survey(
   const toLocal = eastNorthOf(site);
   const layersOf = tiles.map(({ data }) => (data.byteLength > 0 ? parseTile(data) : {}));
   const city = cityLikeness(layersOf.flatMap(({ building }) => areasOf(building, site.latitude)));
-  let [count, guessed] = [0, 0];
+  const towers: Tower[] = [];
+
+  /** 分成部件的楼；跨在几块瓦片上时只算一栋 */
+  const wholes = new Map<string, Whole>();
+  const wholeOf = (tags: Tags) => {
+    const whole = wholes.get(tags.id) ?? {
+      tags,
+      owner: towers.push({ name: null, heightM: 0, guessed: false }) - 1,
+    };
+    wholes.set(tags.id, whole);
+    // 部件所在的瓦片先到时，还没有整栋的名称
+    Object.assign(whole.tags, tags);
+    const tower = towers[whole.owner];
+    tower.name ??= nameOf(tags);
+    tower.heightM = Math.max(tower.heightM, statedHeight(tags) ?? 0);
+    return whole;
+  };
 
   /** whole 为部件所属的整栋建筑，部件没有注明的外观由此继承 */
-  const addFeature = (tile: Tile, feature: VectorTileFeature, whole: Tags | null) => {
+  const addFeature = (tile: Tile, feature: VectorTileFeature, whole: Whole | null) => {
     const tags = tagsOf(feature);
-    const looks = { ...whole, ...tags };
+    const looks = { ...whole?.tags, ...tags };
     const { extent } = feature;
     const seed = seedOf(tags.id ?? '');
     for (const polygon of classifyRings(feature.loadGeometry())) {
@@ -194,6 +219,9 @@ function survey(
       const stated = statedHeight(tags);
       const topM = stated ?? guessHeight(tags.class, areaM2, city, seed);
       const bottomM = Math.min(statedBottom(tags), topM);
+      const owner = whole?.owner ?? towers.length;
+      if (whole) towers[owner].heightM = Math.max(towers[owner].heightM, topM);
+      else towers.push({ name: nameOf(tags), heightM: topM, guessed: stated === null });
       const facade = facadeOf(looks, areaM2, bottomM, topM);
       builder.add({
         rings,
@@ -210,11 +238,9 @@ function survey(
         wallColor: wallColor(looks, facade, seed),
         roofColor: roofColor(looks),
         seed,
+        owner,
       });
       if (bottomM === 0) builtUp.add(x, y, areaM2);
-      if (whole) continue;
-      count++;
-      if (stated === null) guessed++;
     }
   };
 
@@ -226,30 +252,28 @@ function survey(
     });
     // 分成部件描绘的楼，只画部件；整体的轮廓会把它们包住
     const divided = new Set(parts.map((part) => tagsOf(part).building_id));
-    const wholes = new Map<string, Tags>();
     for (const building of featuresOf(layers.building)) {
       const tags = tagsOf(building);
       if (tags.is_underground) continue;
-      if (divided.has(tags.id)) wholes.set(tags.id, tags);
+      if (divided.has(tags.id)) wholeOf(tags);
       else addFeature(tile, building, null);
     }
-    count += wholes.size;
     for (const part of parts) {
       const id = tagsOf(part).building_id ?? '';
-      addFeature(tile, part, wholes.get(id) ?? { id });
+      addFeature(tile, part, wholeOf({ id }));
     }
   }
   const { latitude, longitude } = site;
-  const massing = builder.finish();
+  const { wallOwners, ...massing } = builder.finish();
   return {
     ...massing,
     ...extentOf(massing.walls),
-    silhouette: silhouetteOf(massing.walls, massing.wallTints),
+    ...townscapeOf(silhouetteOf({ ...massing, wallOwners }), towers),
     builtUp: builtUp.finish(),
     site: { latitude, longitude, eyeElevationM: level.eyeElevationM },
     reachM,
-    count,
-    guessed,
+    count: towers.length,
+    guessed: towers.filter(({ guessed }) => guessed).length,
   };
 }
 

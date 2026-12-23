@@ -1,8 +1,8 @@
 import type { Kind } from '../core/astro/catalog.ts';
 import { BODIES, fixedObject, GALACTIC_CENTER, type SkyObject } from '../core/astro/sky-object.ts';
+import { obstacleAt, type Townscape } from '../core/buildings/obstacles.ts';
 import { fromLonLat, RAD } from '../core/math/vec3.ts';
 import { RADIANTS } from '../core/meteors/showers.ts';
-import { skylineAltitude } from '../core/terrain/skyline.ts';
 import { apparentPosition, type Moment, siteOf } from '../state/scene.ts';
 
 /** 不依赖目录即可搜索的天体 */
@@ -40,17 +40,16 @@ export const FAVORITES: SkyObject[] = [
   deepSky('涡状星系', '星系', [202.47, 47.2], 0.5, 8.4, 14),
 ];
 
-/** 天体此刻的视位置，以及是否被地平线或山体遮挡 */
-export function visibilityOf(state: Moment, { sight }: SkyObject) {
+/** 天体此刻的视位置，以及是否被地平线、山体或建筑遮挡 */
+export function visibilityOf(state: Moment, townscape: Townscape | null, { sight }: SkyObject) {
   const { direction, magnitude, distanceAu } = sight(state.timeMs, siteOf(state));
   const [azimuth, altitude] = apparentPosition(state, direction);
-  const { skyline } = state.terrain;
   return {
     direction,
     magnitude,
     distanceAu,
     azimuth,
     altitude,
-    hidden: altitude < (skyline ? skylineAltitude(skyline, azimuth) : 0),
+    hidden: altitude < obstacleAt(state.terrain.skyline, townscape, azimuth).altitude,
   };
 }

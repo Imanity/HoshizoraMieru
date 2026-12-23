@@ -280,6 +280,10 @@ export const useScene = create<SceneState>(() => ({
   downloads: {},
 }));
 
+/** 画面中的建筑；关闭时、以及还没有换成此处的建筑时为 null */
+export const townscapeOf = ({ layers, buildings }: Pick<SceneState, 'layers' | 'buildings'>) =>
+  layers.buildings && buildings.status === 'ready' ? buildings.items : null;
+
 /** 决定天空位置的部分：机位与时间 */
 export type Moment = Pick<SceneState, 'place' | 'terrain' | 'timeMs'>;
 

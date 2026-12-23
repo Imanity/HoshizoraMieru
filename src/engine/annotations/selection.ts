@@ -1,3 +1,4 @@
+import type { Obstacle } from '../../core/buildings/obstacles.ts';
 import type { FrameState } from '../frame.ts';
 import type { Annotation } from './annotation.ts';
 import type { SkyProjector } from './sky-projector.ts';
@@ -6,14 +7,21 @@ import type { SkyProjector } from './sky-projector.ts';
 const SMALLEST = 13;
 const ARC = Math.PI / 5;
 
+/** 选中的天体为何看不见 */
+function noteOf(obstacle: Obstacle | null, height: number) {
+  if (!obstacle) return '';
+  if (obstacle.building) return `（被${obstacle.building.name ?? '建筑'}遮挡）`;
+  return height < 0 ? '（地平线下）' : '（被山遮挡）';
+}
+
 function locate(sky: SkyProjector, { selection, timeMs, site }: FrameState) {
   if (!selection) return null;
   const { direction, angularRadius } = selection.sight(timeMs, site);
-  const { apparent, hidden } = sky.look(direction);
+  const { apparent } = sky.look(direction);
+  const obstacle = sky.obstacle(apparent);
   const at = sky.place(apparent);
   const radius = Math.max(SMALLEST, angularRadius / sky.pixelAngle + 6);
-  const note = !hidden ? '' : apparent[2] < 0 ? '（地平线下）' : '（被山遮挡）';
-  return at && { at, hidden, radius, note };
+  return at && { at, hidden: obstacle !== null, radius, note: noteOf(obstacle, apparent[2]) };
 }
 
 /** 选中的天体总会标出名称，即使其类别已关闭 */

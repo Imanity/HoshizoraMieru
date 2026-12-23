@@ -1,10 +1,12 @@
 import { fromHorizontal, toHorizontal } from '../astro/horizontal.ts';
+import { RAD } from '../math/vec3.ts';
 import { project, toViewSpace, type ViewFrame, viewRadius } from '../optics/projection.ts';
 import { groundDistanceAt, type Skyline } from '../terrain/skyline.ts';
-import { COLUMN_WIDTH, columnAt, type Silhouette } from './silhouette.ts';
+import { columnAt, type Silhouette } from './silhouette.ts';
 
-/** 画面中每列建筑由下至上取几处；左右至少取几列 */
+/** 画面中每列建筑由下至上取几处；每隔多宽取一列，至少取几列 */
 const ROWS = 6;
+const PATCH_WIDTH = 0.25 * RAD;
 const LEAST_COLUMNS = 48;
 /** 靠近画面边缘的这一段逐渐计入，转动视线时才不会忽明忽暗 */
 const EDGE = 0.15;
@@ -37,7 +39,7 @@ export function wallsInView(
   const [middle, altitude] = toHorizontal(view.forward);
   const radius = viewRadius(view);
   const reach = azimuthReach(altitude, radius);
-  const width = Math.min(COLUMN_WIDTH, (2 * reach) / LEAST_COLUMNS);
+  const width = Math.min(PATCH_WIDTH, (2 * reach) / LEAST_COLUMNS);
   const patches: WallPatch[] = [];
   for (let azimuth = middle - reach + width / 2; azimuth < middle + reach; azimuth += width) {
     const column = columnAt(azimuth);

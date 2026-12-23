@@ -1,8 +1,8 @@
-import { FACADE, WALL_STRIDE } from './massing.ts';
+import { FACADE, type Massing, WALL_STRIDE } from './massing.ts';
 
-/** 每 0.25° 一列 */
-const COLUMNS = 1440;
-export const COLUMN_WIDTH = (2 * Math.PI) / COLUMNS;
+/** 每 1/16° 一列：月亮移过一列约 15 秒，数公里外的塔尖也不会显得太宽 */
+export const COLUMNS = 5760;
+const COLUMN_WIDTH = (2 * Math.PI) / COLUMNS;
 const NOTHING = -Math.PI / 2;
 
 /** 四周建筑的轮廓，由正北向东逐列排列，每列记下看上去最高的一栋 */
@@ -17,20 +17,28 @@ export interface Silhouette {
   facings: Float32Array;
   /** 它是否为玻璃幕墙的高楼，0 或 1 */
   curtains: Uint8Array;
+  /** 是哪一栋，见 Block.owner */
+  owners: Uint32Array;
 }
 
 /** 由墙面求轮廓；墙面的坐标以眼睛为原点 */
-export function silhouetteOf(walls: Float32Array, tints: Uint8Array): Silhouette {
+export function silhouetteOf({
+  walls,
+  wallTints,
+  wallOwners,
+}: Pick<Massing, 'walls' | 'wallTints' | 'wallOwners'>): Silhouette {
   const tops = new Float32Array(COLUMNS).fill(NOTHING);
   const bottoms = new Float32Array(COLUMNS).fill(NOTHING);
   const distances = new Float32Array(COLUMNS);
   const facings = new Float32Array(COLUMNS);
   const curtains = new Uint8Array(COLUMNS);
+  const owners = new Uint32Array(COLUMNS);
   for (let i = 0; i < walls.length; i += WALL_STRIDE) {
     const [ax, ay, bx, by] = walls.subarray(i, i + 4);
     const ground = walls[i + 10];
     const top = Math.max(walls[i + 5], walls[i + 6]);
-    const curtain = Number(tints[(i / WALL_STRIDE) * 4 + 3] === FACADE.curtain);
+    const index = i / WALL_STRIDE;
+    const curtain = Number(wallTints[index * 4 + 3] === FACADE.curtain);
     const cross = ax * by - ay * bx;
     const outward = cross > 0 ? -1 : 1;
     const facing = Math.atan2(outward * (by - ay), outward * (ax - bx));
@@ -43,6 +51,7 @@ export function silhouetteOf(walls: Float32Array, tints: Uint8Array): Silhouette
       distances[c] = distance;
       facings[c] = facing;
       curtains[c] = curtain;
+      owners[c] = wallOwners[index];
     };
     const start = (Math.atan2(ax, ay) / (2 * Math.PI)) * COLUMNS;
     const turn = Math.atan2(ay * bx - ax * by, ax * bx + ay * by) / (2 * Math.PI);
@@ -55,7 +64,7 @@ export function silhouetteOf(walls: Float32Array, tints: Uint8Array): Silhouette
       raise(column, distance);
     }
   }
-  return { tops, bottoms, distances, facings, curtains };
+  return { tops, bottoms, distances, facings, curtains, owners };
 }
 
 /** 某方位在第几列 */

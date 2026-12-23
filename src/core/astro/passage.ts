@@ -1,16 +1,17 @@
 import { rotate } from '../math/mat3.ts';
-import { RAD, type Vec3 } from '../math/vec3.ts';
-import { type Skyline, skylineAltitude } from '../terrain/skyline.ts';
+import { combine, normalize, RAD, type Vec3 } from '../math/vec3.ts';
 import { celestialToHorizontal } from './ephemeris.ts';
 import { type Site, toHorizontal } from './horizontal.ts';
 import { airDensityRatio, applyRefraction } from './refraction.ts';
 import type { SkyObject } from './sky-object.ts';
 
 const HOUR_MS = 3_600_000;
-const SIDEREAL_DAY_MS = 86_164_091;
+export const SIDEREAL_DAY_MS = 86_164_091;
 /** 升落时刻的惯例：地平大气折射按 34′ 计 */
 const HORIZON_REFRACTION = (34 / 60) * RAD;
 const STEP_MS = 5 * 60_000;
+/** 楼与楼之间的空隙很窄，要查得更密 */
+const FINE_STEP_MS = 20_000;
 /** 在高处，实际的天际线可低于平直地平线，天体因此早升晚落 */
 const DIP_MS = 0.5 * HOUR_MS;
 /** 二分到 1 秒以内 */
@@ -27,7 +28,7 @@ export interface Passage {
   /** 越过平直地平线的时刻；恒显或恒隐时为 null */
   rise: number | null;
   set: number | null;
-  /** 在实际天际线之上的各段时间；恒显的天体取中天前后各半天。地形未知时为 null */
+  /** 不被山与建筑遮挡的各段时间；恒显的天体取中天前后各半天。地形未知时为 null */
   clear: Span[] | null;
 }
 
@@ -36,6 +37,9 @@ const hourAngle = ([east, north, up]: Vec3, latitude: number) =>
   Math.atan2(-east, up * Math.cos(latitude) - north * Math.sin(latitude));
 
 type Visibility = (timeMs: number) => boolean;
+
+/** 某方位上，天空由多高处开始，弧度 */
+export type Horizon = (azimuth: number) => number;
 
 /** 从可见的 inside 到不可见的 outside，返回最后可见的时刻 */
 function crossing(visible: Visibility, inside: number, outside: number) {
@@ -58,11 +62,11 @@ function lastVisible(visible: Visibility, from: number, direction: 1 | -1) {
 }
 
 /** 两个时刻之间可见的各段；短于步长的缺口可能漏掉 */
-export function visibleSpans(visible: Visibility, from: number, to: number) {
+export function visibleSpans(visible: Visibility, from: number, to: number, stepMs = STEP_MS) {
   const spans: Span[] = [];
   let start = visible(from) ? from : null;
-  for (let time = from; time < to; time += STEP_MS) {
-    const next = time + STEP_MS;
+  for (let time = from; time < to; time += stepMs) {
+    const next = time + stepMs;
     if (visible(next)) start ??= crossing(visible, next, time);
     else if (start !== null) {
       spans.push([start, crossing(visible, time, next)]);
@@ -73,12 +77,27 @@ export function visibleSpans(visible: Visibility, from: number, to: number) {
   return spans;
 }
 
+/** 每隔 STEP_MS 精确求一次方向，其间沿直线插值：天空在此期间只转 1.25°，偏离不到 0.004° */
+function interpolate(directionAt: (timeMs: number) => Vec3) {
+  const knots = new Map<number, Vec3>();
+  const knotAt = (index: number) => {
+    const knot = knots.get(index) ?? directionAt(index * STEP_MS);
+    knots.set(index, knot);
+    return knot;
+  };
+  return (timeMs: number) => {
+    const index = Math.floor(timeMs / STEP_MS);
+    const share = timeMs / STEP_MS - index;
+    return normalize(combine([1 - share, knotAt(index)], [share, knotAt(index + 1)]));
+  };
+}
+
 /** 此刻在地平线上时为本次升落，否则为下一次。 */
 export function findPassage(
   object: SkyObject,
   timeMs: number,
   site: Site,
-  skyline: Skyline | null,
+  horizon: Horizon | null,
 ): Passage {
   const airDensity = airDensityRatio(site.elevationM);
   const trueDirection = (time: number) =>
@@ -86,7 +105,7 @@ export function findPassage(
   // 日月以上边缘为准，其他天体以中心为准
   const limb = object.kind === '太阳系' ? object.sight(timeMs, site).angularRadius : 0;
   const isUp = (time: number) => Math.asin(trueDirection(time)[2]) > -(HORIZON_REFRACTION + limb);
-  const apparent = (time: number) => toHorizontal(applyRefraction(trueDirection(time), airDensity));
+  const apparent = interpolate((time) => applyRefraction(trueDirection(time), airDensity));
 
   const now = hourAngle(trueDirection(timeMs), site.latitude);
   const ahead = isUp(timeMs) || now < 0 ? -now : 2 * Math.PI - now;
@@ -97,21 +116,22 @@ export function findPassage(
 
   const rise = lastVisible(isUp, transit, -1);
   const set = lastVisible(isUp, transit, 1);
-  const isClear = (terrain: Skyline) => (time: number) => {
-    const [azimuth, altitude] = apparent(time);
-    return altitude > skylineAltitude(terrain, azimuth);
+  const isClear = (above: Horizon) => (time: number) => {
+    const [azimuth, altitude] = toHorizontal(apparent(time));
+    return altitude > above(azimuth);
   };
   return {
     transit,
-    highest: apparent(transit)[1],
+    highest: toHorizontal(apparent(transit))[1],
     rise,
     set,
     clear:
-      skyline &&
+      horizon &&
       visibleSpans(
-        isClear(skyline),
+        isClear(horizon),
         rise === null ? transit - SIDEREAL_DAY_MS / 2 : rise - DIP_MS,
         set === null ? transit + SIDEREAL_DAY_MS / 2 : set + DIP_MS,
+        FINE_STEP_MS,
       ),
   };
 }

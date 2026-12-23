@@ -47,7 +47,7 @@ src/
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
     planner/      拱桥拼接、推荐时段；流星雨计划的生成与编辑、所需物资
     water/        潮汐的调和分析与推算、波浪、粗糙水面的反射
-    buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密
+    buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密，天体被哪栋楼挡住
     weather/      预报与历史云量的解析、云层的高度与形状
   data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles）/ base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / snow（sentinel、geotiff）/ ground-imagery / assets（随应用发布的数据）/ credits（署名）
                   service-worker、app-files、place-cache、queue、offline：离线使用
@@ -89,7 +89,7 @@ flowchart LR
 - 计划中的每一张由 `state/plan.ts` 的 `shotsOf` 统一给出指向、颜色与编号，单张、拱桥与流星雨的画框、取景器和逐张查看都只依赖它。
 - 浏览器收回显卡资源（上下文丢失）时，`app.tsx` 重建整个引擎；场景都在 `SceneState` 中，不受影响。标签页在后台时，等回到前台再重建。
 - 高程瓦片的下载、解码与天际线计算，地表影像的解码，水面范围的描绘，建筑的形体，积雪的拼合与推算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
-- 建筑是独立的图层，与地面以真实的深度互相遮挡。地面与建筑都要画的影子、疏密与路灯写在 `SkyUniforms` 与 `shaders/daylight.glsl` 中，两者共用。标注的遮挡与测光不读取画面，而是用 Worker 一并算出的天际轮廓 `Silhouette`。
+- 建筑是独立的图层，与地面以真实的深度互相遮挡。地面与建筑都要画的影子、疏密与路灯写在 `SkyUniforms` 与 `shaders/daylight.glsl` 中，两者共用。标注的遮挡、升落时刻与测光不读取画面，而是用 Worker 一并算出的天际轮廓 `Silhouette`。
 - 水面归入地面图层：是水、是雪还是岩石，在同一个像素里按比例混合。倒影中的天空由 `engine/mirror.ts` 在主画面之前单独画一遍，用的是同一批天体图层。
 - 光污染与云写入 `SkyConditions`，天空亮度、自动曝光、地面照明与肉眼可见的星等都由它推出，不需要各自处理。
 

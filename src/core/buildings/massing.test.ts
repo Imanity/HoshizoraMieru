@@ -19,6 +19,7 @@ const block = (change: Partial<Block> = {}): Block => ({
   wallColor: [0.5, 0.5, 0.5],
   roofColor: [0.3, 0.3, 0.3],
   seed: 0.5,
+  owner: 0,
   ...change,
 });
 const build = (...blocks: Block[]) => {

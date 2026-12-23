@@ -5,20 +5,22 @@ import { frameView, type ViewFrame } from '../optics/projection.ts';
 import { computeSkyline, flatSkyline, NEAREST_M, type Skyline } from '../terrain/skyline.ts';
 import { litGlass, OFFICE_WINDOW } from './lamps.ts';
 import { litWindows } from './lit-windows.ts';
-import type { Silhouette } from './silhouette.ts';
+import { COLUMNS, type Silhouette } from './silhouette.ts';
 import { wallsInView } from './walls-in-view.ts';
 
 const PLAIN = flatSkyline(0, 2);
+const column = (degrees: number) => (degrees * COLUMNS) / 360;
 /** 由 from 到 to 的方位上，一排高 altitude 的幕墙 */
 const row = (from: number, to: number, altitude: number, distanceM = 1000): Silhouette => {
-  const tops = new Float32Array(1440).fill(-Math.PI / 2);
-  tops.fill(altitude * RAD, from * 4, to * 4);
+  const tops = new Float32Array(COLUMNS).fill(-Math.PI / 2);
+  tops.fill(altitude * RAD, column(from), column(to));
   return {
     tops,
-    bottoms: new Float32Array(1440).fill(-Math.PI / 2).fill(0, from * 4, to * 4),
-    distances: new Float32Array(1440).fill(distanceM),
-    facings: new Float32Array(1440),
-    curtains: new Uint8Array(1440).fill(1),
+    bottoms: new Float32Array(COLUMNS).fill(-Math.PI / 2).fill(0, column(from), column(to)),
+    distances: new Float32Array(COLUMNS).fill(distanceM),
+    facings: new Float32Array(COLUMNS),
+    curtains: new Uint8Array(COLUMNS).fill(1),
+    owners: new Uint32Array(COLUMNS),
   };
 };
 const looking = (azimuth: number, altitude: number, fov: number, k = 1) =>

@@ -19,7 +19,11 @@ const street = (...walls: Wall[]) => {
     data[at + 10] = -2;
   });
   const tints = new Uint8Array(walls.length * 4).map((_, i) => (i % 4 === 3 ? FACADE.windows : 0));
-  return silhouetteOf(data, tints);
+  return silhouetteOf({
+    walls: data,
+    wallTints: tints,
+    wallOwners: new Uint32Array(walls.length),
+  });
 };
 const NORTH: Wall = [-300, 10, 300, 10, 20];
 const SOUTH: Wall = [300, -10, -300, -10, 20];

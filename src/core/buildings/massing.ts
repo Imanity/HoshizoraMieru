@@ -23,6 +23,8 @@ export interface Block {
   roofColor: number[];
   /** 0–1，决定窗的宽窄与哪些窗亮着 */
   seed: number;
+  /** 属于哪一栋楼：同一栋的各部件相同 */
+  owner: number;
 }
 
 /** 每面墙的数值个数：两端的位置；底、两端的顶、层高；两端的窗序号、首层的高度、随机数 */
@@ -32,6 +34,8 @@ export interface Massing {
   walls: Float32Array;
   /** 每面墙的颜色与外墙样式 */
   wallTints: Uint8Array;
+  /** 每面墙属于哪一栋楼 */
+  wallOwners: Uint32Array;
   /** 屋顶的三角形：顶点位置、法线与颜色 */
   roofs: Float32Array;
   roofNormals: Int8Array;
@@ -54,7 +58,7 @@ const BAY_M = { min: 2.6, range: 1.8 };
 const NORMAL_SCALE = 127;
 
 /** 边写边加倍的数组，几百万个数值时比普通数组省一半以上内存 */
-class Buffer<T extends Float32Array | Int8Array | Uint8Array> {
+class Buffer<T extends Float32Array | Uint32Array | Int8Array | Uint8Array> {
   private length = 0;
   constructor(private data: T) {}
 
@@ -81,6 +85,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export class MassBuilder {
   private readonly walls = new Buffer(new Float32Array(1 << 14));
   private readonly wallTints = new Buffer(new Uint8Array(1 << 12));
+  private readonly wallOwners = new Buffer(new Uint32Array(1 << 10));
   private readonly roofs = new Buffer(new Float32Array(1 << 12));
   private readonly roofNormals = new Buffer(new Int8Array(1 << 12));
   private readonly roofTints = new Buffer(new Uint8Array(1 << 12));
@@ -119,6 +124,7 @@ export class MassBuilder {
     return {
       walls: this.walls.finish(),
       wallTints: this.wallTints.finish(),
+      wallOwners: this.wallOwners.finish(),
       roofs: this.roofs.finish(),
       roofNormals: this.roofNormals.finish(),
       roofTints: this.roofTints.finish(),
@@ -126,7 +132,7 @@ export class MassBuilder {
   }
 
   private addWalls(block: Block, ring: Ring, eave: number, topAt: (corner: Corner) => number) {
-    const { ground, bottomM, facade, wallColor, seed } = block;
+    const { ground, bottomM, facade, wallColor, seed, owner } = block;
     const bottom = ground + (bottomM > 0 ? bottomM : -BURIED_M);
     const floorM = floorHeight(eave - ground);
     const tint = [...wallColor.map(toByte), FACADE[facade]];
@@ -146,6 +152,7 @@ export class MassBuilder {
           this.walls.push(start.x, start.y, end.x, end.y, low, highStart, highEnd, floorM);
           this.walls.push(from * bays, to * bays, ground, seed);
           this.wallTints.push(...tint);
+          this.wallOwners.push(owner);
         };
         for (let s = 0; s < storeys; s++) {
           const high = lerp(bottom, eave, (s + 1) / storeys);

@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
 import { litShares } from './lamps.ts';
 import { WALL_STRIDE } from './massing.ts';
-import { silhouetteAltitude, silhouetteOf } from './silhouette.ts';
+import { columnAt, silhouetteAltitude, silhouetteOf } from './silhouette.ts';
 
 /** 一面高出眼睛 top 米的墙 */
 const wall = (ax: number, ay: number, bx: number, by: number, top: number) =>
   Object.assign(new Float32Array(WALL_STRIDE), [ax, ay, bx, by, -5, top, top]);
 
 const outline = (walls: Float32Array) =>
-  silhouetteOf(walls, new Uint8Array((walls.length / WALL_STRIDE) * 4));
+  silhouetteOf({
+    walls,
+    wallTints: new Uint8Array((walls.length / WALL_STRIDE) * 4),
+    wallOwners: Uint32Array.from({ length: walls.length / WALL_STRIDE }, (_, i) => i),
+  });
 
 describe('建筑的轮廓', () => {
   it('正北 100 m 处的墙，正中最高，两侧随距离降低，墙外没有', () => {
@@ -26,7 +30,7 @@ describe('建筑的轮廓', () => {
   it('记下墙面所对的方位，与两端的先后无关', () => {
     const south = [wall(-100, 100, 100, 100, 50), wall(100, 100, -100, 100, 50)];
     for (const each of south) expect(Math.cos(outline(each).facings[0])).toBeCloseTo(-1, 5);
-    const west = outline(wall(-80, 100, -80, -100, 50)).facings[270 * 4];
+    const west = outline(wall(-80, 100, -80, -100, 50)).facings[columnAt(270 * RAD)];
     expect(west).toBeCloseTo(Math.PI / 2, 5);
   });
 

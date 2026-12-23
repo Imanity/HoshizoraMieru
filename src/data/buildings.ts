@@ -1,5 +1,5 @@
 import type { Massing } from '../core/buildings/massing.ts';
-import type { Silhouette } from '../core/buildings/silhouette.ts';
+import type { Townscape } from '../core/buildings/obstacles.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { GroundLevel } from '../core/terrain/ground-levels.ts';
 
@@ -18,13 +18,12 @@ export interface BuildingRequest extends Point {
   keepIn?: string;
 }
 
-export interface Buildings extends Massing {
+export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
   /** 形体的坐标以这里的眼睛为原点 */
   site: Point & { eyeElevationM: number };
   /** 最低与最高处，相对眼睛，米 */
   lowestM: number;
   highestM: number;
-  silhouette: Silhouette;
   /** 各处建筑的密集程度，见 core/buildings/built-up.ts */
   builtUp: Uint8Array<ArrayBuffer>;
   /** 载入了多远以内的；城市密集处不到设定的范围，米 */

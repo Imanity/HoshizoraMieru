@@ -1,12 +1,11 @@
 import { toHorizontal } from '../../core/astro/horizontal.ts';
 import { applyRefraction } from '../../core/astro/refraction.ts';
-import { silhouetteAltitude } from '../../core/buildings/silhouette.ts';
+import { obstacleAt } from '../../core/buildings/obstacles.ts';
 import { rotate } from '../../core/math/mat3.ts';
 import type { Vec3 } from '../../core/math/vec3.ts';
 import { ndcToDirection, project, toViewSpace } from '../../core/optics/projection.ts';
 import { illuminanceToMagnitude } from '../../core/photometry/units.ts';
 import { thresholdIlluminance } from '../../core/photometry/vision.ts';
-import { skylineAltitude } from '../../core/terrain/skyline.ts';
 import type { FrameState } from '../frame.ts';
 
 export type Point = [x: number, y: number];
@@ -65,13 +64,16 @@ export class SkyProjector {
   }
 
   isHidden(apparent: Vec3) {
+    return this.obstacle(apparent) !== null;
+  }
+
+  /** 挡住这个方向的山或建筑；没有遮挡时为 null */
+  obstacle(apparent: Vec3) {
     const { layers, skyline, buildings } = this.current;
-    if (!layers.ground) return false;
+    if (!layers.ground) return null;
     const [azimuth, altitude] = toHorizontal(apparent);
-    return (
-      altitude < skylineAltitude(skyline, azimuth) ||
-      altitude < silhouetteAltitude(buildings?.silhouette, azimuth)
-    );
+    const obstacle = obstacleAt(skyline, buildings, azimuth);
+    return altitude < obstacle.altitude ? obstacle : null;
   }
 
   /** 画面外的点也给出坐标；只有正后方的点无法投影 */
