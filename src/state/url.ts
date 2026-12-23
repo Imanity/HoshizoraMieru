@@ -1,5 +1,6 @@
 import { nextDarkTime } from '../core/astro/night.ts';
 import { RAD } from '../core/math/vec3.ts';
+import { addPlan, applyPlan } from './plan-url.ts';
 import { type Place, type SceneState, setPlace, siteOf, useScene } from './scene.ts';
 
 /** 连续操作结束后再写入，浏览器会限制过于频繁的历史记录更新 */
@@ -8,20 +9,39 @@ const WRITE_DELAY_MS = 400;
 const degrees = (radians: number, digits: number) => (radians / RAD).toFixed(digits);
 
 type Shareable = Pick<SceneState, 'place' | 'timeMs' | 'rate' | 'pointing'>;
+/** 写入网址的部分 */
+const WRITTEN = [
+  'place',
+  'timeMs',
+  'rate',
+  'pointing',
+  'framing',
+  'plan',
+  'cameraSettings',
+] as const satisfies (keyof SceneState)[];
 
-/** 场景 → 网址片段。片段不会发送给服务器，机位只留在用户手中。实时模式不写时间。 */
-export function formatHash({ place, timeMs, rate, pointing }: Shareable) {
+/**
+ * 场景 → 网址片段。片段不会发送给服务器，机位只留在用户手中。
+ * 实时模式不写时间；但拍摄计划离不开日期，显示画框时总是写入。
+ */
+export function formatHash(state: SceneState) {
+  const { place, timeMs, rate, pointing, framing } = state;
   const parameters = new URLSearchParams({
     lat: degrees(place.latitude, 5),
     lon: degrees(place.longitude, 5),
     name: place.name,
-    ...(rate === 1 ? {} : { t: `${new Date(timeMs).toISOString().slice(0, 16)}Z` }),
+    ...(rate === 1 && !framing ? {} : { t: `${new Date(timeMs).toISOString().slice(0, 16)}Z` }),
     az: degrees(pointing.azimuth, 4),
     alt: degrees(pointing.altitude, 4),
     fov: degrees(pointing.fov, 3),
   });
+  addPlan(parameters, state);
   return `#${parameters}`;
 }
+
+/** 可以分享的完整网址 */
+export const shareUrl = () =>
+  `${location.origin}${location.pathname}${formatHash(useScene.getState())}`;
 
 /** 网址片段 → 场景中可识别的部分；缺失或越界的字段忽略。 */
 export function parseHash(hash: string): Partial<Shareable> {
@@ -53,6 +73,7 @@ function applyHash() {
   const { place, ...rest } = parseHash(location.hash);
   if (place && !samePlace(place, useScene.getState().place)) setPlace(place);
   useScene.setState(rest);
+  applyPlan(new URLSearchParams(location.hash.slice(1)));
   return rest;
 }
 
@@ -64,14 +85,7 @@ export function syncUrl() {
   }
   let timer = 0;
   const unsubscribe = useScene.subscribe((state, previous) => {
-    const { place, timeMs, rate, pointing } = previous;
-    if (
-      state.place === place &&
-      state.timeMs === timeMs &&
-      state.rate === rate &&
-      state.pointing === pointing
-    )
-      return;
+    if (WRITTEN.every((key) => state[key] === previous[key])) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(
       () => history.replaceState(null, '', formatHash(useScene.getState())),

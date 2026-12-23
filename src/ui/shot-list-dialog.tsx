@@ -3,6 +3,7 @@ import { timeZoneAt } from '../core/time/zone.ts';
 import { baseMapOf, cameraOf, labelsOf, planEstimate, segmentsOf } from '../state/meteor-plan.ts';
 import { meteorNightOf } from '../state/night.ts';
 import { type SceneState, useScene } from '../state/scene.ts';
+import { shareUrl } from '../state/url.ts';
 import { Icon } from './icons.tsx';
 import { buildShotList, shotListText } from './shot-list.ts';
 
@@ -43,7 +44,7 @@ export function ShotListDialog({ onClose }: { onClose(): void }) {
   const [status, setStatus] = useState('');
   useEffect(() => dialog.current?.showModal(), []);
   if (!list) return null;
-  const text = shotListText(list);
+  const text = `${shotListText(list)}\n在线查看：${shareUrl()}\n`;
   const copy = () =>
     navigator.clipboard.writeText(text).then(
       () => setStatus('已复制'),

@@ -461,6 +461,22 @@ select {
   gap: 6px;
 }
 
+.share {
+  position: relative;
+}
+
+.share span:not(:empty) {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  padding: 4px 12px;
+  translate: 0 -50%;
+  white-space: nowrap;
+  background: #141a2a;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+
 /* 面板收起后，仍看得出画框还开着 */
 .tool-buttons .button[data-active="true"] svg {
   color: var(--warm);

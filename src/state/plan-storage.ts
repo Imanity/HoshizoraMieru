@@ -25,7 +25,7 @@ export function parseCameras(text: string): { current?: CameraSetup; saved: Came
   };
 }
 
-function restore() {
+function readCameras() {
   const text = localStorage.getItem(KEY);
   if (!text) return;
   const { current, saved } = parseCameras(text);
@@ -35,14 +35,18 @@ function restore() {
   }));
 }
 
-/** 相机与常用组合保存在浏览器中，下次打开时恢复；返回停止函数。 */
-export function runPlanStorage() {
+/** 恢复上次使用的相机与常用组合。 */
+export function restoreCameras() {
   // 浏览器可能禁用存储，内容也可能损坏，此时照常使用，只是不能记住
   try {
-    restore();
+    readCameras();
   } catch (error) {
     console.warn('未能读取保存的相机组合', error);
   }
+}
+
+/** 此后改动相机或常用组合时，保存在浏览器中；返回停止函数。 */
+export function saveCameras() {
   return useScene.subscribe(({ plan, savedCameras }, previous) => {
     if (plan.camera === previous.plan.camera && savedCameras === previous.savedCameras) return;
     try {

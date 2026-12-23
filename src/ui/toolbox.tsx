@@ -4,6 +4,7 @@ import { useScene } from '../state/scene.ts';
 import { Icon } from './icons.tsx';
 import { LayersPanel } from './layers-panel.tsx';
 import { PlanPanel } from './plan-panel.tsx';
+import { ShareButton } from './share.tsx';
 
 type Tool = 'plan' | 'layers';
 
@@ -20,6 +21,7 @@ export function Toolbox() {
   return (
     <div className="tools">
       <div className="tool-buttons">
+        <ShareButton />
         <button
           type="button"
           className="button"

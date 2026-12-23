@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
+import { useScene } from './scene.ts';
 import { formatHash, parseHash } from './url.ts';
 
 const scene = {
+  ...useScene.getState(),
   place: { name: '理塘 · 川西', latitude: 29.99 * RAD, longitude: 100.27 * RAD },
   timeMs: Date.parse('2027-08-12T18:30:00Z'),
   rate: 0,
@@ -20,6 +22,8 @@ describe('网址中的场景', () => {
 
   it('实时模式不固定时间', () => {
     expect(parseHash(formatHash({ ...scene, rate: 1 })).timeMs).toBeUndefined();
+    const framed = formatHash({ ...scene, rate: 1, framing: true });
+    expect(parseHash(framed).timeMs).toBe(scene.timeMs);
   });
 
   it('忽略缺失或越界的字段', () => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SkyEngine } from './engine/sky-engine.ts';
 import { runClock } from './state/clock.ts';
 import { runLightPollution } from './state/light-pollution.ts';
-import { runPlanStorage } from './state/plan-storage.ts';
+import { restoreCameras, saveCameras } from './state/plan-storage.ts';
 import { runSkyObjects } from './state/sky-objects.ts';
 import { runTerrain } from './state/terrain.ts';
 import { syncUrl } from './state/url.ts';
@@ -42,10 +42,11 @@ function useSkyEngine() {
 /** 组合根：唯一同时认识 engine 与 ui 的地方。 */
 export function App() {
   useEffect(() => {
-    // 先恢复网址中的场景，再启动依赖它的部分
+    // 先恢复自己的相机与网址中的场景，再启动依赖它们的部分；链接中的相机不覆盖保存的
+    restoreCameras();
     const stops = [
       syncUrl(),
-      runPlanStorage(),
+      saveCameras(),
       runClock(),
       runTerrain(),
       runLightPollution(),
