@@ -54,7 +54,8 @@ export async function stamp(response: Response) {
 
 export const loadedAtMs = (response: Response) => Number(response.headers.get(LOADED_AT));
 
-async function keep(name: string, key: string, response: Response) {
+/** 存入给定的缓存 */
+export async function keep(name: string, key: string, response: Response) {
   await (await caches.open(name)).put(key, response.clone());
 }
 

@@ -30,21 +30,21 @@
 
 ### 运行时直接访问（已实测可跨域）
 
-| 用途                   | 来源                                              | 许可证 / 限制                                                         | 实测                                                                                    |
-| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| 深空彩色影像           | DSS2 color HiPS，全天，最高 9 级（约 0.8″/px）    | HiPS 为 ODbL-1.0；**底层 DSS 为 CC BY-NC-SA 4.0**                     | CDS 约 1.1–1.4 s/张；IRSA 镜像约 0.7 s/张；ESAC 约 2.1–2.5 s/张                         |
-| 更高分辨率影像（可选） | Pan-STARRS DR1 color HiPS，约 0.2″/px             | ODbL-1.0，覆盖 78% 天区，缺南天                                       | 可用                                                                                    |
-| 云量、能见度预报       | Open-Meteo Forecast，低/中/高云分层，16 天        | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名            | 约 2 s；末尾数小时可能没有云量                                                          |
-| 气溶胶（通透度）       | Open-Meteo Air Quality（CAMS）                    | 同上                                                                  | 约 1.1 s；只到 4–5 天后                                                                 |
-| 历史云量               | Open-Meteo Archive（ERA5）                        | 同上；短时间内请求过多会返回 429                                      | 十年按年并行请求约 1–3 s，整段请求约 10 s                                               |
-| 地名搜索               | OpenStreetMap Nominatim                           | ODbL，需署名；每秒至多 1 次，**禁止输入联想**                         | 中文小地名可靠，搜「理塘」结果正确                                                      |
-| 静止卫星云图           | NASA GIBS：Himawari、GOES 红外                    | 需署名 NASA GIBS                                                      | 约 0.7 s，每 10 分钟一张；没有 Meteosat，欧洲和非洲缺覆盖                               |
-| 彗星轨道根数           | MPC `CometEls.txt`                                | 需署名 MPC                                                            | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容                       |
-| 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）         | 汇集 151 个开放许可的来源，署名 © Mapterhorn                          | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s                                       |
-| 积雪                   | Copernicus Sentinel-2 L2A 的地物分类（20 m）      | 免费开放，须注明「Contains modified Copernicus Sentinel data [年份]」 | 每个机位 0.4–3.5 MB、约 10–140 次请求，5–15 s；中国约 2020 年起有，欧洲与日本 2018 年起 |
-| 地表影像               | EOxCloudless 2020（Sentinel-2 无云合成，约 10 m） | **CC BY-NC-SA 4.0**，须署名 EOX 与哥白尼数据                          | 每个机位 47–195 块、0.4–1.8 MB；约 2 s 铺满画面，全部载完约需 3–20 s                    |
-| 机位选择底图           | OpenFreeMap 矢量瓦片，dark 样式                   | 数据为 ODbL，需署名                                                   | 可用；原样式过暗，由 `data/base-map.ts` 提亮                                            |
-| 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层       | 同上                                                                  | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap                                     |
+| 用途                   | 来源                                              | 许可证 / 限制                                                         | 实测                                                                                                       |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 深空彩色影像           | DSS2 color HiPS，全天，最高 9 级（约 0.8″/px）    | HiPS 为 ODbL-1.0；**底层 DSS 为 CC BY-NC-SA 4.0**                     | CDS 约 1.1–1.4 s/张；IRSA 镜像约 0.7 s/张；ESAC 约 2.1–2.5 s/张                                            |
+| 更高分辨率影像（可选） | Pan-STARRS DR1 color HiPS，约 0.2″/px             | ODbL-1.0，覆盖 78% 天区，缺南天                                       | 可用                                                                                                       |
+| 云量、能见度预报       | Open-Meteo Forecast，低/中/高云分层，16 天        | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名            | 约 2 s；末尾数小时可能没有云量                                                                             |
+| 气溶胶（通透度）       | Open-Meteo Air Quality（CAMS）                    | 同上                                                                  | 约 1.1 s；只到 4–5 天后                                                                                    |
+| 历史云量               | Open-Meteo Archive（ERA5）                        | 同上；短时间内请求过多会返回 429                                      | 十年按年并行请求约 1–3 s，整段请求约 10 s                                                                  |
+| 地名搜索               | OpenStreetMap Nominatim                           | ODbL，需署名；每秒至多 1 次，**禁止输入联想**                         | 中文小地名可靠，搜「理塘」结果正确                                                                         |
+| 静止卫星云图           | NASA GIBS：Himawari、GOES 红外                    | 需署名 NASA GIBS                                                      | 约 0.7 s，每 10 分钟一张；没有 Meteosat，欧洲和非洲缺覆盖                                                  |
+| 彗星轨道根数           | MPC `CometEls.txt`                                | 需署名 MPC                                                            | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容                                          |
+| 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）         | 汇集 151 个开放许可的来源，署名 © Mapterhorn                          | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s                                                          |
+| 积雪                   | Copernicus Sentinel-2 L2A 的地物分类（20 m）      | 免费开放，须注明「Contains modified Copernicus Sentinel data [年份]」 | 每个机位 0.4–3.5 MB、约 10–140 次请求，5–15 s；中国约 2020 年起有，欧洲与日本 2018 年起                    |
+| 地表影像               | EOxCloudless 2020（Sentinel-2 无云合成，约 10 m） | **CC BY-NC-SA 4.0**，须署名 EOX 与哥白尼数据                          | 每个机位 47–195 块、0.4–1.8 MB；约 2 s 铺满画面，全部载完约需 3–20 s；几百块中偶有一块解不开，重新下载即可 |
+| 机位选择底图           | OpenFreeMap 矢量瓦片，dark 样式                   | 数据为 ODbL，需署名                                                   | 可用；原样式过暗，由 `data/base-map.ts` 提亮                                                               |
+| 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层       | 同上                                                                  | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap                                                        |
 
 Sentinel-2 的影像目录由 Element 84 的 [Earth Search](https://github.com/Element84/earth-search) 提供，文件存放在 AWS 的[公开数据集](https://registry.opendata.aws/sentinel-2-l2a-cogs/)中，两者都不需要账号，但没有服务承诺。只读取所需范围与分辨率的部分，不下载整景。
 

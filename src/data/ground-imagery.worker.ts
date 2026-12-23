@@ -4,7 +4,7 @@ import {
   IMAGERY_TILE_SIZE as SIZE,
 } from '../core/terrain/imagery-tiles.ts';
 import type { ImageryReply, ImageryRequest } from './ground-imagery.ts';
-import { keptFirst, keptOnly } from './place-cache.ts';
+import { keep, keptFirst, keptOnly } from './place-cache.ts';
 import { retry } from './retry.ts';
 
 /** EOxCloudless 2020：由 Sentinel-2 影像合成，没有云 */
@@ -46,8 +46,13 @@ async function enlargeKept(tile: ImageryTile) {
 async function loadTile(tile: ImageryTile, keepIn?: string) {
   const url = urlOf(tile);
   try {
-    const response = await retry(() => keptFirst(url, () => request(url), keepIn));
-    return await decode(response, 0, 0, SIZE);
+    return await retry(async () => {
+      const response = await keptFirst(url, () => request(url));
+      const pixels = await decode(response.clone(), 0, 0, SIZE);
+      // 偶尔会收到解不开的内容：重新下载，也不能留在保存的机位里
+      if (keepIn) await keep(keepIn, url, response);
+      return pixels;
+    });
   } catch (error) {
     const enlarged = keepIn ? null : await enlargeKept(tile);
     if (enlarged) return enlarged;

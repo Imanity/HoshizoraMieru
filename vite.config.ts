@@ -12,7 +12,16 @@ export default defineConfig({
   plugins: [react(), offline()],
   // 署名页链接到此文件
   build: { license: { fileName: 'licenses.txt' } },
-  optimizeDeps: { include: ['three', 'zustand', 'healpix-ts', '@photostructure/tz-lookup'] },
+  optimizeDeps: {
+    include: [
+      'three',
+      'zustand',
+      'healpix-ts',
+      '@photostructure/tz-lookup',
+      '@mapbox/vector-tile',
+      'pbf',
+    ],
+  },
   test: {
     projects: [
       {
