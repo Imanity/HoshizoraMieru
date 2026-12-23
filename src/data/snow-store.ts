@@ -41,14 +41,16 @@ async function replaceRecent(key: string, response: Response) {
   await (await caches.open(RECENT)).put(key, response);
 }
 
-/** 合为一份文件：首行为各图的范围与日期，其后为各图的内容 */
+/** 合为一份压缩文件：首行为各图的范围与日期，其后为各图的内容 */
 function pack(surveys: SnowSurvey[]) {
   const index = JSON.stringify(surveys.map(({ ground: _, ...rest }) => rest));
-  return new Response(new Blob([index, '\n', ...surveys.map(({ ground }) => ground.slice())]));
+  const file = new Blob([index, '\n', ...surveys.map(({ ground }) => ground.slice())]);
+  return new Response(file.stream().pipeThrough(new CompressionStream('gzip')));
 }
 
 async function unpack(response: Response): Promise<SnowSurvey[]> {
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const file = (await response.blob()).stream().pipeThrough(new DecompressionStream('gzip'));
+  const bytes = new Uint8Array(await new Response(file).arrayBuffer());
   let at = bytes.indexOf('\n'.charCodeAt(0)) + 1;
   const index: Omit<SnowSurvey, 'ground'>[] = JSON.parse(
     new TextDecoder().decode(bytes.subarray(0, at)),

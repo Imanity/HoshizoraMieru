@@ -3,6 +3,12 @@ export const SEMI_MAJOR_M = 6_378_137;
 export const FLATTENING = 1 / 298.257223563;
 const E2 = FLATTENING * (2 - FLATTENING);
 
+/** 某纬度处椭球的曲率半径，米：卯酉圈（东西向）与子午圈（南北向） */
+export function curvatureRadii(latitude: number) {
+  const w = Math.sqrt(1 - E2 * Math.sin(latitude) ** 2);
+  return { primeVertical: SEMI_MAJOR_M / w, meridional: (SEMI_MAJOR_M * (1 - E2)) / w ** 3 };
+}
+
 /**
  * 从某点出发、沿固定方位前进的地面轨迹：距离 → [纬度, 经度]，弧度。
  * 取通过该点法线的竖直平面与椭球的交线，也就是相机画面中的一条竖线。
@@ -13,9 +19,7 @@ export function groundTrack(
 ) {
   const [sinLat, cosLat] = [Math.sin(latitude), Math.cos(latitude)];
   const [sinAz, cosAz] = [Math.sin(azimuth), Math.cos(azimuth)];
-  const w = Math.sqrt(1 - E2 * sinLat * sinLat);
-  const primeVertical = SEMI_MAJOR_M / w;
-  const meridional = (SEMI_MAJOR_M * (1 - E2)) / w ** 3;
+  const { primeVertical, meridional } = curvatureRadii(latitude);
   // 欧拉公式：该方位上的曲率半径
   const radius = 1 / (cosAz ** 2 / meridional + sinAz ** 2 / primeVertical);
 

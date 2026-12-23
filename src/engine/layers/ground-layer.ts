@@ -5,19 +5,32 @@ import {
   Float32BufferAttribute,
   GLSL3,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
-  type PixelFormat,
   RedFormat,
   RepeatWrapping,
-  RGBAFormat,
   ShaderMaterial,
+  UnsignedByteType,
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
-import { FARTHEST_M, NEAREST_M, RELIEF_ROWS, type Skyline } from '../../core/terrain/skyline.ts';
+import { LEVEL_SIZE } from '../../core/terrain/ground-levels.ts';
+import { RELIEF_ROWS, type Skyline } from '../../core/terrain/skyline.ts';
+import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
 import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
+import scattering from '../shaders/scattering.glsl?raw';
+import terrain from '../shaders/terrain.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
+import { replaceTexture, stackTexture } from './array-texture.ts';
+import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
+import {
+  createTerrainUniforms,
+  disposeTerrain,
+  setLevels,
+  setSkyline,
+  TERRAIN_DEFINES,
+} from './terrain-uniforms.ts';
 
 /** 脚下到最近地面、最近地面到天际线各自的细分数，使网格贴合球面 */
 const FOOT_ROWS = 14;
@@ -54,35 +67,50 @@ function createGeometry({ azimuthCount, foot, top }: Skyline) {
   return geometry;
 }
 
-/** 与浮雕逐像素对应的贴图 */
-function createTexture(data: Uint8Array, azimuthCount: number, format: PixelFormat) {
-  const texture = new DataTexture(data, azimuthCount, RELIEF_ROWS, format);
+function createDetailTexture() {
+  const texture = new DataTexture(createSurfaceNoise(), DETAIL_SIZE, DETAIL_SIZE);
   texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
-  texture.minFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 }
 
-const noSnow = () => new DataTexture(new Uint8Array(1), 1, 1, RedFormat);
+const createSnowTexture = (cover: Uint8Array[]) =>
+  stackTexture(cover, LEVEL_SIZE, RedFormat, UnsignedByteType);
 
-/** 真实地形：天际线由网格给出，坡面明暗、积雪与空气透视由贴图给出。 */
+/** 真实地形：网格只给出天际线以下的范围，坡面、积雪、光影与空气透视都由着色器逐像素求得。 */
 export class GroundLayer implements SkyLayer {
   readonly pass = 'celestial';
   readonly object: Mesh<BufferGeometry, ShaderMaterial>;
+  private readonly uniforms = {
+    ...createTerrainUniforms(),
+    ...createImageryUniforms(),
+    snow: { value: null as ReturnType<typeof createSnowTexture> | null },
+    snowKnown: { value: false },
+    surveyed: { value: false },
+    detail: { value: createDetailTexture() },
+  };
   private skyline: Skyline | null = null;
-  private snow: Uint8Array | null = null;
+  private ground: FrameState['ground'] = null;
+  private snow: FrameState['snow'] = null;
+  private imagery: ImageryAtlas | null = null;
 
-  constructor(shared: SkyUniforms) {
+  constructor(
+    shared: SkyUniforms,
+    private readonly invalidate: () => void,
+  ) {
     const material = new ShaderMaterial({
       glslVersion: GLSL3,
-      defines: {
-        NEAREST_M: NEAREST_M.toFixed(1),
-        LOG_RANGE: Math.log(FARTHEST_M / NEAREST_M).toFixed(6),
-      },
+      defines: { ...TERRAIN_DEFINES, ...IMAGERY_DEFINES },
       vertexShader,
-      fragmentShader: `${GLSL.skyBrightness}\n${fragmentShader}`,
-      uniforms: { ...shared, relief: { value: null }, snow: { value: noSnow() } },
+      fragmentShader: [GLSL.skyBrightness, scattering, GLSL.view, terrain, fragmentShader].join(
+        '\n',
+      ),
+      uniforms: { ...shared, ...this.uniforms },
       side: DoubleSide,
       transparent: true, // 与其他图层一起按 renderOrder 排序
       depthTest: false,
@@ -93,32 +121,38 @@ export class GroundLayer implements SkyLayer {
     this.object.renderOrder = RENDER_ORDER.ground;
   }
 
-  update({ skyline, snow, layers }: FrameState) {
-    const { uniforms } = this.object.material;
+  update({ skyline, snow, layers, ground, site }: FrameState) {
+    const { uniforms } = this;
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
-      this.disposeTerrain();
       this.skyline = skyline;
+      this.object.geometry.dispose();
       this.object.geometry = createGeometry(skyline);
-      uniforms.relief.value = createTexture(skyline.relief, skyline.azimuthCount, RGBAFormat);
+      setSkyline(uniforms, skyline);
+    }
+    if (ground !== this.ground) {
+      this.ground = ground;
+      uniforms.surveyed.value = ground !== null;
+      if (ground) {
+        setLevels(uniforms, ground.levels, site);
+        this.imagery?.dispose();
+        this.imagery = new ImageryAtlas(uniforms, ground.imagery, site, this.invalidate);
+      }
     }
     if (snow !== this.snow) {
-      uniforms.snow.value.dispose();
       this.snow = snow;
-      uniforms.snow.value = snow ? createTexture(snow, skyline.azimuthCount, RedFormat) : noSnow();
-      uniforms.snow.value.needsUpdate = true;
+      uniforms.snowKnown.value = snow !== null;
+      replaceTexture(uniforms.snow, snow && createSnowTexture(snow));
     }
     return false;
   }
 
-  private disposeTerrain() {
-    this.object.geometry.dispose();
-    this.object.material.uniforms.relief.value?.dispose();
-  }
-
   dispose() {
-    this.disposeTerrain();
-    this.object.material.uniforms.snow.value.dispose();
+    this.object.geometry.dispose();
     this.object.material.dispose();
+    this.imagery?.dispose();
+    this.uniforms.snow.value?.dispose();
+    this.uniforms.detail.value.dispose();
+    disposeTerrain(this.uniforms);
   }
 }

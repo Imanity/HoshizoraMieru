@@ -43,11 +43,12 @@ export function runSnow() {
     const { signal } = controller;
     const {
       place: { latitude, longitude },
-      terrain: { skyline, surroundings },
+      terrain: { skyline, ground },
     } = state;
-    if (!skyline) return;
+    if (!skyline || !ground) return;
     try {
-      const items = await loadSnow({ latitude, longitude, skyline, surroundings, period }, signal);
+      const request = { latitude, longitude, skyline, levels: ground.levels, period };
+      const items = await loadSnow(request, signal);
       if (!signal.aborted) useScene.setState({ snow: { status: 'ready', items } });
     } catch (error) {
       if (signal.aborted) return;

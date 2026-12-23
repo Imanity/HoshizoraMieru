@@ -64,5 +64,7 @@ self.onmessage = async ({ data }: MessageEvent<TerrainRequest>) => {
   } catch (error) {
     reply = { error: String(error) };
   }
-  self.postMessage(reply);
+  const levels = 'terrain' in reply ? reply.terrain.levels : [];
+  const transfer = levels.flatMap((l) => [l.heights, l.normals, l.sky].map(({ buffer }) => buffer));
+  self.postMessage(reply, { transfer });
 };

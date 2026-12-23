@@ -1,5 +1,5 @@
-import { normalize, type Vec3 } from '../math/vec3.ts';
 import { groundTrack } from './geodesy.ts';
+import { toMercator } from './mercator.ts';
 
 /** 某一距离范围内使用的高程数据 */
 export interface ElevationLevel {
@@ -7,8 +7,8 @@ export interface ElevationLevel {
   toM: number;
   /** 数据网格间距，决定采样步长 */
   spacingM: number;
-  /** 海拔，米；没有数据时为 NaN */
-  sample(latitude: number, longitude: number): number;
+  /** 墨卡托地图上某处（0–1）的海拔，米；没有数据时为 NaN */
+  sample(x: number, y: number): number;
 }
 
 /** 从机位看到的地形全景。 */
@@ -19,10 +19,12 @@ export interface Skyline {
   /** 每个方位上天际线的视高度，弧度 */
   top: Float32Array;
   /**
-   * 地表浮雕，[RELIEF_ROWS × 方位 × RGBA]，首行为 foot，末行为 top，其间均匀取样：
-   * R、G 为法线的东、北分量（−1..1 → 0..255），B 为距离的对数，A 为 B 舍入掉的部分（见 encodeDistance）。
+   * 看得见的地面有多远，[RELIEF_ROWS × 方位]，首行为 foot，末行为 top，其间均匀取样。
+   * 距离取对数后编码，误差在万分之一以内。
    */
-  relief: Uint8Array;
+  relief: Uint16Array;
+  /** 每个像素及其周围最近与最远的距离，[RELIEF_ROWS × 方位 × 2]，供着色器逐像素求交；编码较粗 */
+  bounds: Uint8Array;
 }
 
 export interface Viewpoint {
@@ -35,40 +37,71 @@ export interface Viewpoint {
 export const RELIEF_ROWS = 256;
 export const NEAREST_M = 100;
 export const FARTHEST_M = 400_000;
-const EARTH_RADIUS_M = 6_371_000;
+export const EARTH_RADIUS_M = 6_371_000;
 /** 地面附近光线弯曲的程度（地球半径与光线曲率半径之比），测量学常用值 */
-const REFRACTION_COEFFICIENT = 0.13;
+export const REFRACTION_COEFFICIENT = 0.13;
 
-/** 高差与距离 → 视高度，计入地球曲率与地面大气折射。 */
-export function apparentAltitude(eyeElevationM: number, elevationM: number, distanceM: number) {
+/** 某一距离上，地面海拔 → 视高度，计入地球曲率与地面大气折射。 */
+function sightline(eyeElevationM: number, distanceM: number) {
   const theta = distanceM / EARTH_RADIUS_M;
-  const target = EARTH_RADIUS_M + elevationM;
-  const geometric = Math.atan2(
-    target * Math.cos(theta) - (EARTH_RADIUS_M + eyeElevationM),
-    target * Math.sin(theta),
-  );
-  return geometric + (REFRACTION_COEFFICIENT * theta) / 2;
+  const [sin, cos] = [Math.sin(theta), Math.cos(theta)];
+  const eye = EARTH_RADIUS_M + eyeElevationM;
+  const refraction = (REFRACTION_COEFFICIENT * theta) / 2;
+  return (elevationM: number) => {
+    const target = EARTH_RADIUS_M + elevationM;
+    return Math.atan((target * cos - eye) / (target * sin)) + refraction;
+  };
 }
 
-const encodeSigned = (value: number) => Math.round((value * 0.5 + 0.5) * 255);
-const LOG_RANGE = Math.log(FARTHEST_M / NEAREST_M);
+export const apparentAltitude = (eyeElevationM: number, elevationM: number, distanceM: number) =>
+  sightline(eyeElevationM, distanceM)(elevationM);
 
-/** 着色只需要第一个字节，误差约 1.6%；定位地面点还要第二个，误差在万分之一以内 */
-function encodeDistance(distanceM: number) {
-  const code = (255 * Math.log(distanceM / NEAREST_M)) / LOG_RANGE;
-  const coarse = Math.round(code);
-  return [coarse, Math.round((code - coarse + 0.5) * 255)];
-}
-const decodeDistance = (coarse: number, fine: number) =>
-  NEAREST_M * Math.exp(((coarse + fine / 255 - 0.5) / 255) * LOG_RANGE);
+/** 距离编码后跨越的对数范围 */
+export const LOG_RANGE = Math.log(FARTHEST_M / NEAREST_M);
+const CODES = 65_535;
 
-interface Step {
-  distance: number;
-  level: ElevationLevel;
+const encodeDistance = (distanceM: number) =>
+  Math.round((CODES * Math.log(distanceM / NEAREST_M)) / LOG_RANGE);
+const decodeDistance = (code: number) => NEAREST_M * Math.exp((code / CODES) * LOG_RANGE);
+
+/** 求范围时查看的邻域：陡峭的山脊在相邻两列间会错开好几行 */
+const BOUNDS_REACH = { columns: 1, rows: 3 };
+
+function findBounds(relief: Uint16Array, azimuthCount: number) {
+  const bounds = new Uint8Array(relief.length * 2);
+  const { columns, rows } = BOUNDS_REACH;
+  /** 各列自身上下若干行内的最近与最远 */
+  const [nearest, farthest] = [relief.slice(), relief.slice()];
+  for (let row = 0; row < RELIEF_ROWS; row++)
+    for (let a = 0; a < azimuthCount; a++) {
+      const i = row * azimuthCount + a;
+      const [from, to] = [Math.max(0, row - rows), Math.min(RELIEF_ROWS - 1, row + rows)];
+      for (let r = from; r <= to; r++) {
+        const code = relief[r * azimuthCount + a];
+        if (code < nearest[i]) nearest[i] = code;
+        if (code > farthest[i]) farthest[i] = code;
+      }
+    }
+  for (let row = 0; row < RELIEF_ROWS; row++)
+    for (let a = 0; a < azimuthCount; a++) {
+      let [near, far] = [CODES, 0];
+      for (let d = -columns; d <= columns; d++) {
+        const i = row * azimuthCount + ((a + d + azimuthCount) % azimuthCount);
+        near = Math.min(near, nearest[i]);
+        far = Math.max(far, farthest[i]);
+      }
+      const i = (row * azimuthCount + a) * 2;
+      bounds[i] = Math.floor((near * 255) / CODES);
+      bounds[i + 1] = Math.ceil((far * 255) / CODES);
+    }
+  return bounds;
 }
+
+/** 每隔这么多步精确定位一次，其间按直线插值；误差远小于数据间距 */
+const KNOT_STEPS = 16;
 
 /** 步长略小于数据间距；所有方位共用。 */
-const marchingSteps = (levels: ElevationLevel[]): Step[] =>
+const marchingSteps = (levels: ElevationLevel[]) =>
   levels.flatMap((level) => {
     const count = Math.ceil((level.toM - level.fromM) / (0.8 * level.spacingM));
     return Array.from({ length: count }, (_, i) => ({
@@ -76,16 +109,6 @@ const marchingSteps = (levels: ElevationLevel[]): Step[] =>
       level,
     }));
   });
-
-/** 坡面法线（东、北、上），取相邻数据点的中心差分。 */
-function surfaceNormal({ sample, spacingM }: ElevationLevel, latitude: number, longitude: number) {
-  const dLatitude = spacingM / EARTH_RADIUS_M;
-  const dLongitude = dLatitude / Math.cos(latitude);
-  const east = sample(latitude, longitude + dLongitude) - sample(latitude, longitude - dLongitude);
-  const north = sample(latitude + dLatitude, longitude) - sample(latitude - dLatitude, longitude);
-  const normal: Vec3 = [-east / (2 * spacingM), -north / (2 * spacingM), 1];
-  return Number.isNaN(east + north) ? ([0, 0, 1] satisfies Vec3) : normalize(normal);
-}
 
 /** 沿每个方位由近及远推进，记下所有未被前方遮住的地面点，再均匀取样成浮雕。 */
 export function computeSkyline(
@@ -95,48 +118,56 @@ export function computeSkyline(
 ): Skyline {
   const foot = new Float32Array(azimuthCount);
   const top = new Float32Array(azimuthCount);
-  const relief = new Uint8Array(RELIEF_ROWS * azimuthCount * 4);
+  const relief = new Uint16Array(RELIEF_ROWS * azimuthCount);
   const steps = marchingSteps(levels);
   const altitudes = new Float64Array(steps.length);
+  /** 未被遮住的各点，值为步数 */
   const visible = new Uint32Array(steps.length);
+  const altitudeAt = steps.map(({ distance }) => sightline(viewpoint.eyeElevationM, distance));
 
   for (let a = 0; a < azimuthCount; a++) {
     const track = groundTrack(viewpoint, (2 * Math.PI * a) / azimuthCount);
     let count = 0;
     let highest = Number.NEGATIVE_INFINITY;
-    steps.forEach(({ distance, level }, i) => {
-      const altitude = apparentAltitude(
-        viewpoint.eyeElevationM,
-        level.sample(...track(distance)),
-        distance,
-      );
-      // 缺少数据时为 NaN，比较结果为假，自然跳过
-      if (altitude > highest) {
-        highest = altitude;
-        altitudes[count] = altitude;
-        visible[count++] = i;
+    for (let start = 0; start < steps.length; start += KNOT_STEPS) {
+      const end = Math.min(start + KNOT_STEPS, steps.length) - 1;
+      const [from, to] = [steps[start].distance, steps[end].distance];
+      const [x, y] = toMercator(...track(from));
+      const [endX, endY] = toMercator(...track(to));
+      for (let i = start; i <= end; i++) {
+        const { distance, level } = steps[i];
+        const t = to > from ? (distance - from) / (to - from) : 0;
+        const altitude = altitudeAt[i](level.sample(x + t * (endX - x), y + t * (endY - y)));
+        altitudes[i] = altitude;
+        // 缺少数据时为 NaN，比较结果为假，自然跳过
+        if (altitude > highest) {
+          highest = altitude;
+          visible[count++] = i;
+        }
       }
-    });
+    }
     if (count === 0) throw new Error('该方位没有任何高程数据');
-    foot[a] = altitudes[0];
+    const lowest = altitudes[visible[0]];
+    foot[a] = lowest;
     top[a] = highest;
 
     let v = 0;
-    let texel = [0, 0, 0, 0];
-    for (let row = 0, last = -1; row < RELIEF_ROWS; row++) {
+    for (let row = 0; row < RELIEF_ROWS; row++) {
       // 不能用 foot：它舍入为单精度后可能略高于首点，使首行错取到远处
-      const altitude = altitudes[0] + (row / (RELIEF_ROWS - 1)) * (highest - altitudes[0]);
-      while (v < count - 1 && altitudes[v] < altitude) v++;
-      if (v !== last) {
-        const { distance, level } = steps[visible[v]];
-        const [east, north] = surfaceNormal(level, ...track(distance));
-        texel = [encodeSigned(east), encodeSigned(north), ...encodeDistance(distance)];
-        last = v;
-      }
-      relief.set(texel, (row * azimuthCount + a) * 4);
+      const altitude = lowest + (row / (RELIEF_ROWS - 1)) * (highest - lowest);
+      while (v < count - 1 && altitudes[visible[v]] < altitude) v++;
+      const i = visible[v];
+      // 视线在前一步与这一步之间触地：前一步的地面总是低于视线
+      const rise = v > 0 ? (altitude - altitudes[i - 1]) / (altitudes[i] - altitudes[i - 1]) : 1;
+      const distance = steps[i].distance;
+      relief[row * azimuthCount + a] = encodeDistance(
+        rise >= 0 && rise < 1
+          ? distance - (1 - rise) * (distance - steps[i - 1].distance)
+          : distance,
+      );
     }
   }
-  return { azimuthCount, foot, top, relief };
+  return { azimuthCount, foot, top, relief, bounds: findBounds(relief, azimuthCount) };
 }
 
 /** 逐一访问浮雕各像素对应的地面点，index 为像素序号。同一方位上相邻像素可能是同一点。 */
@@ -149,7 +180,7 @@ export function visitGround(
     const track = groundTrack(viewpoint, (2 * Math.PI * a) / azimuthCount);
     for (let row = 0; row < RELIEF_ROWS; row++) {
       const index = row * azimuthCount + a;
-      const distanceM = decodeDistance(relief[index * 4 + 2], relief[index * 4 + 3]);
+      const distanceM = decodeDistance(relief[index]);
       visit(index, distanceM, ...track(distanceM));
     }
   }

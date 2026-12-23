@@ -1,7 +1,7 @@
 import { Matrix3, type Texture, Vector2, Vector3 } from 'three';
 import type { Vec3 } from '../core/math/vec3.ts';
 import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
-import { CLOUD } from '../core/photometry/clouds.ts';
+import { beamThroughClouds, CLOUD } from '../core/photometry/clouds.ts';
 import { DSS_H_ALPHA, DSS_MAX_LUMINANCE } from '../core/photometry/dss.ts';
 import { H_ALPHA_RESPONSE } from '../core/photometry/h-alpha.ts';
 import { LOWEST_ROOT, MEDIUM } from '../core/photometry/light-path.ts';
@@ -9,7 +9,11 @@ import { LAMP_COLOR } from '../core/photometry/light-pollution.ts';
 import { H_ALPHA_MAP, SKY_MAP } from '../core/photometry/luminance-map.ts';
 import { ASYMMETRY } from '../core/photometry/phase.ts';
 import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
-import { AIRGLOW, type SkyConditions } from '../core/photometry/sky-brightness.ts';
+import {
+  AIRGLOW,
+  type LightSource,
+  type SkyConditions,
+} from '../core/photometry/sky-brightness.ts';
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { CLOUD_OPTICAL_DEPTH } from '../core/weather/cloud-layers.ts';
 import { NOISE_SIZE } from '../core/weather/cloud-noise.ts';
@@ -113,6 +117,8 @@ export const createSkyUniforms = () => ({
   skyglow: { value: emptyTable() as Texture },
   overcastGlow: { value: emptyTable() as Texture },
   beamIlluminance: { value: new Vector2() },
+  /** 日光、月光穿过云层后剩余的比例 */
+  beamPassed: { value: new Vector2(1, 1) },
   cloudRises: { value: new Vector3(1, 1, 1) },
   cloudShade: { value: new Vector3() },
   clearSkylight: { value: new Vector3() },
@@ -134,8 +140,6 @@ export const createSkyUniforms = () => ({
   haloStrengths: { value: Array.from({ length: MAX_HALOS }, () => new Vector3()) },
   haloCount: { value: 0 },
   skylight: { value: new Vector3() },
-  sunlight: { value: new Vector3() },
-  moonlight: { value: new Vector3() },
 });
 
 export type SkyUniforms = ReturnType<typeof createSkyUniforms>;
@@ -155,6 +159,9 @@ export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
     magnitudeToIlluminance(sky.sun.magnitude),
     magnitudeToIlluminance(sky.moon.magnitude),
   );
+  const passed = ({ direction }: LightSource) =>
+    sky.clouds ? beamThroughClouds(sky.clouds.cover, direction[2]) : 1;
+  uniforms.beamPassed.value.set(passed(sky.sun), passed(sky.moon));
   if (!sky.clouds) return;
   uniforms.cloudRises.value.set(...sky.clouds.rises);
   uniforms.cloudShade.value.set(...sky.clouds.shade);
@@ -180,6 +187,4 @@ export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
   updateSkyConditions(uniforms, sky);
   uniforms.clearance.value.set(...frame.clearance);
   uniforms.skylight.value.set(...frame.lighting.skylight);
-  uniforms.sunlight.value.set(...frame.lighting.sunlight);
-  uniforms.moonlight.value.set(...frame.lighting.moonlight);
 }

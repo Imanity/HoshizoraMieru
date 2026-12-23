@@ -1,4 +1,5 @@
-import type { ElevationWindow } from './elevation-map.ts';
+import { fromHalf } from '../math/half-float.ts';
+import { decodeSigned, type GroundLevel } from './ground-levels.ts';
 import { BARE, SNOW, UNSEEN } from './snow-survey.ts';
 
 /** 坡面：海拔与法线的东、北分量 */
@@ -11,6 +12,8 @@ interface Slope {
 /** 由海拔与坡面朝向推算积雪概率的对数几率 */
 type SnowModel = [base: number, perKm: number, north: number, east: number];
 
+/** 分析雪线的范围：足以包含各种海拔与坡向，又不至于跨越不同的气候 */
+export const REGION_RADIUS_M = 24_000;
 /** 拟合所用的格数；更多不会改变结果，只会更慢 */
 const FIT_SAMPLES = 40_000;
 /** 看清的格子少于此数时不推算 */
@@ -19,17 +22,14 @@ const ITERATIONS = 12;
 /** 各系数向 0 收缩的强度，只在几乎全是雪或全无雪时起作用 */
 const SHRINKAGE = 1;
 
-const slopeAt = ({ size, spacingM, heights }: ElevationWindow, i: number): Slope => {
-  const [x, y] = [i % size, Math.floor(i / size)];
-  const at = (dx: number, dy: number) =>
-    heights[
-      Math.min(size - 1, Math.max(0, y + dy)) * size + Math.min(size - 1, Math.max(0, x + dx))
-    ];
-  const east = (at(-1, 0) - at(1, 0)) / (2 * spacingM);
-  const north = (at(0, 1) - at(0, -1)) / (2 * spacingM);
-  const length = Math.hypot(1, east, north);
-  return { elevationM: heights[i], east: east / length, north: north / length };
-};
+/** 分析积雪所需的地形 */
+export type Slopes = Pick<GroundLevel, 'eyeElevationM' | 'heights' | 'normals'>;
+
+const slopeAt = ({ eyeElevationM, heights, normals }: Slopes, i: number): Slope => ({
+  elevationM: eyeElevationM + fromHalf(heights[i]),
+  east: decodeSigned(normals[i * 2]),
+  north: decodeSigned(normals[i * 2 + 1]),
+});
 
 const features = ({ elevationM, east, north }: Slope): SnowModel => [
   1,
@@ -46,14 +46,14 @@ interface Sample extends Slope {
 }
 
 /** 均匀抽取看清了的格子 */
-function sampleGround(window: ElevationWindow, ground: Uint8Array): Sample[] {
+function sampleGround(slopes: Slopes, ground: Uint8Array): Sample[] {
   const seen = ground.reduce((count, state) => count + (state === UNSEEN ? 0 : 1), 0);
   const stride = Math.max(1, Math.floor(seen / FIT_SAMPLES));
   const samples: Sample[] = [];
   let n = 0;
   ground.forEach((state, i) => {
     if (state !== UNSEEN && n++ % stride === 0)
-      samples.push({ ...slopeAt(window, i), snowy: state === SNOW });
+      samples.push({ ...slopeAt(slopes, i), snowy: state === SNOW });
   });
   return samples;
 }
@@ -140,8 +140,8 @@ export interface SnowAnalysis {
 }
 
 /** 由看清的部分分析积雪的分布；看清的太少时为 null。 */
-export function analyseSnow(window: ElevationWindow, ground: Uint8Array): SnowAnalysis | null {
-  const samples = sampleGround(window, ground);
+export function analyseSnow(slopes: Slopes, ground: Uint8Array): SnowAnalysis | null {
+  const samples = sampleGround(slopes, ground);
   if (samples.length < FEWEST_SAMPLES) return null;
   const model = fitSnow(samples);
   const share = samples.filter(({ snowy }) => snowy).length / samples.length;
@@ -155,10 +155,24 @@ export function analyseSnow(window: ElevationWindow, ground: Uint8Array): SnowAn
 const cleave = (p: number) => Math.min(1, Math.max(0, 2 * p - 0.5));
 
 /** 各格被雪覆盖的比例，0–255：看清的照实，没看清的按模型推算。 */
-export function completeSnow(window: ElevationWindow, ground: Uint8Array, model: SnowModel) {
+export function completeSnow(slopes: Slopes, ground: Uint8Array, model: SnowModel) {
   return ground.map((state, i) => {
     if (state === SNOW) return 255;
     if (state === BARE) return 0;
-    return Math.round(255 * cleave(logistic(dot(features(slopeAt(window, i)), model))));
+    return Math.round(255 * cleave(logistic(dot(features(slopeAt(slopes, i)), model))));
   });
+}
+
+/**
+ * 把边界摊到约三格宽，供着色器在其间按地表细节勾出雪缘：影像每格 20 米以上，边界本就只能定到这个程度。
+ * 横竖各作一次 1-2-1 平均。
+ */
+export function soften(cover: Uint8Array, size: number) {
+  const pass = (source: Uint8Array, stride: number) => {
+    const result = source.slice();
+    for (let i = stride; i < source.length - stride; i++)
+      result[i] = (source[i - stride] + 2 * source[i] + source[i + stride] + 2) >> 2;
+    return result;
+  };
+  return pass(pass(cover, 1), size);
 }

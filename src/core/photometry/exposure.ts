@@ -16,6 +16,20 @@ export function autoExposure(luminance: number, eye = false) {
   return (level * (luminance / NIGHT.luminance) ** slope) / luminance;
 }
 
+/** 受光的雪面显示成的线性亮度不高于此值，经影调曲线后约为 90% 白，仍看得出起伏 */
+const HIGHLIGHT_LEVEL = 1;
+/** 雪占到画面的这一比例，就完全以它为准 */
+const DOMINANT_SNOW = 0.15;
+
+/**
+ * 保住高光：画面里有大片受光的雪时降低曝光，相当于相机的「高光重点测光」。
+ * luminance 为雪面的亮度，share 为雪占画面的比例。
+ */
+export function protectHighlights(exposure: number, luminance: number, share: number) {
+  const excess = Math.max(1, (exposure * luminance) / HIGHLIGHT_LEVEL);
+  return exposure / excess ** Math.min(1, share / DOMINANT_SNOW);
+}
+
 /**
  * 照片的影调曲线：中间灰不变，反差略微加大，颜色也随之更饱和。
  * 人更喜欢反差略高于实景的画面，幂指数约 1.25（Poynton, The Rehabilitation of Gamma）。

@@ -15,7 +15,7 @@ import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import type { ArchOptions } from '../core/planner/arch.ts';
 import type { Scheme } from '../core/planner/meteor-plan.ts';
 import type { Segment } from '../core/planner/segments.ts';
-import type { ElevationWindow } from '../core/terrain/elevation-map.ts';
+import type { Terrain } from '../core/terrain/elevation-map.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
@@ -40,8 +40,8 @@ export interface TerrainState {
   /** 机位地面海拔；未载入时按海平面 */
   elevationM: number;
   skyline: Skyline | null;
-  /** 机位四周的高程图，用来推算积雪 */
-  surroundings: ElevationWindow[];
+  /** 供绘制的地形与所需的影像；没有高程数据时为 null */
+  ground: Pick<Terrain, 'levels' | 'imagery'> | null;
   /** 按实测海拔抬高的山峰数；山峰数据不可用时为 null */
   raisedPeaks: number | null;
 }
@@ -71,11 +71,14 @@ export type MeteorAlignment = 'stars' | 'ground';
 /** 相机：模拟照片；肉眼：模拟现场所见 */
 export type Viewing = 'camera' | 'eye';
 
+/** 保存机位时可以缺少的内容 */
+export type SavedScenery = 'imagery' | 'snow';
+
 /** 已存到本机的机位 */
 export interface SavedPlace extends Place {
   savedAtMs: number;
-  /** 当时积雪未能载入，其余内容完整 */
-  withoutSnow?: boolean;
+  /** 当时未能载入的内容；早先保存的没有记录 */
+  missing?: SavedScenery[];
 }
 
 export interface OfflineState {
@@ -180,7 +183,7 @@ const LOADING_TERRAIN: TerrainState = {
   status: 'loading',
   elevationM: 0,
   skyline: null,
-  surroundings: [],
+  ground: null,
   raisedPeaks: null,
 };
 

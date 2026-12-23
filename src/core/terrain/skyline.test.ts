@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
-import { groundTrack } from './geodesy.ts';
-import { metersPerPixel, toPixel } from './mercator.ts';
+import { curvatureRadii, groundTrack } from './geodesy.ts';
+import { fromMercator, metersPerPixel, toMercator, toPixel } from './mercator.ts';
 import {
   apparentAltitude,
   computeSkyline,
@@ -25,12 +25,28 @@ describe('地面轨迹', () => {
     expect(latitude / RAD).toBeCloseTo(dms(-37, 39, 10.1561), 3);
     expect(longitude / RAD).toBeCloseTo(dms(143, 55, 35.3839), 3);
   });
+
+  it('两极的曲率半径为 a²/b，赤道的子午圈曲率半径为 b²/a', () => {
+    const [a, b] = [6_378_137, 6_356_752.3142];
+    const [pole, equator] = [curvatureRadii(Math.PI / 2), curvatureRadii(0)];
+    for (const radius of [pole.primeVertical, pole.meridional])
+      expect(radius).toBeCloseTo(a ** 2 / b, 2);
+    expect(equator.primeVertical).toBeCloseTo(a, 6);
+    expect(equator.meridional).toBeCloseTo(b ** 2 / a, 2);
+  });
 });
 
 describe('墨卡托像素', () => {
   it('赤道与本初子午线位于地图中心，每级分辨率加倍', () => {
     expect(toPixel(0, 0, 1)).toEqual([512, 512]);
     expect(metersPerPixel(0, 0) / metersPerPixel(0, 3)).toBeCloseTo(8, 12);
+  });
+
+  it('与经纬度互逆，地图上缘为北纬 85.0511°', () => {
+    const [latitude, longitude] = fromMercator(...toMercator(-0.7, 2.1));
+    expect(latitude).toBeCloseTo(-0.7, 12);
+    expect(longitude).toBeCloseTo(2.1, 12);
+    expect(fromMercator(0, 0)[0] / RAD).toBeCloseTo(85.0511, 4);
   });
 });
 
@@ -51,7 +67,8 @@ describe('天际线', () => {
           fromM: NEAREST_M,
           toM: FARTHEST_M,
           spacingM: 100,
-          sample: (latitude, longitude) => {
+          sample: (x, y) => {
+            const [latitude, longitude] = fromMercator(x, y);
             const offset = Math.hypot(latitude - peakLatitude, longitude - peakLongitude) * 6.4e6;
             return Math.max(1000, peak.elevation - offset);
           },
@@ -62,23 +79,26 @@ describe('天际线', () => {
     const expected = apparentAltitude(1002, peak.elevation, peak.distance);
     expect(Math.abs(skylineAltitude(skyline, 90 * RAD) - expected) / RAD).toBeLessThan(0.1);
     expect(skylineAltitude(skyline, 270 * RAD)).toBeLessThan(0);
-    // 山顶在正东 20 km，朝向机位的坡面面向西方
-    const summit = ((RELIEF_ROWS - 1) * 360 + 90) * 4;
-    expect(skyline.relief[summit]).toBeLessThan(128);
-    const fraction = skyline.relief[summit + 2] / 255;
-    expect(NEAREST_M * (FARTHEST_M / NEAREST_M) ** fraction).toBeGreaterThan(19_000);
+    // 每列末行为天际线，山顶在正东 20 km
+    const summit = (RELIEF_ROWS - 1) * 360 + 90;
+    const distanceOf = (fraction: number) => NEAREST_M * (FARTHEST_M / NEAREST_M) ** fraction;
+    expect(distanceOf(skyline.relief[summit] / 65_535) / peak.distance).toBeCloseTo(1, 2);
+    const [nearest, farthest] = skyline.bounds.slice(summit * 2, summit * 2 + 2);
+    expect(distanceOf(nearest / 255)).toBeLessThan(peak.distance);
+    expect(distanceOf(farthest / 255)).toBeGreaterThanOrEqual(peak.distance * 0.99);
   });
 
   it('浮雕首行总是最近的地面，不受单精度舍入影响', () => {
     const home = { latitude: 0.5, longitude: 1.7, eyeElevationM: 1002 };
     // 近处略有起伏，此后一路下降，直到 60 km 外的高墙
-    const sample = (latitude: number, longitude: number) => {
+    const sample = (x: number, y: number) => {
+      const [latitude, longitude] = fromMercator(x, y);
       const distance = Math.hypot(latitude - 0.5, (longitude - 1.7) * Math.cos(0.5)) * 6.371e6;
       return distance > 60_000 ? 8000 : 1000 - distance / 20 + 3 * Math.sin(longitude * 1e6);
     };
     const level = { fromM: NEAREST_M, toM: FARTHEST_M, spacingM: 2000, sample };
     const { relief } = computeSkyline(home, [level], 360);
-    const firstRow = Array.from({ length: 360 }, (_, a) => relief[a * 4 + 2]);
+    const firstRow = Array.from({ length: 360 }, (_, a) => relief[a]);
     expect(new Set(firstRow).size).toBe(1);
   });
 

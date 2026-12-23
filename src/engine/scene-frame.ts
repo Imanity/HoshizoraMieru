@@ -12,6 +12,7 @@ import {
   autoWhiteBalance,
   cameraExposure,
   meterLuminance,
+  protectHighlights,
   whiteBalanceGains,
 } from '../core/photometry/exposure.ts';
 import type { Skyglow } from '../core/photometry/light-pollution.ts';
@@ -139,11 +140,43 @@ function meter(
   );
 }
 
-/** 地面的平均亮度，日光与月光按 60° 入射角计；snow 为被雪覆盖的比例 */
-const groundLuminance = ({ skylight, sunlight, moonlight }: Lighting, snow: number) =>
+/** 地面的亮度；snow 为被雪覆盖的比例，facing 为日月入射角的余弦，平均按 60° 计 */
+const groundLuminance = ({ skylight, sunlight, moonlight }: Lighting, snow: number, facing = 0.5) =>
   ((GROUND_ALBEDO + snow * (SNOW_ALBEDO - GROUND_ALBEDO)) *
-    (skylight[1] + (sunlight[1] + moonlight[1]) / 2)) /
+    (skylight[1] + (sunlight[1] + moonlight[1]) * facing)) /
   Math.PI;
+
+/** 成片的雪很少见于更陡的坡 */
+const STEEPEST_SNOW = 40 * RAD;
+
+/**
+ * 画面中最亮的雪坡，对日或月的入射角余弦。
+ * 顺光时看得见迎着日月的坡，逆光时只剩平地与背光的坡，曝光不必压得那么低。
+ */
+function brightestFacing({ apparent }: SkyBody, { forward, fov }: ViewFrame) {
+  const [azimuth, altitude] = toHorizontal(apparent);
+  const apart = Math.acos(Math.cos(toHorizontal(forward)[0] - azimuth));
+  const facing = (1 - Math.cos(Math.min(Math.PI, apart + fov / 2))) / 2;
+  return Math.max(0, Math.sin(Math.min(Math.PI / 2, altitude + facing * STEEPEST_SNOW)));
+}
+
+/** 数雪所占比例时查看的格点数 */
+const SNOW_GRID = { columns: 16, rows: 9 };
+
+/** 雪占画面的比例 */
+function snowShare({ forward, right, up, fov }: ViewFrame, skyline: Skyline, snow: Uint8Array) {
+  const { columns, rows } = SNOW_GRID;
+  const aspect = columns / rows;
+  let sum = 0;
+  for (let i = 0; i < columns * rows; i++) {
+    const x = (((i % columns) + 0.5) / columns - 0.5) * aspect * fov;
+    const y = ((Math.floor(i / columns) + 0.5) / rows - 0.5) * fov;
+    const direction = normalize(combine([1, forward], [x, right], [y, up]));
+    const ground = groundIndexAt(skyline, ...toHorizontal(direction));
+    if (ground !== null) sum += snow[ground] / 255;
+  }
+  return sum / (columns * rows);
+}
 
 /** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
 function clearance({ apparent, angularRadius }: SkyBody, skyline: Skyline) {
@@ -153,12 +186,15 @@ function clearance({ apparent, angularRadius }: SkyBody, skyline: Skyline) {
 }
 
 /** 手动曝光按相机参数，否则按测光结果。 */
-const exposureOf = (state: SceneState, luminance: number) => {
-  const { viewing, manualExposure, cameraSettings, exposureEv } = state;
-  return viewing === 'camera' && manualExposure
+const exposureOf = (
+  { viewing, manualExposure, cameraSettings, exposureEv }: SceneState,
+  luminance: number,
+  snow: { luminance: number; share: number },
+) =>
+  viewing === 'camera' && manualExposure
     ? cameraExposure(cameraSettings)
-    : autoExposure(luminance, viewing === 'eye') * 2 ** exposureEv;
-};
+    : protectHighlights(autoExposure(luminance, viewing === 'eye'), snow.luminance, snow.share) *
+      2 ** exposureEv;
 
 /** 飞行目的地的视线；取景器中视场不变 */
 const goalOf = (current: Viewpoint, destination: SkyPointing, size: Size) =>
@@ -196,8 +232,14 @@ export function createFrameBuilder() {
     const { viewpoint, moving } = transition(state, canvas, now);
     const view = viewFrom(viewpoint, canvas);
     const skyline = terrain.skyline ?? PLAIN;
-    const snow = (layers.snow && state.snow.items?.cover) || null;
-    const luminance = meter(sky, view, skyline, snow);
+    const snow = layers.snow ? state.snow.items : null;
+    const luminance = meter(sky, view, skyline, snow?.relief ?? null);
+    const { sunlight, moonlight } = sky.lighting;
+    const brighter = sunlight[1] > moonlight[1] ? sky.bodies.Sun : sky.bodies.Moon;
+    const snowfield = {
+      luminance: groundLuminance(sky.lighting, 1, brightestFacing(brighter, view)),
+      share: snow ? snowShare(view, skyline, snow.relief) : 0,
+    };
     const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
     return {
       ...sky,
@@ -208,11 +250,12 @@ export function createFrameBuilder() {
       destination: destination && goalOf(viewpoint, destination, canvas),
       shots: state.framing ? shotsIn(state, viewpoint.finder) : null,
       skyline,
-      snow,
+      ground: terrain.ground,
+      snow: snow?.cover ?? null,
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       viewing,
       cameraBody,
-      exposure: exposureOf(state, luminance),
+      exposure: exposureOf(state, luminance, snowfield),
       shutterS: state.cameraSettings.shutterS,
       whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
       animateStars: viewing === 'eye' && !reducedMotion.matches,

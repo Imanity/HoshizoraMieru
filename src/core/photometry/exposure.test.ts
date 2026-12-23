@@ -4,6 +4,7 @@ import {
   autoWhiteBalance,
   cameraExposure,
   meterLuminance,
+  protectHighlights,
   whiteBalanceGains,
 } from './exposure.ts';
 import { NATURAL_SKY } from './light-pollution.ts';
@@ -33,6 +34,15 @@ describe('曝光', () => {
     const moon = { luminance: 3000, angularRadius: 0.0045, separation: 0 };
     expect(meterLuminance([1e-3], [moon], 1.5) / 1e-3).toBeLessThan(1.2);
     expect(meterLuminance([1e-3], [moon], 0.04)).toBeCloseTo(3000, 3);
+  });
+
+  it('大片雪地过亮时压低曝光使其恰为白，零星的雪影响很小，不亮的雪没有影响', () => {
+    const exposure = autoExposure(4000);
+    const bright = 3 / exposure;
+    expect(protectHighlights(exposure, bright, 0.5) * bright).toBeCloseTo(1, 10);
+    expect(protectHighlights(exposure, bright, 0.01) / exposure).toBeGreaterThan(0.9);
+    expect(protectHighlights(exposure, bright, 0)).toBe(exposure);
+    expect(protectHighlights(exposure, 0.5 / exposure, 0.5)).toBe(exposure);
   });
 });
 

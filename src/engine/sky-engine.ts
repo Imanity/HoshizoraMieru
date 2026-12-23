@@ -165,7 +165,7 @@ export class SkyEngine {
     this.addLayer(new SkyGlowLayer(this.uniforms));
     this.addLayer(new CloudsLayer(this.uniforms, this.invalidate));
     this.addLayer(new MeteorsLayer(this.uniforms));
-    this.addLayer(new GroundLayer(this.uniforms));
+    this.addLayer(new GroundLayer(this.uniforms, this.invalidate));
     for (const id of GRID_IDS) this.addLayer(new GridLayer(id, this.uniforms));
   }
 

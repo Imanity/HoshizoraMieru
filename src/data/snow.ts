@@ -1,4 +1,4 @@
-import type { ElevationWindow } from '../core/terrain/elevation-map.ts';
+import type { GroundLevel } from '../core/terrain/ground-levels.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
 import type { SnowPattern } from '../core/terrain/snow-line.ts';
 
@@ -15,15 +15,17 @@ export interface SnowRequest {
   latitude: number;
   longitude: number;
   skyline: Skyline;
-  surroundings: ElevationWindow[];
+  levels: GroundLevel[];
   period: SnowPeriod;
   /** 正在保存机位时，存入的缓存 */
   keepIn?: string;
 }
 
 export interface Snow {
-  /** 浮雕各像素被雪覆盖的比例，0–255 */
-  cover: Uint8Array;
+  /** 各级地形每格被雪覆盖的比例，0–255 */
+  cover: Uint8Array[];
+  /** 浮雕各像素被雪覆盖的比例，0–255，供测光 */
+  relief: Uint8Array;
   /** 近处积雪的分布 */
   pattern: SnowPattern;
   /** 近处积雪面积的比例 */
@@ -50,6 +52,8 @@ export function loadSnow(request: SnowRequest, signal: AbortSignal) {
     worker.onerror = (event) => finish(() => reject(new Error(event.message)));
     worker.onmessage = ({ data }: MessageEvent<SnowReply>) =>
       finish(() => ('snow' in data ? resolve(data.snow) : reject(new Error(data.error))));
-    worker.postMessage(request);
+    // 逐项列出，免得把用不到的数据也复制过去
+    const levels = request.levels.map(({ sky: _, ...level }) => level);
+    worker.postMessage({ ...request, levels });
   });
 }

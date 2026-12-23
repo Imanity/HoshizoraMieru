@@ -1,11 +1,10 @@
-import { EXTENTS, REGION } from '../core/terrain/elevation-map.ts';
-import type { SnowPattern } from '../core/terrain/snow-line.ts';
+import { REGION_RADIUS_M, type SnowPattern } from '../core/terrain/snow-line.ts';
 import { SNOW_CREDIT } from '../data/credits.ts';
 import type { Snow } from '../data/snow.ts';
 import { useScene } from '../state/scene.ts';
 import { formatDates, formatElevation, formatPercent } from './format.ts';
 
-const AROUND = `方圆 ${EXTENTS[REGION].radiusM / 1000} km 内`;
+const AROUND = `方圆 ${REGION_RADIUS_M / 1000} km 内`;
 
 /** 雪线与所依据的影像。推算与往年的内容必须注明。 */
 export function SnowReport() {

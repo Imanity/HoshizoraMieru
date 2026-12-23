@@ -77,7 +77,7 @@ it('图中的位置与各行列的经纬度互逆', () => {
 it('借用附近机位的积雪图时，按地面位置对齐', () => {
   const survey = blank();
   survey.ground[middle + 5] = SNOW;
-  const shifted = { ...window, left: window.left + 2, spacingM: 100, heights: new Int16Array() };
+  const shifted = { ...window, left: window.left + 2 };
   const aligned = alignSurvey(survey, shifted);
   expect(aligned[middle + 3]).toBe(SNOW);
   expect(aligned.reduce((sum, state) => sum + state, 0)).toBe(SNOW);

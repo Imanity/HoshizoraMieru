@@ -49,6 +49,21 @@ export class ElevationGrid {
     );
   }
 
+  /** 取出一块正方形区域，逐行排列；未载入的瓦片处为 NaN。 */
+  cut(left: number, top: number, size: number) {
+    const window = new Float32Array(size * size).fill(Number.NaN);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; ) {
+        const [px, py] = [left + x, top + y];
+        const run = Math.min(size - x, SIZE - (px & (SIZE - 1)));
+        const from = pixelIndex(px, py);
+        const tile = this.tileAt(px, py);
+        if (tile) window.set(tile.subarray(from, from + run), y * size + x);
+        x += run;
+      }
+    return window;
+  }
+
   /** 把被数据削平的峰顶抬到实测海拔，返回是否有改动。只抬高，不降低。 */
   raise({ latitude, longitude, elevationM }: Peak) {
     const scale = metersPerPixel(latitude, this.zoom);

@@ -40,7 +40,7 @@ export function PlacePanel() {
           <Suspense fallback={<div className="map map-loading">载入地图…</div>}>
             <PlaceMap />
           </Suspense>
-          <PeakNote />
+          <GroundNote />
           <SnowNote />
           <button
             type="button"
@@ -63,15 +63,17 @@ function Elevation() {
   return `海拔 ${Math.round(elevationM).toLocaleString('zh-CN')} m`;
 }
 
-/** 峰顶形状是推测的，必须让用户知道。 */
-function PeakNote() {
+/** 哪些是推测与示意，必须让用户知道。 */
+function GroundNote() {
   const { status, raisedPeaks } = useScene((s) => s.terrain);
-  if (status !== 'ready' || raisedPeaks === 0) return null;
+  if (status !== 'ready') return null;
   return (
     <p className="message">
+      地表颜色取自 2020 年的卫星影像，不随季节变化；近处的纹理与雪缘的细节为示意。
       {raisedPeaks === null
         ? '山峰海拔未能载入，陡峭的峰顶可能偏低。'
-        : `四周 ${raisedPeaks} 座峰顶已按 OpenStreetMap 的海拔抬高，峰顶形状为推测。`}
+        : raisedPeaks > 0 &&
+          `四周 ${raisedPeaks} 座峰顶已按 OpenStreetMap 的海拔抬高，峰顶形状为推测。`}
     </p>
   );
 }

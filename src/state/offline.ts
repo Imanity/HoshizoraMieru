@@ -1,3 +1,5 @@
+import { withAncestors } from '../core/terrain/imagery-tiles.ts';
+import { loadImagery } from '../data/ground-imagery.ts';
 import {
   canWorkOffline,
   keepAppFiles,
@@ -13,6 +15,7 @@ import {
   type OfflineState,
   type Place,
   type SavedPlace,
+  type SavedScenery,
   type SceneState,
   useScene,
 } from './scene.ts';
@@ -23,6 +26,8 @@ const KEY = 'hoshizora:places';
 const PLACE_BYTES = 14e6;
 /** 积雪的影像，实测 1–4 MB */
 const SNOW_BYTES = 3e6;
+/** 地表影像，实测 0.4–2 MB */
+const IMAGERY_BYTES = 2e6;
 /** 1 Mbps 下也能下完 */
 const SAVE_TIMEOUT_MS = 300_000;
 /** 约 6 米，大于网址中坐标的舍入误差 */
@@ -40,7 +45,8 @@ export const savedAs = (places: SavedPlace[], place: Place) =>
   places.find((saved) => isAt(saved, place)) ?? null;
 
 /** 保存一个机位还需下载的字节数，约数 */
-export const bytesToSave = async () => (await missingBytes()) + PLACE_BYTES + SNOW_BYTES;
+export const bytesToSave = async () =>
+  (await missingBytes()) + PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES;
 
 const isWithin = (value: unknown, limit: number) =>
   typeof value === 'number' && Math.abs(value) <= limit;
@@ -92,11 +98,20 @@ function untilSnowSettles(signal: AbortSignal) {
 
 async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   const appBytes = await missingBytes();
-  const total = appBytes + PLACE_BYTES + SNOW_BYTES;
+  const total = appBytes + PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES;
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
-  let withoutSnow = false;
+  // 积雪与地表影像来自第三方的公益服务，不因它们停用而让出行前无法保存
+  const missing: SavedPlace['missing'] = [];
+  const attempt = async (item: SavedScenery, load: () => Promise<unknown>) => {
+    try {
+      await load();
+    } catch (error) {
+      console.warn('未能保存', item, error);
+      missing.push(item);
+    }
+  };
   const savedAtMs = await keepPlace(place, async (keepIn) => {
     const keepTerrain = async () => {
       const terrain = await loadTerrain({ ...place, keepIn }, signal, (fraction) =>
@@ -108,17 +123,18 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
     // 依次进行：一项失败时，没有另一项还在写入。重试时已留存的瓦片不会重新下载
     await retry(() => loadForecast(place, signal, keepIn), signal);
     const terrain = await retry(keepTerrain, signal);
-    const period = { kind: 'latest' } as const;
-    try {
+    await attempt('imagery', () => {
+      // 更粗的瓦片供在附近移动时代替没有留存的
+      const tiles = withAncestors(terrain.imagery.tiles);
+      return loadImagery({ tiles, keepIn }, () => {}, signal);
+    });
+    report(appBytes + PLACE_BYTES + IMAGERY_BYTES);
+    await attempt('snow', async () => {
       await untilSnowSettles(signal);
-      await loadSnow({ ...place, ...terrain, period, keepIn }, signal);
-    } catch (error) {
-      // 影像目录是第三方的公益服务，不因它停用而让出行前无法保存
-      console.warn('积雪未能保存', error);
-      withoutSnow = true;
-    }
+      await loadSnow({ ...place, ...terrain, period: { kind: 'latest' }, keepIn }, signal);
+    });
   });
-  return { savedAtMs, withoutSnow };
+  return { savedAtMs, missing };
 }
 
 /** 保存当前机位，供没有网络时使用；已保存的则更新。 */

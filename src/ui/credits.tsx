@@ -9,7 +9,9 @@ export function Credits() {
   return (
     <footer className="credits">
       <button type="button" onClick={() => setOpen(true)}>
-        <small>影像 DSS · 恒星 HYG · 地形 Mapterhorn · 地图 OpenStreetMap · </small>
+        <small>
+          影像 DSS · 恒星 HYG · 地形 Mapterhorn · 地表 EOxCloudless · 地图 OpenStreetMap ·{' '}
+        </small>
         数据来源与署名
       </button>
       {open && <CreditsDialog onClose={() => setOpen(false)} />}
@@ -21,7 +23,8 @@ function CreditsDialog({ onClose }: { onClose(): void }) {
   return (
     <Dialog title="数据来源与署名" onClose={onClose}>
       <p className="message">
-        本应用仅供非商业使用：DSS 影像、北天的 Hα 图与光污染图集禁止商用。以下各项均依原许可证使用。
+        本应用仅供非商业使用：DSS 影像、北天的 Hα
+        图、地表影像与光污染图集禁止商用。以下各项均依原许可证使用。
       </p>
       {CREDITS.map(({ title, credits }) => (
         <section key={title} className="credit-group">

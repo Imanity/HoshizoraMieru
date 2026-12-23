@@ -6,6 +6,7 @@ import {
   forgetUnfinished,
   keepPlace,
   keptFirst,
+  keptOnly,
   latestFirst,
   loadedAtMs,
 } from './place-cache.ts';
@@ -107,4 +108,12 @@ it('删除机位只影响它自己', async () => {
   await forgetPlace(RIDGE);
   await expect(forecastAt(RIDGE, fail)).rejects.toThrow();
   expect(await forecastAt(ELSEWHERE, fail)).toBe('雨');
+});
+
+it('只取留存的内容时不联网，没有则为 null', async () => {
+  await keepPlace(RIDGE, async (keepIn) => {
+    await keptFirst('瓦片', reply('甲'), keepIn);
+  });
+  expect(await (await keptOnly('瓦片'))?.text()).toBe('甲');
+  expect(await keptOnly('没有留存的')).toBeNull();
 });

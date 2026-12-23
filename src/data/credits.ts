@@ -33,6 +33,17 @@ export const SNOW_CREDIT = {
   statement: 'Contains modified Copernicus Sentinel data [2018–present].',
 };
 
+/** 铺在地形上的影像 */
+const GROUND_IMAGERY_CREDIT = {
+  use: '地表的颜色',
+  name: 'EOxCloudless 2020，EOX IT Services GmbH；Copernicus Sentinel-2',
+  url: 'https://cloudless.eox.at/',
+  terms: 'CC BY-NC-SA 4.0',
+  changes: '换算为反射率后铺在地形上，重新计算光照；近处另加示意的细节',
+  statement:
+    'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020)',
+};
+
 export const CREDITS: { title: string; credits: Credit[] }[] = [
   {
     title: '星空影像',
@@ -158,6 +169,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         terms: '各依原许可证，见链接中的清单',
         changes: '峰顶按 OpenStreetMap 的海拔抬高',
       },
+      GROUND_IMAGERY_CREDIT,
       SNOW_CREDIT,
       {
         use: '地图、山峰与地名',

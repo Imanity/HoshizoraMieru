@@ -58,6 +58,9 @@ async function keep(name: string, key: string, response: Response) {
   await (await caches.open(name)).put(key, response.clone());
 }
 
+/** 只取留存的内容，不联网；没有时为 null */
+export const keptOnly = async (key: string) => (await findKept(key))?.response ?? null;
+
 /** 不随时间变化的内容：先用留存的，没有才联网。keepIn 为正在保存的机位的缓存 */
 export async function keptFirst(key: string, request: () => Promise<Response>, keepIn?: string) {
   const kept = await findKept(key);

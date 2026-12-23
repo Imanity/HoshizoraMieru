@@ -10,8 +10,11 @@ export function runTerrain() {
     controller = new AbortController();
     const { signal } = controller;
     try {
-      const terrain = await loadTerrain(place, signal);
-      if (!signal.aborted) useScene.setState({ terrain: { status: 'ready', ...terrain } });
+      const { levels, imagery, ...terrain } = await loadTerrain(place, signal);
+      if (!signal.aborted)
+        useScene.setState({
+          terrain: { status: 'ready', ground: { levels, imagery }, ...terrain },
+        });
     } catch (error) {
       if (signal.aborted) return;
       console.warn('地形载入失败，退回平地', error);
@@ -20,7 +23,7 @@ export function runTerrain() {
           status: 'unavailable',
           elevationM: 0,
           skyline: null,
-          surroundings: [],
+          ground: null,
           raisedPeaks: null,
         },
       });

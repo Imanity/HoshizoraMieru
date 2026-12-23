@@ -1,5 +1,4 @@
-import type { ElevationWindow } from './elevation-map.ts';
-import { type MapWindow, TERRAIN_TILE_SIZE, windowAxes } from './mercator.ts';
+import { type MapWindow, toPixel, windowAxes } from './mercator.ts';
 import { type Skyline, type Viewpoint, visitGround } from './skyline.ts';
 
 /** 某处地面最近一次看清时的状态 */
@@ -78,15 +77,14 @@ export function visibleCells(
 
 /** 经纬度 → 图中的位置，整数处为格子中心 */
 export function locator({ zoom, left, top }: MapWindow) {
-  const world = TERRAIN_TILE_SIZE * 2 ** zoom;
-  return (latitude: number, longitude: number): [x: number, y: number] => [
-    (longitude / (2 * Math.PI) + 0.5) * world - left - 0.5,
-    (0.5 - Math.asinh(Math.tan(latitude)) / (2 * Math.PI)) * world - top - 0.5,
-  ];
+  return (latitude: number, longitude: number): [x: number, y: number] => {
+    const [x, y] = toPixel(latitude, longitude, zoom);
+    return [x - left - 0.5, y - top - 0.5];
+  };
 }
 
-/** 把积雪图对应到高程图的各格。两者通常重合；使用附近机位留存的积雪图时会错开。 */
-export function alignSurvey(survey: SnowSurvey, window: ElevationWindow): Uint8Array {
+/** 把积雪图对应到地形的各格。两者通常重合；使用附近机位留存的积雪图时会错开。 */
+export function alignSurvey(survey: SnowSurvey, window: MapWindow): Uint8Array {
   const scale = 2 ** (survey.zoom - window.zoom);
   const { size } = window;
   const index = (origin: number, surveyOrigin: number) =>
@@ -112,7 +110,7 @@ export function drapeSnow(
   viewpoint: Pick<Viewpoint, 'latitude' | 'longitude'>,
   maps: { window: MapWindow; cover: Uint8Array }[],
 ) {
-  const draped = new Uint8Array(skyline.relief.length / 4);
+  const draped = new Uint8Array(skyline.relief.length);
   const samplers = maps.map(({ window, cover }) => {
     const locate = locator(window);
     const { size } = window;

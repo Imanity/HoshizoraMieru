@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { bytesToSave, forgetSavedPlace, saveCurrentPlace, savedAs } from '../state/offline.ts';
-import { setPlace, useScene } from '../state/scene.ts';
+import { type SavedScenery, setPlace, useScene } from '../state/scene.ts';
 import { SavedItem } from './controls.tsx';
 import { formatMoment, formatPercent } from './format.ts';
 import { useOnline } from './online.ts';
+
+const SCENERY: Record<SavedScenery, string> = { imagery: '地表影像', snow: '积雪' };
 
 /** iOS 的 Safari 特有的属性：从主屏幕打开时为 true */
 const isSafariTab = 'standalone' in navigator && navigator.standalone === false;
@@ -54,7 +56,9 @@ function SavingNote() {
     return (
       <>
         {formatMoment(current.savedAtMs)} 保存，没有网络也能使用。
-        {current.withoutSnow && '其中积雪未能载入。'}
+        {current.missing?.length
+          ? `其中${current.missing.map((item) => SCENERY[item]).join('与')}未能载入。`
+          : null}
         {online && (
           <button type="button" className="text-button" onClick={saveCurrentPlace}>
             更新
