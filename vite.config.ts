@@ -9,6 +9,8 @@ export default defineConfig({
   // 相对路径，部署在任何子目录下都可用
   base: './',
   plugins: [react()],
+  // 署名页链接到此文件
+  build: { license: { fileName: 'licenses.txt' } },
   optimizeDeps: { include: ['three', 'zustand', 'healpix-ts', '@photostructure/tz-lookup'] },
   test: {
     projects: [

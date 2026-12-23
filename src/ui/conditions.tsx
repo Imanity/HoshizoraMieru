@@ -1,6 +1,7 @@
 import { bortleOf, toSqm } from '../core/photometry/light-pollution.ts';
 import { CLEAR_COVER } from '../core/weather/climate.ts';
 import type { Weather } from '../core/weather/forecast.ts';
+import { WEATHER_CREDIT } from '../data/credits.ts';
 import { artificialSky } from '../state/light-pollution.ts';
 import { useScene } from '../state/scene.ts';
 import { CLIMATE, clearChanceOf, isBeyondForecast, weatherOf } from '../state/weather.ts';
@@ -73,6 +74,9 @@ function WeatherReport() {
       {status === 'unavailable' && <p className="message">天气预报未能载入，画面按晴空显示。</p>}
       {weather && <Forecast weather={weather} />}
       {beyond && <Climate />}
+      <p className="message">
+        天气数据来自 <a href={WEATHER_CREDIT.url}>Open-Meteo.com</a>
+      </p>
     </div>
   );
 }

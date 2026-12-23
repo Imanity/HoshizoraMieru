@@ -25,11 +25,6 @@ export interface Shower {
   activity: Component[];
 }
 
-export const SHOWERS_CREDIT = {
-  text: 'IMO 2027 Meteor Shower Calendar',
-  url: 'https://www.imo.net/files/meteor-shower/cal2027.pdf',
-};
-
 /**
  * 主要流星雨。极大时刻、ZHR、r、速度与辐射点取自 IMO 2027 Meteor Shower Calendar 表 5；
  * 漂移由其表 6 拟合，活动期内误差不超过 2.5°，极大附近约 1°。

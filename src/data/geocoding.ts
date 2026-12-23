@@ -1,8 +1,3 @@
-export const GEOCODING_CREDIT = {
-  text: '© OpenStreetMap 贡献者',
-  url: 'https://www.openstreetmap.org/copyright',
-};
-
 export interface FoundPlace {
   id: number;
   name: string;

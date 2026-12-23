@@ -1,0 +1,160 @@
+/** 一项数据来源。新增数据源时在此登记，署名页据此生成。 */
+export interface Credit {
+  /** 在应用中的用途 */
+  use: string;
+  name: string;
+  url: string;
+  /** 许可证或使用条件 */
+  terms: string;
+  /** 所做的改动 */
+  changes?: string;
+  /** 来源方指定的致谢或引用，保留原文 */
+  statement?: string;
+}
+
+/** 使用天气数据的地方都要显示 */
+export const WEATHER_CREDIT = {
+  use: '天气预报与往年云量',
+  name: 'Open-Meteo',
+  url: 'https://open-meteo.com/',
+  terms: 'CC BY 4.0',
+  changes: '云的形状由云量示意生成',
+  statement:
+    'Weather data by Open-Meteo.com. Contains Copernicus Atmosphere Monitoring Service information. Generated using Copernicus Climate Change Service information.',
+};
+
+export const CREDITS: { title: string; credits: Credit[] }[] = [
+  {
+    title: '星空影像',
+    credits: [
+      {
+        use: '深空影像',
+        name: 'Digitized Sky Survey，STScI/NASA；彩色合成与 HiPS 由 CDS 制作',
+        url: 'https://archive.stsci.edu/dss/copyright.html',
+        terms: 'CC BY-NC-SA 4.0；HiPS 为 ODbL 1.0',
+        changes: '按恒星标定亮度，扣除底片底色与亮星光晕，红光改以 Hα 实测为准',
+      },
+      {
+        use: '过曝天体的替代影像',
+        name: 'Sloan Digital Sky Survey DR9，经 CDS 的 hips2fits 截取',
+        url: 'https://www.sdss.org/collaboration/image-use-policy/',
+        terms: 'SDSS 数据为公有领域；HiPS 为 ODbL 1.0',
+        changes: '由 g、r 波段合成颜色并标定亮度，抹去星表中已有的恒星',
+        statement: 'This research made use of hips2fits, a service provided by CDS.',
+      },
+      {
+        use: '银河底图',
+        name: 'Deep Star Maps 2020，NASA/GSFC Scientific Visualization Studio；Gaia DR2：ESA/Gaia/DPAC',
+        url: 'https://science.nasa.gov/svs/deep-star-maps-2020',
+        terms: 'NASA 素材，须署名',
+        changes: '只取没有单独绘制的恒星，并标定亮度',
+      },
+      {
+        use: 'Hα 星云，北天',
+        name: 'NSNS DR0.2，Stefan Ziegenbalg；以 WHAM 标定',
+        url: 'https://www.simg.de/nebulae3/dr0_2',
+        terms: 'CC BY-NC-SA 4.0',
+        changes: '与下一项拼合成一张全天图',
+        statement: 'doi:10.3847/2515-5172/adfec7',
+      },
+      {
+        use: 'Hα 星云，南天',
+        name: 'Finkbeiner 2003，由 WHAM、VTSS、SHASSA 合成',
+        url: 'https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/',
+        terms: 'HiPS 为 ODbL 1.0，须引用论文',
+        statement: 'Finkbeiner, D. P. 2003, ApJS, 146, 407',
+      },
+    ],
+  },
+  {
+    title: '天体目录',
+    credits: [
+      {
+        use: '恒星的位置、星等与颜色',
+        name: 'HYG Database 与 AT-HYG Database，David Nash',
+        url: 'https://codeberg.org/astronexus/athyg',
+        terms: 'CC BY-SA 4.0',
+        changes: '取 11 等以内，重新编码；所得文件沿用同一许可证',
+      },
+      {
+        use: '深空天体',
+        name: 'OpenNGC，Mattia Verga',
+        url: 'https://github.com/mattiaverga/OpenNGC',
+        terms: 'CC BY-SA 4.0',
+        changes: '补充中文名；所得文件沿用同一许可证',
+      },
+      {
+        use: '星座连线与恒星中文名',
+        name: 'Stellarium 的星空文化数据',
+        url: 'https://github.com/Stellarium/stellarium/tree/master/skycultures',
+        terms: 'CC BY-SA 4.0',
+        changes: '重新编码；所得文件沿用同一许可证',
+      },
+    ],
+  },
+  {
+    title: '太阳系',
+    credits: [
+      {
+        use: '月面',
+        name: 'CGI Moon Kit，NASA/GSFC Scientific Visualization Studio；LRO',
+        url: 'https://science.nasa.gov/svs/cgi-moon-kit',
+        terms: 'NASA 素材，须署名',
+        changes: '由高程计算坡度',
+      },
+      {
+        use: '彗星轨道根数',
+        name: '国际天文学联合会小行星中心（MPC）',
+        url: 'https://www.minorplanetcenter.net/iau/MPCORB.html',
+        terms: '须署名',
+      },
+      {
+        use: '流星雨参数',
+        name: 'IMO 2027 Meteor Shower Calendar，国际流星组织',
+        url: 'https://www.imo.net/files/meteor-shower/cal2027.pdf',
+        terms: '事实数据，注明出处',
+      },
+    ],
+  },
+  {
+    title: '现场条件',
+    credits: [
+      {
+        use: '光污染',
+        name: 'New World Atlas of Artificial Night Sky Brightness，Falchi 等 2016',
+        url: 'https://doi.org/10.5880/GFZ.1.4.2016.001',
+        terms: 'CC BY-NC 4.0，须同时引用论文',
+        changes: '降到 2′ 网格',
+        statement: 'Falchi et al. 2016, Science Advances, doi:10.1126/sciadv.1600377',
+      },
+      WEATHER_CREDIT,
+      {
+        use: '卫星云图',
+        name: 'NASA GIBS；Himawari、GOES',
+        url: 'https://nasa-gibs.github.io/gibs-api-docs/',
+        terms: '开放数据，须致谢',
+        statement:
+          "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).",
+      },
+    ],
+  },
+  {
+    title: '地面',
+    credits: [
+      {
+        use: '地形高程',
+        name: '© Mapterhorn，汇集各国的开放高程数据',
+        url: 'https://mapterhorn.com/attribution',
+        terms: '各依原许可证，见链接中的清单',
+        changes: '峰顶按 OpenStreetMap 的海拔抬高',
+      },
+      {
+        use: '地图、山峰与地名',
+        name: '© OpenStreetMap 贡献者',
+        url: 'https://www.openstreetmap.org/copyright',
+        terms: 'ODbL 1.0',
+        statement: 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
+      },
+    ],
+  },
+];

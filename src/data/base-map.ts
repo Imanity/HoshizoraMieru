@@ -1,7 +1,5 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
-export const BASE_MAP_CREDIT = { text: 'OpenFreeMap', url: 'https://openfreemap.org' };
-
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 const TERRAIN_URL = 'https://tiles.mapterhorn.com/tilejson.json';
 const TIMEOUT_MS = 10_000;

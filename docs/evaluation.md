@@ -65,6 +65,12 @@
 | 流星雨参数       | IMO 2027 Meteor Shower Calendar                    | 事实数据，注明出处；日历中没有写明转载限制                     | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**。只录入 9 个流星雨的参数，不转载原表           |
 | 光污染           | New World Atlas 2015（Falchi 等，2016）            | **CC BY-NC 4.0**                                               | 下载 653 MB，解开为 2.9 GB 的 GeoTIFF，30″ 网格；处理后 3.8 MB。须同时引用数据集与论文         |
 
+### 署名
+
+界面底部的「数据来源与署名」逐项列出来源、许可证、所做的改动与要求的致谢，内容登记在 `src/data/credits.ts`。Open-Meteo 要求在显示数据的地方附上链接，因此「天气」一栏另有一处。
+
+已对照原文的有 [DSS](https://archive.stsci.edu/dss/copyright.html)、[SDSS](https://www.sdss.org/collaboration/image-use-policy/)、[NSNS](https://www.simg.de/nebulae3/dr0_2)、[hips2fits](https://alasky.cds.unistra.fr/hips-image-services/hips2fits)、[Open-Meteo](https://open-meteo.com/en/licence)、[GIBS](https://nasa-gibs.github.io/gibs-api-docs/)、[OpenFreeMap](https://openfreemap.org/quick_start/)、[Mapterhorn](https://mapterhorn.com/attribution) 与 [OpenStreetMap](https://www.openstreetmap.org/copyright)。Finkbeiner、MPC 与 GFZ 的页面在 2026-12-23 无法取得或没有正文，署名沿用此前核实的内容。
+
 ### 排除的来源
 
 - **Mellinger 银河全景**：效果很好，但标注「All rights reserved」。改用 NASA Deep Star Maps。
@@ -95,13 +101,13 @@
 - [Open-Meteo 条款](https://open-meteo.com/en/terms)、[定价与限额](https://open-meteo.com/en/pricing)
 - 光污染图集：Falchi 等 2016 的[数据集](https://doi.org/10.5880/GFZ.1.4.2016.001)与[论文](https://doi.org/10.1126/sciadv.1600377)。压缩包内的说明仍写有 2016 年的使用限制，数据页已于 2019-11-13 改为 CC BY-NC 4.0，以后者为准
 - [Kyba 等 2011，云对夜空亮度的放大](https://doi.org/10.1371/journal.pone.0017307)
-- [NASA Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/)
+- [NASA Deep Star Maps 2020](https://science.nasa.gov/svs/deep-star-maps-2020)
 - [IMO 2027 流星雨日历](https://www.imo.net/files/meteor-shower/cal2027.pdf)、[MPC 彗星根数](https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt)
 - 流星率的升降：Jenniskens 1994，数值见 [ECSS-E-ST-10-04C 表 C-2](https://spenvis.oma.be/ecss/e_st_10_04c/ecss_14_02_02.htm)；[肉眼感知概率](https://search.r-project.org/CRAN/refmans/vismeteor/html/vmperception.html)；[流量密度公式的转引](https://arxiv.org/pdf/2411.00183)；[流星起止高度，Koseki 2025](https://www.emeteornews.net/?p=22013)；[英仙座流星的绿色谱线](https://next.sciencegate.app/document/10.1139/p71-162)
 - 标定相机极限的实拍记录：[Alan Dyer，The Amazing Sky](https://amazingsky.net/tag/shooting-stars/)
 - [OpenNGC](https://github.com/mattiaverga/OpenNGC)、[HYG Database](https://codeberg.org/astronexus/hyg)、[AT-HYG](https://codeberg.org/astronexus/athyg)、[Stellarium 中国星官](https://github.com/Stellarium/stellarium/tree/master/skycultures/chinese)、[astronomy-engine](https://github.com/cosinekitty/astronomy)
 - [Mapterhorn 数据来源](https://mapterhorn.com/attribution)、[OpenFreeMap](https://openfreemap.org)、[Nominatim 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
-- [NASA CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/)、[Noll 等 2012 夜天光模型](https://arxiv.org/abs/1205.2003)、[Crumey 2014 可见阈值](https://arxiv.org/abs/1405.4209)、[Thejll 等 2014 地照颜色](https://arxiv.org/abs/1401.1994)
+- [NASA CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit)、[Noll 等 2012 夜天光模型](https://arxiv.org/abs/1205.2003)、[Crumey 2014 可见阈值](https://arxiv.org/abs/1405.4209)、[Thejll 等 2014 地照颜色](https://arxiv.org/abs/1401.1994)
 - [Patat 等 2006 晨昏亮度](https://arxiv.org/abs/astro-ph/0604128)、[Mallama 等 2017 行星星等与颜色](https://arxiv.org/pdf/1609.05048)
 - [SDSS 影像使用条款](https://www.sdss.org/collaboration/image-use-policy/)、[《依巴谷与第谷星表》第 2.2 节（第谷星等换算）](https://www.cosmos.esa.int/documents/532822/553204/sect2_02.pdf/9f2b5393-bc66-4480-89d2-88200aecf5c8)
 - [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

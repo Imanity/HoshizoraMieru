@@ -6,11 +6,6 @@ import {
 } from '../core/photometry/pollution-atlas.ts';
 import { loadAsset } from './assets.ts';
 
-export const LIGHT_POLLUTION_CREDIT = {
-  text: 'Falchi 等 2016（CC BY-NC 4.0）',
-  url: 'https://doi.org/10.5880/GFZ.1.4.2016.001',
-};
-
 /** 地图叠加与天空共用；数据不变，载入一次即可 */
 const tiles = new Map<string, Promise<Uint8Array>>();
 

@@ -1,10 +1,5 @@
 import { wrapAngle } from '../core/math/vec3.ts';
 
-export const CLOUD_IMAGERY_CREDIT = {
-  text: 'NASA GIBS（Himawari、GOES）',
-  url: 'https://earthdata.nasa.gov/gibs',
-};
-
 const ROOT = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best';
 const TIMEOUT_MS = 15_000;
 

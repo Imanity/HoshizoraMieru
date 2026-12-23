@@ -1,10 +1,5 @@
 import type { Terrain } from '../core/terrain/elevation-map.ts';
 
-export const TERRAIN_CREDIT = {
-  text: '© Mapterhorn',
-  url: 'https://mapterhorn.com/attribution',
-};
-
 export interface TerrainRequest {
   latitude: number;
   longitude: number;

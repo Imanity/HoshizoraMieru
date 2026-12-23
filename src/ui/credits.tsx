@@ -1,48 +1,57 @@
 import { useState } from 'react';
-import { SHOWERS_CREDIT } from '../core/meteors/showers.ts';
-import { BASE_MAP_CREDIT } from '../data/base-map.ts';
-import { CATALOG_CREDIT } from '../data/catalog.ts';
-import { CLOUD_IMAGERY_CREDIT } from '../data/cloud-imagery.ts';
-import { COMETS_CREDIT } from '../data/comets.ts';
-import { GEOCODING_CREDIT } from '../data/geocoding.ts';
-import { DSS2_COLOR } from '../data/hips.ts';
-import { FINKBEINER_CREDIT, NASA_CREDIT, NSNS_CREDIT, SDSS_CREDIT } from '../data/images.ts';
-import { LIGHT_POLLUTION_CREDIT } from '../data/light-pollution.ts';
-import { STARS_CREDIT } from '../data/stars.ts';
-import { TERRAIN_CREDIT } from '../data/terrain.ts';
-import { WEATHER_CREDIT } from '../data/weather.ts';
+import { CREDITS, type Credit } from '../data/credits.ts';
+import { Dialog } from './dialog.tsx';
 
-const CREDITS = [
-  { label: '影像', ...DSS2_COLOR.credit },
-  { label: '', ...SDSS_CREDIT },
-  { label: 'Hα 星云', ...NSNS_CREDIT },
-  { label: '', ...FINKBEINER_CREDIT },
-  { label: '恒星', ...STARS_CREDIT },
-  { label: '目录与星座连线', ...CATALOG_CREDIT },
-  { label: '彗星', ...COMETS_CREDIT },
-  { label: '流星雨', ...SHOWERS_CREDIT },
-  { label: '银河与月面', ...NASA_CREDIT },
-  { label: '光污染', ...LIGHT_POLLUTION_CREDIT },
-  { label: '天气', ...WEATHER_CREDIT },
-  { label: '卫星云图', ...CLOUD_IMAGERY_CREDIT },
-  { label: '地形', ...TERRAIN_CREDIT },
-  { label: '地图', ...BASE_MAP_CREDIT },
-  { label: '', ...GEOCODING_CREDIT },
-];
+const REPOSITORY = 'https://github.com/Imanity/HoshizoraMieru';
 
-/** 窄屏上放不下全部署名，收在一个按钮之后 */
 export function Credits() {
   const [open, setOpen] = useState(false);
   return (
-    <footer className="credits" data-open={open}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <footer className="credits">
+      <button type="button" onClick={() => setOpen(true)}>
+        <small>影像 DSS · 恒星 HYG · 地形 Mapterhorn · 地图 OpenStreetMap · </small>
         数据来源与署名
       </button>
-      {CREDITS.map(({ label, text, url }) => (
-        <span key={url}>
-          {label} <a href={url}>{text}</a>
-        </span>
-      ))}
+      {open && <CreditsDialog onClose={() => setOpen(false)} />}
     </footer>
+  );
+}
+
+function CreditsDialog({ onClose }: { onClose(): void }) {
+  return (
+    <Dialog title="数据来源与署名" onClose={onClose}>
+      <p className="message">
+        本应用仅供非商业使用：DSS 影像、北天的 Hα 图与光污染图集禁止商用。以下各项均依原许可证使用。
+      </p>
+      {CREDITS.map(({ title, credits }) => (
+        <section key={title} className="credit-group">
+          <h3>{title}</h3>
+          {credits.map((credit) => (
+            <CreditEntry key={credit.use} {...credit} />
+          ))}
+        </section>
+      ))}
+      <p className="message">
+        代码以 MIT 许可证<a href={REPOSITORY}>开源</a>，所用软件见
+        <a href={`${import.meta.env.BASE_URL}licenses.txt`}>第三方软件的许可证</a>。
+        天空亮度、云的形状、流星与彗星的外观为模拟，仅供规划参考。
+      </p>
+    </Dialog>
+  );
+}
+
+function CreditEntry({ use, name, url, terms, changes, statement }: Credit) {
+  return (
+    <div className="credit">
+      <strong>{use}</strong>
+      <div>
+        <a href={url}>{name}</a>
+        <small>
+          {terms}
+          {changes && `。改动：${changes}`}
+        </small>
+        {statement && <small lang="en">{statement}</small>}
+      </div>
+    </div>
   );
 }

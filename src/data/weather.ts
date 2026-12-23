@@ -9,12 +9,6 @@ import {
   WIND_LEVELS,
 } from '../core/weather/forecast.ts';
 
-/** 免费接口仅限非商业用途，每天少于 10,000 次 */
-export const WEATHER_CREDIT = {
-  text: 'Open-Meteo（CC BY 4.0）、CAMS、ERA5',
-  url: 'https://open-meteo.com/',
-};
-
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const AIR_QUALITY = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive';

@@ -6,11 +6,6 @@ import { loadAsset } from './assets.ts';
 /** 由 tools/build-stars.ts 生成；每条 12 字节：赤经 f32、赤纬 f32、星等×1000 i16、B−V×1000 i16，按亮度降序。 */
 const RECORD_BYTES = 12;
 
-export const STARS_CREDIT = {
-  text: 'HYG 与 AT-HYG Database（CC BY-SA 4.0）',
-  url: 'https://codeberg.org/astronexus/athyg',
-};
-
 /** 肉眼可见的恒星与部分更暗的恒星，首屏载入。 */
 export async function loadStars(): Promise<StarCatalog> {
   const view = new DataView(await (await loadAsset('stars.bin')).arrayBuffer());

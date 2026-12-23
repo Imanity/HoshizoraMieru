@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { timeZoneAt } from '../core/time/zone.ts';
 import { baseMapOf, cameraOf, labelsOf, planEstimate, segmentsOf } from '../state/meteor-plan.ts';
 import { meteorNightOf } from '../state/night.ts';
 import { type SceneState, useScene } from '../state/scene.ts';
 import { shareUrl } from '../state/url.ts';
-import { Icon } from './icons.tsx';
+import { Dialog } from './dialog.tsx';
 import { buildShotList, shotListText } from './shot-list.ts';
 
 function listOf(state: SceneState) {
@@ -39,10 +39,8 @@ function download(name: string, text: string) {
 
 /** 可以带到现场的拍摄清单，按打开时的计划生成 */
 export function ShotListDialog({ onClose }: { onClose(): void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const list = useMemo(() => listOf(useScene.getState()), []);
   const [status, setStatus] = useState('');
-  useEffect(() => dialog.current?.showModal(), []);
   if (!list) return null;
   const text = `${shotListText(list)}\n在线查看：${shareUrl()}\n`;
   const copy = () =>
@@ -51,16 +49,28 @@ export function ShotListDialog({ onClose }: { onClose(): void }) {
       () => setStatus('浏览器不允许复制，请改用下载'),
     );
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: 点击空白处关闭，键盘用户可按 Esc
-    <dialog
-      ref={dialog}
-      className="shot-list"
-      aria-label={list.title}
+    <Dialog
+      title={list.title}
       onClose={onClose}
-      onClick={(event) => event.target === dialog.current && dialog.current.close()}
+      actions={
+        <>
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => download(`${list.title}.txt`, text)}
+          >
+            下载文本
+          </button>
+          <button type="button" className="button" onClick={copy}>
+            复制
+          </button>
+          <span className="message" role="status">
+            {status}
+          </span>
+        </>
+      }
     >
-      <div className="shot-list-body">
-        <h2>{list.title}</h2>
+      <div className="shot-list">
         <dl>
           {list.facts.map(([name, value]) => (
             <div key={name}>
@@ -89,29 +99,6 @@ export function ShotListDialog({ onClose }: { onClose(): void }) {
           ))}
         </ul>
       </div>
-      <div className="shot-list-actions">
-        <button
-          type="button"
-          className="button primary"
-          onClick={() => download(`${list.title}.txt`, text)}
-        >
-          下载文本
-        </button>
-        <button type="button" className="button" onClick={copy}>
-          复制
-        </button>
-        <span className="message" role="status">
-          {status}
-        </span>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="关闭"
-          onClick={() => dialog.current?.close()}
-        >
-          <Icon name="close" />
-        </button>
-      </div>
-    </dialog>
+    </Dialog>
   );
 }

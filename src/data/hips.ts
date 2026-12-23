@@ -4,7 +4,6 @@ export interface Survey {
   mirrors: Mirrors;
   minOrder: number;
   maxOrder: number;
-  credit: { text: string; url: string };
 }
 
 export const TILE_SIZE = 512;
@@ -16,10 +15,6 @@ export const DSS2_COLOR: Survey = {
   ]),
   minOrder: 0,
   maxOrder: 9,
-  credit: {
-    text: 'Digitized Sky Survey – STScI/NASA, Colored & Healpixed by CDS',
-    url: 'https://archive.stsci.edu/dss/copyright.html',
-  },
 };
 
 export async function fetchTile(survey: Survey, order: number, pixel: number, signal: AbortSignal) {

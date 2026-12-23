@@ -5,11 +5,6 @@ const URL = 'https://www.minorplanetcenter.net/iau/MPCORB/CometEls.txt';
 const TIMEOUT_MS = 20_000;
 const CACHE = 'comets';
 
-export const COMETS_CREDIT = {
-  text: '国际天文学联合会小行星中心（MPC）',
-  url: 'https://www.minorplanetcenter.net/iau/MPCORB.html',
-};
-
 /** 当前的彗星轨道根数。离线或服务故障时使用上次下载的内容。 */
 export async function loadComets(): Promise<Comet[]> {
   const cache = await caches.open(CACHE).catch(() => null); // 隐私模式可能禁用缓存
