@@ -128,21 +128,14 @@ async function decodeTile(data: ArrayBuffer, tileSize: number) {
   return pixels;
 }
 
-export interface Bounds {
-  westM: number;
-  eastM: number;
-  southM: number;
-  northM: number;
-}
-
 /**
- * 读取单波段 8 位云优化 GeoTIFF 中与 bounds 相交的部分，
+ * 读取单波段 8 位云优化 GeoTIFF 中 places 所在的各块，places 为影像投影中的坐标，
  * 取不粗于 spacingM 的最粗一级。没有读取的像素为 0；文件不存在时为 null。
  */
 export async function readRaster(
   url: string,
   spacingM: number,
-  bounds: Bounds,
+  places: Iterable<[eastM: number, northM: number]>,
 ): Promise<Raster | null> {
   const head = await fetchHead(url);
   if (!head) return null;
@@ -161,17 +154,11 @@ export async function readRaster(
       classes.set(pixels.subarray(y * tileSize, y * tileSize + visible), (top + y) * width + left);
   };
   const spanM = tileSize * level.spacingM;
-  const isWanted = (index: number) => {
-    const west = westM + (index % columns) * spanM;
-    const north = northM - Math.floor(index / columns) * spanM;
-    return (
-      lengths[index] > 0 &&
-      west < bounds.eastM &&
-      west + spanM > bounds.westM &&
-      north > bounds.southM &&
-      north - spanM < bounds.northM
-    );
-  };
+  const wanted = new Set<number>();
+  for (const [east, north] of places) {
+    const [column, row] = [(east - westM) / spanM, (northM - north) / spanM].map(Math.floor);
+    if (column >= 0 && column < columns && row >= 0) wanted.add(row * columns + column);
+  }
   const end = (index: number) => offsets[index] + lengths[index];
   const addRun = async (run: number[]) => {
     const [from, to] = [offsets[run[0]], end(run[run.length - 1])];
@@ -183,7 +170,7 @@ export async function readRaster(
     );
   };
   const runs: number[][] = [];
-  for (const index of [...offsets.keys()].filter(isWanted)) {
+  for (const index of [...offsets.keys()].filter((i) => wanted.has(i) && lengths[i] > 0)) {
     const run = runs.at(-1);
     const gap = run && offsets[index] - end(run[run.length - 1]);
     if (run && gap !== undefined && gap >= 0 && gap <= GAP_BYTES) run.push(index);

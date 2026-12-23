@@ -87,7 +87,12 @@ function serve(file: Buffer | null) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-const everywhere = { westM: 0, eastM: 1e6, southM: 0, northM: 1e7 };
+type Place = [eastM: number, northM: number];
+const placeOf = (x: number, y: number): Place => [
+  WEST_M + 80 * (x + 0.5),
+  NORTH_M - 80 * (y + 0.5),
+];
+const everywhere = Array.from({ length: 40 ** 2 }, (_, i) => placeOf(i % 40, Math.floor(i / 40)));
 
 it('读出各级的分辨率与左上角坐标', () => {
   const file = createTiff(2_000);
@@ -112,11 +117,12 @@ it('取不粗于所需间距的最粗一级', async () => {
   expect(raster?.spacingM).toBe(160);
 });
 
-it('只下载相交的部分，相邻的块合并请求', async () => {
+it('只下载所需位置所在的块，相邻的块合并请求', async () => {
   const ranges = serve(createTiff(60_000));
-  // 只含第一行的前两块
-  const corner = { westM: WEST_M, eastM: WEST_M + 1_500, southM: NORTH_M - 500, northM: NORTH_M };
-  const raster = await readRaster('https://example.test/c.tif', 80, corner);
+  // 第一行的前两块；影像以外的位置不影响结果
+  const outside: Place[] = [placeOf(-1, 0), placeOf(40 + TILE, 0), placeOf(0, -1), placeOf(0, 99)];
+  const places = [placeOf(0, 0), placeOf(20, 5), ...outside];
+  const raster = await readRaster('https://example.test/c.tif', 80, places);
   expect(ranges).toHaveLength(2);
   expect(raster?.classes[20]).toBe(pixelAt(40, 20, 0));
   expect(raster?.classes[39 * 40]).toBe(0);

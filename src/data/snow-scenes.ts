@@ -2,7 +2,7 @@ import { RAD } from '../core/math/vec3.ts';
 import { type MapWindow, windowAxes } from '../core/terrain/mercator.ts';
 import { addScene, type SnowSurvey, UNSEEN } from '../core/terrain/snow-survey.ts';
 import { utmProjection } from '../core/terrain/utm.ts';
-import { type Bounds, readRaster } from './geotiff.ts';
+import { readRaster } from './geotiff.ts';
 import { type Box, findScenes, type Scene } from './sentinel.ts';
 
 /** 看清的部分达到这一比例便不再往前找 */
@@ -11,8 +11,6 @@ const ENOUGH = 0.9;
 const MAX_DAYS = 8;
 /** 影像能补上的部分不足这一比例时不下载 */
 const WORTHWHILE = 0.01;
-/** 读取影像时四周多留的宽度，抵消两种投影间的弯曲 */
-const MARGIN_M = 1_000;
 
 /** 图中某个经纬度范围内，还需要影像的格数 */
 function countMissing({ size, ground }: SnowSurvey, wanted: Uint8Array, box: Box, axes: Axes) {
@@ -31,19 +29,16 @@ function countMissing({ size, ground }: SnowSurvey, wanted: Uint8Array, box: Box
 type Axes = ReturnType<typeof windowAxes>;
 type Project = ReturnType<typeof utmProjection>;
 
-function boundsOf({ latitudes, longitudes }: Axes, project: Project): Bounds {
-  const corners = [latitudes[0], latitudes[latitudes.length - 1]].flatMap((latitude) =>
-    [longitudes[0], longitudes[longitudes.length - 1]].map((longitude) =>
-      project(latitude, longitude),
-    ),
-  );
-  const [east, north] = [0, 1].map((axis) => corners.map((corner) => corner[axis]));
-  return {
-    westM: Math.min(...east) - MARGIN_M,
-    eastM: Math.max(...east) + MARGIN_M,
-    southM: Math.min(...north) - MARGIN_M,
-    northM: Math.max(...north) + MARGIN_M,
-  };
+/** 还需要影像的格子在影像投影中的位置 */
+function* missingPlaces(
+  { size, ground }: SnowSurvey,
+  wanted: Uint8Array,
+  { latitudes, longitudes }: Axes,
+  project: Project,
+) {
+  for (let i = 0; i < ground.length; i++)
+    if (wanted[i] && ground[i] === UNSEEN)
+      yield project(latitudes[Math.floor(i / size)], longitudes[i % size]);
 }
 
 /** 由新到旧，同一天的归在一起 */
@@ -90,7 +85,10 @@ export async function surveySnow(
     const rasters = await Promise.all(
       useful.map(async ({ url, zone, south: isSouth }) => {
         const project = utmProjection(zone, isSouth);
-        return { project, raster: await readRaster(url, spacingM, boundsOf(axes, project)) };
+        return {
+          project,
+          raster: await readRaster(url, spacingM, missingPlaces(survey, wanted, axes, project)),
+        };
       }),
     );
     for (const { raster, project } of rasters)

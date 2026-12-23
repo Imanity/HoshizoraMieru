@@ -18,6 +18,11 @@ const LOOK_BACK_MS = 45 * DAY_MS;
 const AROUND_MS = 12 * DAY_MS;
 /** 只为比较各年时，较粗的影像已经足够，每景只需一次请求 */
 const COMPARING_SPACING_M = 320;
+/**
+ * 影像的像素最多比地形的格子宽这么多倍。再细一档，下载量是四倍，
+ * 而雪缘在格子以内本来就由地表的明暗勾出。
+ */
+const COARSER_THAN_CELL = 1.5;
 /** 更远的地方几乎融入空气透视，只按模型推算 */
 const SURVEYED_LEVELS = 5;
 
@@ -33,7 +38,7 @@ function survey({ skyline, levels, ...place }: SnowRequest, fromMs: number, toMs
       const beyondM = i === 0 ? 0 : LEVEL_REACH * levels[i - 1].spacingM;
       const wanted = visibleCells(level, skyline, place, beyondM);
       if (i === region) markRegion(level, wanted);
-      return surveySnow(level, wanted, level.spacingM, fromMs, toMs);
+      return surveySnow(level, wanted, COARSER_THAN_CELL * level.spacingM, fromMs, toMs);
     }),
   );
 }

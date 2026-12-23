@@ -24,7 +24,7 @@ import { isRecord, recall, remember } from './storage.ts';
 const KEY = 'hoshizora:places';
 /** 一个机位的地形、山峰与天气；实测平原 4–8 MB，山区 12–14 MB，按山区计 */
 const PLACE_BYTES = 14e6;
-/** 积雪的影像，实测 1–4 MB */
+/** 积雪的影像，实测 0.4–3.5 MB */
 const SNOW_BYTES = 3e6;
 /** 地表影像，实测 0.4–2 MB */
 const IMAGERY_BYTES = 2e6;
