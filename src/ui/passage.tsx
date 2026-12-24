@@ -1,5 +1,5 @@
 import { findPassage, type Passage, SIDEREAL_DAY_MS } from 'keshiki-engine/core/astro/passage';
-import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import { type SkyObject, sightingOf } from 'keshiki-engine/core/astro/sky-object';
 import {
   type Contact,
   contactAt,
@@ -7,11 +7,11 @@ import {
   type Tower,
 } from 'keshiki-engine/core/buildings/obstacles';
 import { RAD } from 'keshiki-engine/core/math/vec3';
-import { timeZoneAt, toWallClock } from 'keshiki-engine/core/time/zone';
 import { apparentPosition, siteOf, townscapeOf } from 'keshiki-engine/state/scene';
 import { useMemo, useState } from 'react';
-import { setTime, useScene } from '../state/store.ts';
+import { jumpTo, useScene } from '../state/store.ts';
 import { formatDegrees } from './format.ts';
+import { useRelativeClock } from './wall-clock.ts';
 
 const MINUTE_MS = 60_000;
 /** 升落时刻每隔这么久重算一次，播放时不必逐帧计算 */
@@ -59,7 +59,7 @@ export function PassageChart({ object }: { object: SkyObject }) {
     const { skyline } = terrain;
     const site = siteOf({ place, terrain });
     const positionAt = (at: number) =>
-      apparentPosition({ place, terrain, timeMs: at }, object.sight(at, site).direction);
+      apparentPosition({ place, terrain, timeMs: at }, sightingOf(object, at, site).direction);
     const obstacle = (azimuth: number) => obstacleAt(skyline, townscape, azimuth);
     const passage = findPassage(
       object,
@@ -99,7 +99,6 @@ export function PassageChart({ object }: { object: SkyObject }) {
       towers: townscape && line(samples.map((sample) => sample.tower)),
     };
   }, [object, place, terrain, townscape, slot]);
-  const timeZone = useMemo(() => timeZoneAt(place.latitude, place.longitude), [place]);
 
   if (passage.highest < 0) return <p className="message">在此机位永不升起</p>;
   const now = (timeMs - from) / (to - from);
@@ -115,7 +114,7 @@ export function PassageChart({ object }: { object: SkyObject }) {
           <line x1={now * WIDTH} x2={now * WIDTH} y1={0} y2={HEIGHT} className="passage-now" />
         )}
       </svg>
-      <PassageTimes {...{ passage, crossings, timeZone, timeMs }} />
+      <PassageTimes {...{ passage, crossings }} />
       {passage.rise === null && <p className="message">在此机位永不落下</p>}
     </div>
   );
@@ -133,23 +132,16 @@ function describeCrossing({ building, overTop, appears }: Crossing) {
 interface TimesProps {
   passage: Passage;
   crossings: Crossing[];
-  timeZone: string;
-  timeMs: number;
 }
 
-function PassageTimes({ passage, crossings, timeZone, timeMs }: TimesProps) {
+function PassageTimes({ passage, crossings }: TimesProps) {
   const { rise, transit, set, highest } = passage;
   const events: { label: string; time: number | null; note?: string }[] = [
     { label: '升起', time: rise },
     { label: '中天', time: transit, note: `高 ${formatDegrees(highest, 0)}` },
     { label: '落下', time: set },
   ];
-  const today = toWallClock(timeMs, timeZone).date;
-  const clock = (time: number) => {
-    const { date, time: text } = toWallClock(Math.round(time / MINUTE_MS) * MINUTE_MS, timeZone);
-    const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
-    return `${days === 0 ? '' : days > 0 ? '次日 ' : '昨日 '}${text}`;
-  };
+  const clock = useRelativeClock();
   return (
     <>
       <div className="passage-times">
@@ -168,11 +160,6 @@ function PassageTimes({ passage, crossings, timeZone, timeMs }: TimesProps) {
       <Obstructions {...{ passage, crossings, clock }} />
     </>
   );
-}
-
-function jumpTo(time: number) {
-  useScene.setState({ rate: 0 });
-  setTime(time);
 }
 
 /** 何时被山与建筑遮挡 */

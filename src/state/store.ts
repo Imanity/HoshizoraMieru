@@ -117,12 +117,16 @@ export const changeOutlook = (change: Partial<Outlook>) =>
 
 export const setTime = (timeMs: number) => useScene.setState({ timeMs });
 
+/** 停在某一时刻 */
+export const jumpTo = (timeMs: number) => useScene.setState({ timeMs, rate: 0 });
+
 export const flyTo = (destination: SkyPointing) => useScene.setState({ destination });
 
 export function flyToObject({ sight, fov }: SkyObject) {
   const state = useScene.getState();
-  const { direction } = sight(state.timeMs, siteOf(state));
-  const [azimuth, altitude] = apparentPosition(state, direction);
+  const sighting = sight(state.timeMs, siteOf(state));
+  if (!sighting) return; // 空间站的根数只在前后三天内可用
+  const [azimuth, altitude] = apparentPosition(state, sighting.direction);
   flyTo({ azimuth, altitude, fov });
 }
 

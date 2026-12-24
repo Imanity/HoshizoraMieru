@@ -81,4 +81,4 @@ docs/
 
 ## 部署
 
-产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。各项数据的先后见 [载入顺序](https://github.com/Imanity/KeshikiEngine/blob/main/docs/rendering.md#载入顺序)；月面贴图与较暗恒星在首次需要时才载入，天体目录与彗星根数在首屏之后载入；光污染图集分块存放，只载入机位四周 300 km 内的几块。
+产物是纯静态文件，资源使用相对路径，可部署到任意静态托管。推送到 `main` 且检查全部通过后，由 GitHub Actions 自动发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。各项数据的先后见 [载入顺序](https://github.com/Imanity/KeshikiEngine/blob/main/docs/rendering.md#载入顺序)；月面贴图与较暗恒星在首次需要时才载入，天体目录、彗星与空间站的根数在首屏之后载入；光污染图集分块存放，只载入机位四周 300 km 内的几块。

@@ -13,9 +13,10 @@ import { siteOf } from 'keshiki-engine/state/scene';
 import { useMemo, useState } from 'react';
 import { planningWindow } from '../state/meteor-plan.ts';
 import { eyeRatesOf } from '../state/meteors.ts';
-import { setTime, useScene } from '../state/store.ts';
+import { jumpTo, setTime, useScene } from '../state/store.ts';
 import { Icon } from './icons.tsx';
 import { PlanTrack } from './plan-track.tsx';
+import { skyMarks } from './sky-marks.ts';
 import { Timeline } from './timeline.tsx';
 
 const SPEEDS = [
@@ -46,6 +47,12 @@ export function TimeDock() {
       moonFraction: illuminatedFraction(computeBody('Moon', noon + DAY_MS / 2, site)),
     };
   }, [noon, place, elevationM, outlook]);
+
+  const stations = useScene((s) => s.stations.items);
+  const marks = useMemo(
+    () => skyMarks(noon, siteOf({ place, terrain: { elevationM, outlook } }), stations),
+    [noon, place, elevationM, outlook, stations],
+  );
 
   const forecast = useScene((s) => (s.layers.weather ? s.forecast.items : null));
   const clouds = useMemo(
@@ -151,6 +158,11 @@ export function TimeDock() {
         {...night}
         clouds={clouds}
         meteors={meteors}
+        marks={marks}
+        onVisit={({ peakMs, object }) => {
+          jumpTo(peakMs);
+          useScene.setState({ selection: object });
+        }}
         onChange={(next) => {
           if (rate !== 0) useScene.setState({ rate: 0 });
           setTime(next);

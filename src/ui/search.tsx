@@ -41,9 +41,10 @@ export function SearchButton() {
 function useTargets() {
   const catalog = useScene((s) => s.catalog);
   const comets = useScene((s) => s.comets);
+  const stations = useScene((s) => s.stations);
   const targets = useMemo(
-    (): SkyObject[] => [...BUILT_IN, ...catalog.items, ...comets.items],
-    [catalog, comets],
+    (): SkyObject[] => [...BUILT_IN, ...stations.items, ...catalog.items, ...comets.items],
+    [catalog, comets, stations],
   );
   const status =
     catalog.status === 'loading'
@@ -132,6 +133,12 @@ function SearchDialog({ onClose }: { onClose(): void }) {
   );
 }
 
+function describeAltitude(now: ReturnType<typeof visibilityOf>) {
+  if (!now) return '没有当日的轨道';
+  if (now.altitude < 0) return '地平线下';
+  return now.hidden ? '被山遮挡' : `高度 ${formatDegrees(now.altitude, 0)}`;
+}
+
 function Result(props: {
   id: string;
   target: SkyObject;
@@ -141,7 +148,8 @@ function Result(props: {
 }) {
   const { names, kind } = props.target;
   const state = useScene.getState();
-  const { altitude, hidden, magnitude } = visibilityOf(state, townscapeOf(state), props.target);
+  const now = visibilityOf(state, townscapeOf(state), props.target);
+  const magnitude = now?.magnitude ?? null;
   const details = [kind, magnitude !== null && formatMagnitude(magnitude), ...names.slice(1, 4)];
   return (
     <button
@@ -157,8 +165,8 @@ function Result(props: {
         {names[0]}
         <small>{details.filter(Boolean).join(' · ')}</small>
       </span>
-      <span className="altitude" data-hidden={hidden}>
-        {altitude < 0 ? '地平线下' : hidden ? '被山遮挡' : `高度 ${formatDegrees(altitude, 0)}`}
+      <span className="altitude" data-hidden={now?.hidden ?? true}>
+        {describeAltitude(now)}
       </span>
     </button>
   );

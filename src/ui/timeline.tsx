@@ -5,6 +5,7 @@ import { SAMPLE_MS } from 'keshiki-engine/core/meteors/night';
 import { busiest, type Rate } from 'keshiki-engine/core/meteors/rates';
 import { toWallClock } from 'keshiki-engine/core/time/zone';
 import { type ReactNode, useMemo } from 'react';
+import type { SkyMark } from './sky-marks.ts';
 
 /** 太阳高度（度）对应的时间轴底色，由夜到昼 */
 const SKY_COLORS: [altitude: number, color: string][] = [
@@ -41,7 +42,10 @@ interface TimelineProps {
   clouds: (number | null)[];
   /** 目视流星率；不显示时为空 */
   meteors: Rate[];
+  marks: SkyMark[];
   onChange: (timeMs: number) => void;
+  /** 点击一段天象 */
+  onVisit: (mark: SkyMark) => void;
   /** 与时间轴对齐的附加内容 */
   children?: ReactNode;
 }
@@ -57,7 +61,8 @@ export function Timeline(props: TimelineProps) {
   const range: Span = props.range ?? [startMs, startMs + DAY_MS];
   const position = (time: number) => positionIn(range, time);
   const isShown = (time: number) => time >= range[0] && time <= range[1];
-  const clock = (time: number) => toWallClock(time, timeZone).time;
+  const clock = (time: number) =>
+    toWallClock(Math.round(time / MINUTE_MS) * MINUTE_MS, timeZone).time;
   const best = busiest(meteors);
   const minuteOf = (time: number) => Math.floor((time - startMs) / MINUTE_MS);
   // 以正午为起点，图形按同一坐标绘制，再裁出要显示的一段
@@ -90,6 +95,28 @@ export function Timeline(props: TimelineProps) {
           value={minuteOf(timeMs)}
           onChange={(event) => onChange(startMs + event.target.valueAsNumber * MINUTE_MS)}
         />
+        {props.marks
+          .filter(({ span: [from, to] }) => to > range[0] && from < range[1])
+          .map((mark) => {
+            const title = `${mark.name} ${clock(mark.peakMs)}，${mark.detail}`;
+            const [start, end] = mark.span.map((time) =>
+              Math.min(100, Math.max(0, position(time))),
+            );
+            return (
+              <button
+                key={mark.span[0]}
+                type="button"
+                className="sky-mark"
+                data-kind={mark.kind}
+                style={{ left: `${start}%`, width: `${end - start}%` }}
+                title={title}
+                aria-label={title}
+                onClick={() => props.onVisit(mark)}
+              >
+                {mark.kind === 'eclipse' && mark.name}
+              </button>
+            );
+          })}
       </div>
       {props.children}
       <div className="events">
@@ -117,6 +144,9 @@ export function Timeline(props: TimelineProps) {
         {events.moonrise !== null && ` · 月出 ${clock(events.moonrise)}`}
         {events.moonset !== null && ` · 月落 ${clock(events.moonset)}`}
         {events.dusk === null && ' · 整夜没有完全天黑'}
+        {props.marks
+          .filter(({ kind }) => kind === 'eclipse')
+          .map(({ name, peakMs }) => ` · ${name}，${clock(peakMs)} 食甚`)}
         {clouds.some((cover) => cover !== null) && ' · 云量为预报，云形为示意'}
         {best && ` · 流星最多每小时约 ${Math.round(best.perHour)} 颗（${clock(best.timeMs)}）`}
       </p>

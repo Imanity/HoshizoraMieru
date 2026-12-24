@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       keshiki-engine:
-        specifier: https://github.com/Imanity/KeshikiEngine/releases/download/v0.2.0/keshiki-engine-0.2.0.tgz
-        version: https://github.com/Imanity/KeshikiEngine/releases/download/v0.2.0/keshiki-engine-0.2.0.tgz(vite@8.4.5(@types/node@26.6.12))
+        specifier: https://github.com/Imanity/KeshikiEngine/releases/download/v0.3.0/keshiki-engine-0.3.0.tgz
+        version: https://github.com/Imanity/KeshikiEngine/releases/download/v0.3.0/keshiki-engine-0.3.0.tgz(vite@8.4.5(@types/node@26.6.12))
       maplibre-gl:
         specifier: 6.23.0
         version: 6.23.0(@types/react@19.3.4)(react@19.3.1)
@@ -723,9 +723,9 @@ packages:
   kdbush@4.1.0:
     resolution: {integrity: sha512-e9vurzrXJQrFX6ckpHP3bvj5l+9CnYzkxDNnNQ1h2QTqdWsUAJgXiKdGNcOa1EY85dU8KbQ+z/FdQdB7P+9yfQ==}
 
-  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.2.0/keshiki-engine-0.2.0.tgz:
-    resolution: {integrity: sha512-XJINXhzid45FB/2r4kDSW4jPDqb2KjFK6kD6JQZ+LdgtiwT5n7tnrafcaL4vSXCFvzDzKXBsJQUT8WDG7cS1qw==, tarball: https://github.com/Imanity/KeshikiEngine/releases/download/v0.2.0/keshiki-engine-0.2.0.tgz}
-    version: 0.2.0
+  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.3.0/keshiki-engine-0.3.0.tgz:
+    resolution: {integrity: sha512-pYYvC2tw0kWx8CqX41b0OMdD/TLBnk9XSR2NtL+KkVVpBkg9+FifaCI/wFBFPyMnInTCHm9VazGbKrc8ZEGh8Q==, tarball: https://github.com/Imanity/KeshikiEngine/releases/download/v0.3.0/keshiki-engine-0.3.0.tgz}
+    version: 0.3.0
     engines: {node: '>=24'}
     peerDependencies:
       vite: ^8.0.0
@@ -897,6 +897,9 @@ packages:
     resolution: {integrity: sha512-KWyt0TfYKmhdnGQk1+fXT2KWrH6bwdBL3hbUk4or2hA5NO3pVaKSY4905CwzntZi1pXIp9tcKNazviqlm0JAwQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  satellite.js@7.2.0:
+    resolution: {integrity: sha512-O0GqxEU3SZ6ez1JPYyptPboZMZ6xK1xGEOm+OjUHgi1CuqDEVr+SRQXlbT2eApeoQ7HLh7yFiXR4S8M/+tpVaQ==}
 
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
@@ -1424,7 +1427,7 @@ snapshots:
 
   kdbush@4.1.0: {}
 
-  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.2.0/keshiki-engine-0.2.0.tgz(vite@8.4.5(@types/node@26.6.12)):
+  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.3.0/keshiki-engine-0.3.0.tgz(vite@8.4.5(@types/node@26.6.12)):
     dependencies:
       '@mapbox/vector-tile': 3.0.0
       '@photostructure/tz-lookup': 11.8.0
@@ -1433,6 +1436,7 @@ snapshots:
       healpix-ts: 1.1.0
       pbf: 5.2.1
       pmtiles: 4.5.0
+      satellite.js: 7.2.0
       three: 0.188.0
       vite: 8.4.5(@types/node@26.6.12)
 
@@ -1597,6 +1601,8 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.5.1
       '@rolldown/binding-win32-arm64-msvc': 1.5.1
       '@rolldown/binding-win32-x64-msvc': 1.5.1
+
+  satellite.js@7.2.0: {}
 
   scheduler@0.28.0: {}
 

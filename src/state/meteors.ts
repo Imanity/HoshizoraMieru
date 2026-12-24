@@ -1,5 +1,5 @@
 import { DAY_MS, isDark } from 'keshiki-engine/core/astro/night';
-import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import { type SkyObject, sightingOf } from 'keshiki-engine/core/astro/sky-object';
 import { RAD } from 'keshiki-engine/core/math/vec3';
 import { memoizeLast } from 'keshiki-engine/core/memoize';
 import { likelyRange, UNCERTAINTY } from 'keshiki-engine/core/meteors/estimate';
@@ -116,7 +116,7 @@ export function flyToShower(shower: Shower) {
   const radiant: SkyObject = RADIANTS[SHOWERS.indexOf(shower)];
   useScene.setState({ timeMs, rate: 0, selection: radiant });
   if (state.framing && segmentsOf(useScene.getState()).length > 0) return overlookPlan();
-  const { direction } = radiant.sight(timeMs, site);
+  const { direction } = sightingOf(radiant, timeMs, site);
   const [azimuth, altitude] = apparentPosition({ place, terrain, timeMs }, direction);
   flyTo({
     azimuth,

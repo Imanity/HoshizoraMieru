@@ -1488,6 +1488,42 @@ select {
   vector-effect: non-scaling-stroke;
 }
 
+/* 日月食与空间站过境 */
+.sky-mark {
+  position: absolute;
+  bottom: 7px;
+  height: 14px;
+  padding: 0;
+  color: #2a1a08;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  background: #f0b06a;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.sky-mark[data-kind="pass"] {
+  bottom: 10px;
+  min-width: 8px;
+  height: 8px;
+  background: #9ef0c8;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(4 8 18 / 55%);
+}
+
+/* 过境只有几分钟，点击范围比色块大 */
+.sky-mark::before {
+  position: absolute;
+  inset: -8px -5px;
+  content: "";
+}
+
+.sky-mark:hover {
+  filter: brightness(1.2);
+}
+
 .hour {
   position: absolute;
   top: 3px;

@@ -45,14 +45,14 @@ export const FAVORITES: SkyObject[] = [
   deepSky('涡状星系', '星系', [202.47, 47.2], 0.5, 8.4, 14),
 ];
 
-/** 天体此刻的视位置，以及是否被地平线、山体或建筑遮挡 */
+/** 天体此刻的视位置，以及是否被地平线、山体或建筑遮挡；没有可信的位置时为 null */
 export function visibilityOf(state: Moment, townscape: Townscape | null, { sight }: SkyObject) {
-  const { direction, magnitude, distanceAu } = sight(state.timeMs, siteOf(state));
+  const sighting = sight(state.timeMs, siteOf(state));
+  if (!sighting) return null;
+  const { direction } = sighting;
   const [azimuth, altitude] = apparentPosition(state, direction);
   return {
-    direction,
-    magnitude,
-    distanceAu,
+    ...sighting,
     azimuth,
     altitude,
     hidden: altitude < obstacleAt(state.terrain.skyline, townscape, azimuth).altitude,

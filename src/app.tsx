@@ -2,6 +2,7 @@ import { SkyEngine } from 'keshiki-engine/engine';
 import { runScene } from 'keshiki-engine/state/run-scene';
 import { useEffect, useRef, useState } from 'react';
 import { runClock } from './state/clock.ts';
+import { restoreLanguage } from './state/language.ts';
 import { runOffline } from './state/offline.ts';
 import { restoreCameras, saveCameras } from './state/plan-storage.ts';
 import { plannerHost } from './state/planner-host.ts';
@@ -44,6 +45,7 @@ export function App() {
   useEffect(() => {
     // 先恢复自己的相机与网址中的场景，再启动依赖它们的部分；链接中的相机不覆盖保存的
     restoreCameras();
+    restoreLanguage();
     const stops = [
       syncUrl(),
       saveCameras(),

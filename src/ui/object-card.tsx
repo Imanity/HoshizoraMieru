@@ -1,10 +1,14 @@
 import { constellationAt } from 'keshiki-engine/core/astro/constellations';
-import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import { KM_PER_AU } from 'keshiki-engine/core/astro/ephemeris';
+import { BODIES, type SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import { isStation } from 'keshiki-engine/core/astro/station';
 import { townscapeOf } from 'keshiki-engine/state/scene';
 import { flyToObject, useScene } from '../state/store.ts';
+import { NextEclipse } from './eclipse.tsx';
 import { formatAzimuth, formatDegrees, formatMagnitude } from './format.ts';
 import { Icon } from './icons.tsx';
 import { PassageChart } from './passage.tsx';
+import { StationPasses } from './station-passes.tsx';
 import { visibilityOf } from './targets.ts';
 
 export function ObjectCard() {
@@ -18,12 +22,12 @@ function Card({ object }: { object: SkyObject }) {
   const timeMs = useScene((s) => s.timeMs);
   const townscape = useScene(townscapeOf);
   const now = visibilityOf({ place, terrain, timeMs }, townscape, object);
-  const constellation = constellationAt(now.direction);
+  const station = isStation(object) ? object : null;
   const facts = [
     object.kind,
-    constellation,
-    now.magnitude !== null && formatMagnitude(now.magnitude),
-    now.distanceAu !== null && formatDistance(now.distanceAu),
+    now && constellationAt(now.direction).zh,
+    now && now.magnitude !== null && formatMagnitude(now.magnitude),
+    now && now.distanceAu !== null && formatDistance(now.distanceAu),
   ];
   return (
     <section className="panel object-card" aria-label={`${object.names[0]}的信息`}>
@@ -32,17 +36,21 @@ function Card({ object }: { object: SkyObject }) {
       {object.names.length > 1 && (
         <p className="message aliases">{object.names.slice(1, 5).join(' · ')}</p>
       )}
-      <p className="position">
-        <span>
-          <small>高度</small>
-          {formatDegrees(now.altitude)}
-        </span>
-        <span>
-          <small>方位</small>
-          {formatAzimuth(now.azimuth)}
-        </span>
-      </p>
-      <PassageChart object={object} />
+      {now && (
+        <p className="position">
+          <span>
+            <small>高度</small>
+            {formatDegrees(now.altitude)}
+          </span>
+          <span>
+            <small>方位</small>
+            {formatAzimuth(now.azimuth)}
+          </span>
+        </p>
+      )}
+      {station ? <StationPasses station={station} /> : <PassageChart object={object} />}
+      {object === BODIES.Sun && <NextEclipse body="Sun" />}
+      {object === BODIES.Moon && <NextEclipse body="Moon" />}
       {object.kind === '彗星' && (
         <p className="message">亮度为 MPC 预测值，常有一两等的偏差；彗尾形状为示意。</p>
       )}
@@ -50,8 +58,13 @@ function Card({ object }: { object: SkyObject }) {
         <p className="message">流星看似从这里向四周散开；此处没有可见的天体。</p>
       )}
       <div className="card-actions">
-        <button type="button" className="button" onClick={() => flyToObject(object)}>
-          对准并放大
+        <button
+          type="button"
+          className="button"
+          disabled={!now}
+          onClick={() => flyToObject(object)}
+        >
+          {station ? '对准' : '对准并放大'}
         </button>
       </div>
       <button
@@ -66,8 +79,9 @@ function Card({ object }: { object: SkyObject }) {
   );
 }
 
-const KM_PER_AU = 149_597_870.7;
-
-/** 月亮用万公里，其余用天文单位 */
-const formatDistance = (au: number) =>
-  au < 0.05 ? `${((au * KM_PER_AU) / 1e4).toFixed(1)} 万 km` : `${au.toFixed(2)} AU`;
+/** 空间站用公里，月亮用万公里，其余用天文单位 */
+function formatDistance(au: number) {
+  const km = au * KM_PER_AU;
+  if (km < 1e5) return `${Math.round(km)} km`;
+  return au < 0.05 ? `${(km / 1e4).toFixed(1)} 万 km` : `${au.toFixed(2)} AU`;
+}

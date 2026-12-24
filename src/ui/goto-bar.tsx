@@ -13,7 +13,7 @@ export function GotoBar() {
   const townscape = useScene(townscapeOf);
   const hidden = useMemo(() => {
     const state = { place, terrain, timeMs: minute * 60_000 };
-    return FAVORITES.map((target) => visibilityOf(state, townscape, target).hidden);
+    return FAVORITES.map((target) => visibilityOf(state, townscape, target)?.hidden);
   }, [minute, place, terrain, townscape]);
   return (
     <nav className="chips" aria-label="前往">

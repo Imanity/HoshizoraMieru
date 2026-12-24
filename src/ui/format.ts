@@ -68,9 +68,13 @@ export function formatDuration(seconds: number) {
 const PURPOSES = { meteors: '等流星', foreground: '前景', panorama: '银河底图' };
 export const formatPurpose = (purpose: Segment['purpose']) => PURPOSES[purpose];
 
+/** 例如 西南 */
+export const formatDirection = (azimuth: number) =>
+  DIRECTIONS[Math.round(azimuth / (45 * RAD)) % 8];
+
 /** 例如 南 180.0° */
 export const formatAzimuth = (azimuth: number) =>
-  `${DIRECTIONS[Math.round(azimuth / (45 * RAD)) % 8]} ${formatDegrees(azimuth)}`;
+  `${formatDirection(azimuth)} ${formatDegrees(azimuth)}`;
 
 export function formatFov(fov: number) {
   const degrees = fov / RAD;
