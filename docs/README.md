@@ -12,4 +12,4 @@
 
 真实感渲染、流星数量模型与画面的数据来源，见渲染库 [KeshikiEngine 的文档](https://github.com/Imanity/KeshikiEngine/tree/main/docs)。
 
-**当前状态**：M0–M16 全部完成，已发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)；[M17](roadmap.md#m17-带真实外观的城市模型) 的日本部分已完成，香港须先申请密钥；[M18](roadmap.md#m18-渲染库独立成仓库) 已把渲染拆成单独的仓库。另有 [增补建议](roadmap.md#增补建议)。
+**当前状态**：M0–M16 全部完成，已发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)；[M17](roadmap.md#m17-带真实外观的城市模型) 的日本部分已完成，香港须先申请密钥；[M18](roadmap.md#m18-渲染库独立成仓库) 已把渲染拆成单独的仓库；[M19](roadmap.md#m19-与实际机位一致的取景) 已可设定离地高度与照片的宽高比。另有 [增补建议](roadmap.md#增补建议)。

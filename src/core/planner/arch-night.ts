@@ -2,7 +2,7 @@ import { bodyDirection, celestialToHorizontal } from 'keshiki-engine/core/astro/
 import { type Site, toHorizontal } from 'keshiki-engine/core/astro/horizontal';
 import { DAY_MS, isDark } from 'keshiki-engine/core/astro/night';
 import { type Span, visibleSpans } from 'keshiki-engine/core/astro/passage';
-import { airDensityRatio, applyRefraction } from 'keshiki-engine/core/astro/refraction';
+import { airDensityAt, applyRefraction } from 'keshiki-engine/core/astro/refraction';
 import { GALACTIC_CENTER } from 'keshiki-engine/core/astro/sky-object';
 import { rotate } from 'keshiki-engine/core/math/mat3';
 import { RAD, type Vec3 } from 'keshiki-engine/core/math/vec3';
@@ -31,7 +31,7 @@ export interface ArchNight {
 const longEnough = ([from, to]: Span) => to - from >= SHORTEST_MS;
 
 function conditions(site: Site, skyline: Skyline | null) {
-  const airDensity = airDensityRatio(site.elevationM);
+  const airDensity = airDensityAt(site);
   const locate = (time: number, direction: Vec3) => {
     const horizontal = rotate(celestialToHorizontal(time, site), direction);
     const [azimuth, altitude] = toHorizontal(applyRefraction(horizontal, airDensity));

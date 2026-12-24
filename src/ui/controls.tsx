@@ -1,5 +1,6 @@
 /** 几个面板共用的表单控件 */
 
+import { useState } from 'react';
 import { Icon } from './icons.tsx';
 
 export function Segmented<T extends string>({
@@ -102,6 +103,36 @@ export function NumberField(props: {
         {unit}
       </span>
     </label>
+  );
+}
+
+/** 数字框加滑杆。滑杆按对数变化，小数值与大数值的手感一致 */
+export function LogField({
+  round,
+  ...props
+}: Omit<Parameters<typeof NumberField>[0], 'step'> & {
+  /** 拖动滑杆时取整到多细 */
+  round(value: number): number;
+}) {
+  const { label, min, max, value, onChange } = props;
+  // 滑杆记住取整之前的位置，否则用方向键时每一步都被取整拉回原处
+  const [position, setPosition] = useState(Math.log(value));
+  return (
+    <div className="log-field">
+      <NumberField {...props} step={0.1} value={Math.round(value * 10) / 10} />
+      <input
+        type="range"
+        aria-label={label}
+        min={Math.log(min)}
+        max={Math.log(max)}
+        step={0.005}
+        value={round(Math.exp(position)) === value ? position : Math.log(value)}
+        onChange={({ target: { valueAsNumber } }) => {
+          setPosition(valueAsNumber);
+          onChange(round(Math.exp(valueAsNumber)));
+        }}
+      />
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import type { CameraSetup } from 'keshiki-engine/core/optics/camera';
+import { ASPECT_RATIOS, type CameraSetup } from 'keshiki-engine/core/optics/camera';
 import { isRecord, recall, remember } from './storage.ts';
 import { useScene } from './store.ts';
 
@@ -10,6 +10,7 @@ const isCamera = (value: unknown): value is CameraSetup =>
   isRecord(value) &&
   isPositive(value.focalLengthMm) &&
   typeof value.portrait === 'boolean' &&
+  (value.aspect === undefined || Object.hasOwn(ASPECT_RATIOS, String(value.aspect))) &&
   isRecord(value.sensor) &&
   [value.sensor.widthMm, value.sensor.heightMm, value.sensor.megapixels].every(isPositive);
 

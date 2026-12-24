@@ -11,7 +11,7 @@ import {
   isStale,
   weatherOf,
 } from 'keshiki-engine/state/weather';
-import { useScene } from '../state/store.ts';
+import { changeOutlook, useScene } from '../state/store.ts';
 import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
 import { formatMoment, formatPercent } from './format.ts';
@@ -57,9 +57,32 @@ export function Conditions() {
       )}
       <LayerSwitch id="weather" label="天气" />
       {weather && <WeatherReport />}
+      <Refraction />
       <LayerSwitch id="meteors" label="流星雨" />
       {meteors && <MeteorReport />}
     </div>
+  );
+}
+
+function Refraction() {
+  const refraction = useScene((s) => s.outlook.refraction);
+  return (
+    <>
+      <label className="switch">
+        大气折射
+        <input
+          type="checkbox"
+          checked={refraction}
+          onChange={() => changeOutlook({ refraction: !refraction })}
+        />
+      </label>
+      {!refraction && (
+        <p className="message">
+          画面按几何位置显示，<strong>与实际所见不同</strong>
+          ：地平附近的天体偏低约半度，升起较晚、落下较早。只供与不计折射的推算对照。
+        </p>
+      )}
+    </>
   );
 }
 

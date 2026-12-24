@@ -1,5 +1,6 @@
 import { RAD } from 'keshiki-engine/core/math/vec3';
 import { fullFrame, nightOf, siteAt } from 'keshiki-engine/core/meteors/night.fixture';
+import { STANDING } from 'keshiki-engine/core/terrain/skyline';
 import { expect, test } from 'vitest';
 import { meteorNight } from '../core/planner/meteor-night.ts';
 import { planMeteors, type Scheme } from '../core/planner/meteor-plan.ts';
@@ -9,13 +10,13 @@ import { labelsOf } from '../state/meteor-plan.ts';
 import { buildShotList, shotListText } from './shot-list.ts';
 
 const NOON = Date.UTC(2027, 7, 13, 4);
-const site = siteAt(31, 103, 3500);
+const site = siteAt(31, 103, 3500 + STANDING.eyeHeightM);
 const night = meteorNight(nightOf(NOON, 24, site), NOON, site, null);
 const camera = fullFrame(24);
 const settings = { iso: 6400, aperture: 2.8, shutterS: 20 };
 const arch = { overlap: 0.3, skyMargin: 12 * RAD, groundMargin: 10 * RAD, grid: null };
 
-function textFor(scheme: Scheme) {
+function textFor(scheme: Scheme, eyeHeightM = STANDING.eyeHeightM) {
   if (!night) throw new Error('这一夜应当可以拍摄');
   const segments = planMeteors(scheme, night, { camera, settings }, arch);
   const base = segments.find(({ purpose }) => purpose === 'panorama');
@@ -24,6 +25,7 @@ function textFor(scheme: Scheme) {
       place: { name: '猫鼻梁', latitude: site.latitude, longitude: site.longitude },
       timeZone: 'Asia/Shanghai',
       night,
+      eyeHeightM,
       scheme,
       camera,
       settings,
@@ -48,6 +50,7 @@ test('固定机位：写明日期、机位、器材、时段、指向与物资',
   // 约 7.7 小时，每张 21 秒
   expect(text).toMatch(/张数：约 13\d\d 张 RAW，3\d GB/);
   expect(text).toContain('电池：至少 5 块');
+  expect(textFor('fixed', 102)).toContain('海拔 3400 米，离地 102 m');
 });
 
 test('跟踪：给出赤经赤纬，前景另行曝光', () => {

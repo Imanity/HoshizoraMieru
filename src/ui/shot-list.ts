@@ -3,13 +3,14 @@ import {
   computeBody,
   illuminatedFraction,
 } from 'keshiki-engine/core/astro/ephemeris';
-import { fromHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import { fromHorizontal, type Site } from 'keshiki-engine/core/astro/horizontal';
 import { nightEvents } from 'keshiki-engine/core/astro/night';
 import type { Span } from 'keshiki-engine/core/astro/passage';
 import { rotateInverse } from 'keshiki-engine/core/math/mat3';
 import { RAD, toLonLat } from 'keshiki-engine/core/math/vec3';
 import { type Aim, type CameraSetup, fieldOfView } from 'keshiki-engine/core/optics/camera';
 import type { CameraSettings } from 'keshiki-engine/core/photometry/exposure';
+import { STANDING } from 'keshiki-engine/core/terrain/skyline';
 import { formatOffset, toWallClock } from 'keshiki-engine/core/time/zone';
 import type { Place } from 'keshiki-engine/state/scene';
 import type { Panorama } from '../core/planner/arch.ts';
@@ -22,6 +23,7 @@ import {
   formatCamera,
   formatCoordinates,
   formatDegrees,
+  formatEyeHeight,
   formatGrid,
   formatPercent,
   formatPurpose,
@@ -33,6 +35,8 @@ interface ShotListInput {
   place: Place;
   timeZone: string;
   night: MeteorNight;
+  /** 眼睛离地的高度；night.site 的海拔已包含在内 */
+  eyeHeightM: number;
   scheme: Scheme;
   camera: CameraSetup;
   settings: CameraSettings;
@@ -101,9 +105,10 @@ function describeTiles(panorama: Panorama | null) {
   ];
 }
 
-function notesFor(scheme: Scheme) {
+function notesFor(scheme: Scheme, { refraction }: Site) {
   return [
     '方位以真北为准。用指南针时，先按当地磁偏角换算。',
+    ...(refraction === false ? ['推算没有计入大气折射，地平附近与实际所见不同。'] : []),
     '关闭长时间曝光降噪，否则每张之后都要停顿同样长的时间。',
     ...(scheme === 'tracked' ? ['天黑后先对极轴，再开始跟踪。'] : []),
     ...(scheme === 'panorama' ? ['每段开始时重新对准，之后机位不动，直到下一段。'] : []),
@@ -114,7 +119,18 @@ function notesFor(scheme: Scheme) {
 
 /** 把计划写成可以带到现场的清单 */
 export function buildShotList(input: ShotListInput): ShotList {
-  const { place, timeZone, night, camera, settings, segments, labels, estimate, panorama } = input;
+  const {
+    place,
+    eyeHeightM,
+    timeZone,
+    night,
+    camera,
+    settings,
+    segments,
+    labels,
+    estimate,
+    panorama,
+  } = input;
   const { noonMs, site, shower } = night;
   const clock = (timeMs: number) => toWallClock(timeMs, timeZone).time;
   const period = (span: Span) => span.map(clock).join('—');
@@ -142,7 +158,7 @@ export function buildShotList(input: ShotListInput): ShotList {
       ],
       [
         '机位',
-        `${place.name}，${formatCoordinates(place.latitude, place.longitude)}，海拔 ${Math.round(site.elevationM)} 米`,
+        `${place.name}，${formatCoordinates(place.latitude, place.longitude)}，海拔 ${Math.round(site.elevationM - eyeHeightM)} 米${eyeHeightM === STANDING.eyeHeightM ? '' : `，${formatEyeHeight(eyeHeightM)}`}`,
       ],
       ['天黑', `${period(night.dark)}，${moon.join('，')}`],
       [
@@ -163,7 +179,7 @@ export function buildShotList(input: ShotListInput): ShotList {
           ? describeTiles(panorama)
           : describeFraming(segment, input, estimate.each[i]),
     })),
-    notes: notesFor(input.scheme),
+    notes: notesFor(input.scheme, site),
   };
 }
 

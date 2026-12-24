@@ -1,4 +1,5 @@
 import { withAncestors } from 'keshiki-engine/core/terrain/imagery-tiles';
+import { EYE_HEIGHT_RANGE_M, type Outlook, STANDING } from 'keshiki-engine/core/terrain/skyline';
 import { loadBuildings } from 'keshiki-engine/data/buildings';
 import { loadImagery } from 'keshiki-engine/data/ground-imagery';
 import { MODEL_BUDGET_BYTES } from 'keshiki-engine/data/model-download';
@@ -25,7 +26,14 @@ import {
   registerServiceWorker,
 } from '../data/offline.ts';
 import { isRecord, recall, remember } from './storage.ts';
-import { type OfflineState, type SavedPlace, type SavedScenery, useScene } from './store.ts';
+import {
+  changeOutlook,
+  type OfflineState,
+  type SavedPlace,
+  type SavedScenery,
+  setPlace,
+  useScene,
+} from './store.ts';
 
 const KEY = 'hoshizora:places';
 /** 一个机位的地形、山峰与天气；实测平原 4–8 MB，山区 12–14 MB，按山区计 */
@@ -70,12 +78,17 @@ export const bytesToSave = async (place: Place) =>
 const isWithin = (value: unknown, limit: number) =>
   typeof value === 'number' && Math.abs(value) <= limit;
 
+const [LOWEST_M, HIGHEST_M] = EYE_HEIGHT_RANGE_M;
+const isEyeHeight = (value: unknown) =>
+  typeof value === 'number' && value >= LOWEST_M && value <= HIGHEST_M;
+
 const isSavedPlace = (value: unknown): value is SavedPlace =>
   isRecord(value) &&
   typeof value.name === 'string' &&
   typeof value.savedAtMs === 'number' &&
   isWithin(value.latitude, Math.PI / 2) &&
-  isWithin(value.longitude, Math.PI);
+  isWithin(value.longitude, Math.PI) &&
+  (value.eyeHeightM === undefined || isEyeHeight(value.eyeHeightM));
 
 /** 存储的文本 → 其中可识别的机位；内容可能来自旧版本或已损坏 */
 export function parsePlaces(text: string | null): SavedPlace[] {
@@ -112,7 +125,10 @@ function untilSnowSettles(signal: AbortSignal) {
   });
 }
 
-async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
+async function download(
+  place: Place,
+  outlook: Outlook,
+): Promise<Pick<SavedPlace, 'savedAtMs' | 'missing'>> {
   const appBytes = await missingBytes(place);
   const total = appBytes + sceneryBytes(place);
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
@@ -130,7 +146,7 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   };
   const savedAtMs = await keepPlace(place, async (keepIn) => {
     const keepTerrain = async () => {
-      const request = { ...place, marginM: KEPT_MARGIN_M, keepIn };
+      const request = { ...place, marginM: KEPT_MARGIN_M, outlook, keepIn };
       const terrain = await loadTerrain(request, signal, (fraction) =>
         report(appBytes + fraction * PLACE_BYTES),
       );
@@ -176,7 +192,7 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
 
 /** 保存当前机位，供没有网络时使用；已保存的则更新。 */
 export async function saveCurrentPlace() {
-  const { place, offline } = useScene.getState();
+  const { place, outlook, offline } = useScene.getState();
   if (offline.progress !== null) return;
   // 沿用原来的坐标，新的内容才能取代旧的
   const former = savedAs(offline.places, place);
@@ -185,15 +201,23 @@ export async function saveCurrentPlace() {
   try {
     // 请浏览器不要在空间紧张时清除；未获准也可以继续
     await navigator.storage.persist();
-    const saved = await download(target);
+    const saved = await download(target, outlook);
     const others = useScene.getState().offline.places.filter((other) => !isAt(other, place));
-    setPlaces([...others, { ...target, ...saved }]);
+    setPlaces([...others, { ...target, ...saved, eyeHeightM: outlook.eyeHeightM }]);
   } catch (error) {
     console.warn('机位未能保存', error);
     update({ failed: true });
   } finally {
     update({ progress: null });
   }
+}
+
+/** 换到保存的机位，连同当时的高度 */
+export function chooseSavedPlace(place: SavedPlace) {
+  const { eyeHeightM = STANDING.eyeHeightM } = place;
+  // 先换高度：地形随机位一起载入，只算一次天际线
+  if (eyeHeightM !== useScene.getState().outlook.eyeHeightM) changeOutlook({ eyeHeightM });
+  setPlace(place);
 }
 
 export async function forgetSavedPlace(place: SavedPlace) {

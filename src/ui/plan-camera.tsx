@@ -1,4 +1,6 @@
 import {
+  ASPECT_RATIOS,
+  type AspectRatio,
   type CameraSetup,
   FOCAL_LENGTH_RANGE_MM,
   fieldOfView,
@@ -9,16 +11,18 @@ import {
 } from 'keshiki-engine/core/optics/camera';
 import { useState } from 'react';
 import { cameraOf } from '../state/meteor-plan.ts';
-import { changeCamera, changePlan } from '../state/plan.ts';
+import { changeCamera, changePlan, chooseCamera } from '../state/plan.ts';
 import { useScene } from '../state/store.ts';
 import { ApertureChoice, changeSettings, SHUTTER_S, ShutterChoice } from './camera-settings.tsx';
-import { Choice, NumberField, SavedItem, Segmented } from './controls.tsx';
+import { Choice, LogField, NumberField, SavedItem, Segmented } from './controls.tsx';
 import { FORMATS, formatCamera, formatDegrees, formatOf, formatShutter } from './format.ts';
 
 const CUSTOM = '自定义';
 const MEGAPIXELS = [12, 16, 20, 24, 26, 32, 45, 61, 100];
 /** 常见的鱼眼镜头 */
 const FISHEYES_MM = [8, 10, 12, 15, 16];
+const WHOLE = '整幅';
+const ASPECTS = [WHOLE, ...(Object.keys(ASPECT_RATIOS) as AspectRatio[])] as const;
 const ORIENTATIONS: { id: 'landscape' | 'portrait'; label: string }[] = [
   { id: 'landscape', label: '横拍' },
   { id: 'portrait', label: '竖拍' },
@@ -93,8 +97,22 @@ export function CameraForm() {
           onChange={(fisheyeMm) => changePlan({ fisheyeMm })}
         />
       ) : (
-        <FocalLength value={camera.focalLengthMm} />
+        <LogField
+          label="焦距"
+          unit="mm"
+          min={FOCAL_LENGTH_RANGE_MM[0]}
+          max={FOCAL_LENGTH_RANGE_MM[1]}
+          value={camera.focalLengthMm}
+          round={(value) => Number(value.toPrecision(value < 100 ? 2 : 3))}
+          onChange={(focalLengthMm) => changeCamera({ focalLengthMm })}
+        />
       )}
+      <Segmented
+        label="照片宽高比"
+        options={ASPECTS.map((id) => ({ id, label: id }))}
+        value={camera.aspect ?? WHOLE}
+        onChange={(id) => changeCamera({ aspect: id === WHOLE ? undefined : id })}
+      />
       <Segmented
         label="相机方向"
         options={ORIENTATIONS}
@@ -103,37 +121,10 @@ export function CameraForm() {
       />
       <p className="message">
         视场 {formatDegrees(across)} × {formatDegrees(up)}
+        {camera.aspect && '，已按宽高比裁切'}
         {fisheye && '。按等立体角投影计算；取景器以球极投影显示，边框会略微弯曲。'}
       </p>
     </>
-  );
-}
-
-/** 滑杆按对数变化，广角与长焦的手感一致 */
-function FocalLength({ value }: { value: number }) {
-  const [shortest, longest] = FOCAL_LENGTH_RANGE_MM;
-  const change = (focalLengthMm: number) =>
-    changeCamera({ focalLengthMm: Number(focalLengthMm.toPrecision(focalLengthMm < 100 ? 2 : 3)) });
-  return (
-    <div className="focal-length">
-      <NumberField
-        label="焦距"
-        unit="mm"
-        min={shortest}
-        max={longest}
-        value={Math.round(value)}
-        onChange={(focalLengthMm) => changeCamera({ focalLengthMm })}
-      />
-      <input
-        type="range"
-        aria-label="焦距"
-        min={Math.log(shortest)}
-        max={Math.log(longest)}
-        step={0.005}
-        value={Math.log(value)}
-        onChange={({ target }) => change(Math.exp(target.valueAsNumber))}
-      />
-    </div>
   );
 }
 
@@ -151,7 +142,7 @@ function SavedCameras({ camera }: { camera: CameraSetup }) {
           key={`${formatCamera(other)} ${other.sensor.megapixels}`}
           label={formatCamera(other)}
           active={isSame(other, camera)}
-          onChoose={() => changeCamera(other)}
+          onChoose={() => chooseCamera(other)}
           onRemove={() =>
             useScene.setState({ savedCameras: saved.filter((item) => item !== other) })
           }

@@ -1,5 +1,6 @@
 import { nextDarkTime } from 'keshiki-engine/core/astro/night';
 import { RAD } from 'keshiki-engine/core/math/vec3';
+import { EYE_HEIGHT_RANGE_M, type Outlook, STANDING } from 'keshiki-engine/core/terrain/skyline';
 import { type Place, siteOf } from 'keshiki-engine/state/scene';
 import { addPlan, applyPlan } from './plan-url.ts';
 import { recall, remember } from './storage.ts';
@@ -13,10 +14,11 @@ const PLAN_EXPIRES_MS = 12 * 3_600_000;
 
 const degrees = (radians: number, digits: number) => (radians / RAD).toFixed(digits);
 
-type Shareable = Pick<AppState, 'place' | 'timeMs' | 'rate' | 'pointing'>;
+type Shareable = Pick<AppState, 'place' | 'outlook' | 'timeMs' | 'rate' | 'pointing'>;
 /** 写入网址的部分 */
 const WRITTEN = [
   'place',
+  'outlook',
   'timeMs',
   'rate',
   'pointing',
@@ -30,11 +32,13 @@ const WRITTEN = [
  * 实时模式不写时间；但拍摄计划离不开日期，显示画框时总是写入。
  */
 export function formatHash(state: AppState) {
-  const { place, timeMs, rate, pointing, framing } = state;
+  const { place, outlook, timeMs, rate, pointing, framing } = state;
   const parameters = new URLSearchParams({
     lat: degrees(place.latitude, 5),
     lon: degrees(place.longitude, 5),
     name: place.name,
+    ...(outlook.eyeHeightM === STANDING.eyeHeightM ? {} : { h: `${outlook.eyeHeightM}` }),
+    ...(outlook.refraction ? {} : { refraction: '0' }),
     ...(rate === 1 && !framing ? {} : { t: `${new Date(timeMs).toISOString().slice(0, 16)}Z` }),
     az: degrees(pointing.azimuth, 4),
     alt: degrees(pointing.altitude, 4),
@@ -47,6 +51,19 @@ export function formatHash(state: AppState) {
 /** 可以分享的完整网址 */
 export const shareUrl = () =>
   `${location.origin}${location.pathname}${formatHash(useScene.getState())}`;
+
+/** 网址中省略的部分为默认值 */
+function parseOutlook(parameters: URLSearchParams): Outlook {
+  const [lowest, highest] = EYE_HEIGHT_RANGE_M;
+  const height = Number(parameters.get('h'));
+  return {
+    eyeHeightM: height >= lowest && height <= highest ? height : STANDING.eyeHeightM,
+    refraction: parameters.get('refraction') !== '0',
+  };
+}
+
+const sameOutlook = (a: Outlook, b: Outlook) =>
+  a.eyeHeightM === b.eyeHeightM && a.refraction === b.refraction;
 
 /** 网址片段 → 场景中可识别的部分；缺失或越界的字段忽略。 */
 export function parseHash(hash: string): Partial<Shareable> {
@@ -62,7 +79,10 @@ export function parseHash(hash: string): Partial<Shareable> {
   const timeMs = Date.parse(parameters.get('t') ?? '');
   return {
     ...(latitude !== null && longitude !== null
-      ? { place: { latitude, longitude, name: parameters.get('name') || '未命名机位' } }
+      ? {
+          place: { latitude, longitude, name: parameters.get('name') || '未命名机位' },
+          outlook: parseOutlook(parameters),
+        }
       : {}),
     ...(Number.isNaN(timeMs) ? {} : { timeMs, rate: 0 }),
     ...(azimuth !== null && altitude !== null && fov !== null
@@ -75,8 +95,11 @@ const samePlace = (a: Place, b: Place) =>
   a.latitude === b.latitude && a.longitude === b.longitude && a.name === b.name;
 
 function applyHash() {
-  const { place, ...rest } = parseHash(location.hash);
-  if (place && !samePlace(place, useScene.getState().place)) setPlace(place);
+  const { place, outlook, ...rest } = parseHash(location.hash);
+  const current = useScene.getState();
+  // 先换高度：地形随机位一起载入，只算一次天际线
+  if (outlook && !sameOutlook(outlook, current.outlook)) useScene.setState({ outlook });
+  if (place && !samePlace(place, current.place)) setPlace(place);
   useScene.setState(rest);
   applyPlan(new URLSearchParams(location.hash.slice(1)));
   return rest;

@@ -35,7 +35,7 @@ describe('网址中的拍摄计划', () => {
     const sensor = { widthMm: 23.5, heightMm: 15.6, megapixels: 26.1 };
     const plan = {
       ...initial.plan,
-      camera: { sensor, focalLengthMm: 16.5, portrait: true },
+      camera: { sensor, focalLengthMm: 16.5, aspect: '16:9' as const, portrait: true },
       aim: { azimuth: 200.5 * RAD, altitude: -3.25 * RAD, roll: -90 * RAD },
     };
     useScene.setState({ plan });
@@ -46,6 +46,14 @@ describe('网址中的拍摄计划', () => {
     expect(restored.plan.aim.altitude).toBeCloseTo(plan.aim.altitude, 6);
     expect(restored.plan.aim.roll).toBeCloseTo(plan.aim.roll, 6);
     expect(restored.cameraSettings).toEqual(night.cameraSettings);
+  });
+
+  it('没有写明宽高比的链接用整个画幅，不沿用当前的裁切', () => {
+    const parameters = parametersOf(useScene.getState());
+    const camera = { ...initial.plan.camera, aspect: '1:1' as const };
+    useScene.setState({ plan: { ...initial.plan, camera } });
+    applyPlan(parameters);
+    expect(useScene.getState().plan.camera.aspect).toBeUndefined();
   });
 
   it('拱桥：重叠、余量与锁定的行列可还原', () => {

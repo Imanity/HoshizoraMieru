@@ -1,4 +1,5 @@
 import { RAD } from 'keshiki-engine/core/math/vec3';
+import { STANDING } from 'keshiki-engine/core/terrain/skyline';
 import { describe, expect, it } from 'vitest';
 import { useScene } from './store.ts';
 import { formatHash, parseHash, resumeFrom } from './url.ts';
@@ -24,6 +25,19 @@ describe('网址中的场景', () => {
     expect(parseHash(formatHash({ ...scene, rate: 1 })).timeMs).toBeUndefined();
     const framed = formatHash({ ...scene, rate: 1, framing: true });
     expect(parseHash(framed).timeMs).toBe(scene.timeMs);
+  });
+
+  it('高度与光路只在改动过时写入，越界时按默认', () => {
+    const outlookOf = (hash: string) => parseHash(hash).outlook;
+    expect(formatHash(scene)).not.toMatch(/&(h|refraction)=/);
+    expect(outlookOf(formatHash(scene))).toEqual(STANDING);
+    for (const outlook of [
+      { eyeHeightM: 0.1, refraction: true },
+      { eyeHeightM: 200, refraction: false },
+    ])
+      expect(outlookOf(formatHash({ ...scene, outlook }))).toEqual(outlook);
+    for (const height of ['0', '201', '-3', 'x', ''])
+      expect(outlookOf(`#lat=31&lon=103&h=${height}`)).toEqual(STANDING);
   });
 
   it('忽略缺失或越界的字段', () => {

@@ -9,6 +9,7 @@ import {
   toWallClock,
 } from 'keshiki-engine/core/time/zone';
 import { totalCover, weatherAt } from 'keshiki-engine/core/weather/forecast';
+import { siteOf } from 'keshiki-engine/state/scene';
 import { useMemo, useState } from 'react';
 import { planningWindow } from '../state/meteor-plan.ts';
 import { eyeRatesOf } from '../state/meteors.ts';
@@ -32,18 +33,19 @@ export function TimeDock() {
   const rate = useScene((s) => s.rate);
   const place = useScene((s) => s.place);
   const elevationM = useScene((s) => s.terrain.elevationM);
+  const outlook = useScene((s) => s.terrain.outlook);
   const [speed, setSpeed] = useState(SPEEDS[1].rate);
 
   const timeZone = useMemo(() => timeZoneAt(place.latitude, place.longitude), [place]);
   const noon = nightStart(timeMs, timeZone);
   const night = useMemo(() => {
-    const site = { latitude: place.latitude, longitude: place.longitude, elevationM };
+    const site = siteOf({ place, terrain: { elevationM, outlook } });
     return {
       altitudes: sampleAltitudes(noon, site, SAMPLES),
       events: nightEvents(noon, site),
       moonFraction: illuminatedFraction(computeBody('Moon', noon + DAY_MS / 2, site)),
     };
-  }, [noon, place, elevationM]);
+  }, [noon, place, elevationM, outlook]);
 
   const forecast = useScene((s) => (s.layers.weather ? s.forecast.items : null));
   const clouds = useMemo(

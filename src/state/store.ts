@@ -1,6 +1,7 @@
 import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
 import { RAD } from 'keshiki-engine/core/math/vec3';
 import type { Aim, CameraSetup } from 'keshiki-engine/core/optics/camera';
+import type { Outlook } from 'keshiki-engine/core/terrain/skyline';
 import {
   apparentPosition,
   initialScene,
@@ -26,6 +27,8 @@ export type SavedScenery = 'imagery' | 'buildings' | 'snow' | 'water';
 /** 已存到本机的机位 */
 export interface SavedPlace extends Place {
   savedAtMs: number;
+  /** 眼睛离地的高度；早先保存的没有记录 */
+  eyeHeightM?: number;
   /** 当时未能载入的内容；早先保存的没有记录 */
   missing?: SavedScenery[];
 }
@@ -108,6 +111,9 @@ export const useScene = create<AppState>(() => ({
 }));
 
 export const setPlace = (place: Place) => moveTo(useScene, place);
+
+export const changeOutlook = (change: Partial<Outlook>) =>
+  useScene.setState(({ outlook }) => ({ outlook: { ...outlook, ...change } }));
 
 export const setTime = (timeMs: number) => useScene.setState({ timeMs });
 

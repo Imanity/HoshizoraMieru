@@ -286,7 +286,7 @@ select {
 
 .map {
   flex: none;
-  height: clamp(200px, 42vh, 380px);
+  height: clamp(200px, 36vh, 380px);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -889,12 +889,12 @@ select {
   border-radius: 7px;
 }
 
-.focal-length {
+.log-field {
   display: grid;
   gap: 4px;
 }
 
-.focal-length > input {
+.log-field > input {
   width: 100%;
   accent-color: var(--accent);
 }
@@ -1957,7 +1957,7 @@ select {
   }
 
   .slider input,
-  .focal-length > input {
+  .log-field > input {
     height: 30px;
   }
 

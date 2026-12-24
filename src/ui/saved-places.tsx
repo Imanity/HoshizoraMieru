@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
-import { bytesToSave, forgetSavedPlace, saveCurrentPlace, savedAs } from '../state/offline.ts';
-import { type SavedScenery, setPlace, useScene } from '../state/store.ts';
+import {
+  bytesToSave,
+  chooseSavedPlace,
+  forgetSavedPlace,
+  saveCurrentPlace,
+  savedAs,
+} from '../state/offline.ts';
+import { type SavedScenery, useScene } from '../state/store.ts';
 import { SavedItem } from './controls.tsx';
 import { formatMoment, formatPercent } from './format.ts';
 import { useOnline } from './online.ts';
@@ -29,7 +35,7 @@ export function SavedPlaces() {
             key={saved.savedAtMs}
             label={saved.name}
             active={saved === current}
-            onChoose={() => setPlace(saved)}
+            onChoose={() => chooseSavedPlace(saved)}
             onRemove={() => forgetSavedPlace(saved)}
           />
         ))}

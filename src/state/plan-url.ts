@@ -2,6 +2,8 @@ import { DAY_MS } from 'keshiki-engine/core/astro/night';
 import { RAD } from 'keshiki-engine/core/math/vec3';
 import {
   type Aim,
+  ASPECT_RATIOS,
+  type AspectRatio,
   type CameraSetup,
   FOCAL_LENGTH_RANGE_MM,
 } from 'keshiki-engine/core/optics/camera';
@@ -14,6 +16,7 @@ import { nightMsOf } from './night.ts';
 import { type AppState, type ShootingPlan, useScene } from './store.ts';
 
 const MODES: ShootingPlan['mode'][] = ['single', 'arch', 'meteors'];
+const ASPECTS = Object.keys(ASPECT_RATIOS) as AspectRatio[];
 const SCHEMES: Scheme[] = ['fixed', 'tracked', 'panorama', 'fisheye'];
 const PURPOSES = { m: 'meteors', f: 'foreground', p: 'panorama' } as const;
 const GUIDES = { g: 'ground', s: 'stars', t: 'tracker' } as const;
@@ -110,10 +113,11 @@ function parseSegments(texts: string[], nightMs: number): Segment[] | null {
 export function addPlan(parameters: URLSearchParams, state: AppState) {
   const { plan, cameraSettings, framing } = state;
   if (!framing) return;
-  const { sensor, focalLengthMm, portrait } = plan.camera;
+  const { sensor, focalLengthMm, aspect, portrait } = plan.camera;
   parameters.set('plan', plan.mode);
   parameters.set('sensor', join(sensor.widthMm, sensor.heightMm, sensor.megapixels));
   parameters.set('f', join(focalLengthMm));
+  if (aspect) parameters.set('ratio', aspect.replace(':', '_'));
   if (portrait) parameters.set('portrait', '1');
   parameters.set('exp', join(cameraSettings.aperture, cameraSettings.shutterS, cameraSettings.iso));
   if (plan.mode === 'single') parameters.set('aim', join(...inDegrees(plan.aim)));
@@ -137,6 +141,7 @@ function parseCamera(parameters: URLSearchParams): Partial<CameraSetup> {
       ? { sensor: { widthMm: sensor[0], heightMm: sensor[1], megapixels: sensor[2] } }
       : {}),
     ...(focalLength ? { focalLengthMm: focalLength[0] } : {}),
+    aspect: ASPECTS.find((aspect) => aspect.replace(':', '_') === parameters.get('ratio')),
     portrait: parameters.get('portrait') === '1',
   };
 }

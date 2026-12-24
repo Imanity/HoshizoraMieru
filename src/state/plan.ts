@@ -82,6 +82,9 @@ export function changeAim(change: Partial<Aim>) {
   if (!reaimCurrent(aim)) changePlan({ aim });
 }
 
+/** 换用另一套相机；没有指定宽高比的，用整个画幅 */
+export const chooseCamera = (camera: CameraSetup) => changeCamera({ aspect: undefined, ...camera });
+
 /** 显示画框。单张的画框靠近画面边缘或在画面外时，移到中央，以免被面板挡住。 */
 export function showFraming() {
   const { framing, pointing, plan } = useScene.getState();

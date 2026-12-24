@@ -35,6 +35,9 @@ export function formatDates(fromMs: number, toMs: number) {
 export const formatElevation = (elevationM: number) =>
   `${(Math.round(elevationM / 50) * 50).toLocaleString('zh-CN')} m`;
 
+/** 眼睛离地的高度 */
+export const formatEyeHeight = (eyeHeightM: number) => `离地 ${eyeHeightM} m`;
+
 /** 潮位，相对平均海面，例如 +1.2 m */
 export const formatHeight = (heightM: number) =>
   `${heightM < 0 ? '−' : '+'}${Math.abs(heightM).toFixed(1)} m`;
@@ -110,8 +113,8 @@ export const FORMATS: (Sensor & { label: string })[] = [
 export const formatOf = ({ widthMm, heightMm }: Sensor) =>
   FORMATS.find((format) => format.widthMm === widthMm && format.heightMm === heightMm);
 
-/** 例如 全画幅 24mm 横 */
-export function formatCamera({ sensor, focalLengthMm, portrait, fisheye }: CameraSetup) {
+/** 例如 全画幅 24mm 横，或 全画幅 16:9 24mm 横 */
+export function formatCamera({ sensor, focalLengthMm, aspect, portrait, fisheye }: CameraSetup) {
   const format = formatOf(sensor)?.label ?? `${sensor.widthMm}×${sensor.heightMm}`;
-  return `${format} ${Math.round(focalLengthMm)}mm ${fisheye ? '鱼眼 ' : ''}${portrait ? '竖' : '横'}`;
+  return `${format} ${aspect ? `${aspect} ` : ''}${Math.round(focalLengthMm)}mm ${fisheye ? '鱼眼 ' : ''}${portrait ? '竖' : '横'}`;
 }

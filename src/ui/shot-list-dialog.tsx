@@ -11,13 +11,14 @@ function listOf(state: AppState) {
   const night = meteorNightOf(state);
   const estimate = planEstimate(state);
   if (!night || !estimate) return null;
-  const { place, plan, cameraSettings } = state;
+  const { place, terrain, plan, cameraSettings } = state;
   const segments = segmentsOf(state);
   const base = segments.find(({ purpose }) => purpose === 'panorama');
   return buildShotList({
     place,
     timeZone: timeZoneAt(place.latitude, place.longitude),
     night,
+    eyeHeightM: terrain.outlook.eyeHeightM,
     scheme: plan.scheme,
     camera: cameraOf(plan),
     settings: cameraSettings,

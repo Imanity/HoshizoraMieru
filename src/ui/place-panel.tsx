@@ -1,8 +1,10 @@
 import { RAD } from 'keshiki-engine/core/math/vec3';
+import { EYE_HEIGHT_RANGE_M, STANDING } from 'keshiki-engine/core/terrain/skyline';
 import { type FormEvent, lazy, Suspense, useState } from 'react';
 import { type FoundPlace, searchPlaces } from '../data/geocoding.ts';
-import { setPlace, useScene } from '../state/store.ts';
-import { formatCoordinates, parseCoordinates } from './format.ts';
+import { changeOutlook, setPlace, useScene } from '../state/store.ts';
+import { LogField } from './controls.tsx';
+import { formatCoordinates, formatEyeHeight, parseCoordinates } from './format.ts';
 import { Icon } from './icons.tsx';
 import { SavedPlaces } from './saved-places.tsx';
 import { SnowReport } from './snow-report.tsx';
@@ -16,6 +18,7 @@ const choose = (name: string, latitudeDeg: number, longitudeDeg: number) =>
 export function PlacePanel() {
   const [open, setOpen] = useState(false);
   const place = useScene((s) => s.place);
+  const eyeHeightM = useScene((s) => s.outlook.eyeHeightM);
   return (
     <div className="place">
       <button
@@ -30,6 +33,7 @@ export function PlacePanel() {
           <strong>{place.name}</strong>
           <small>
             {formatCoordinates(place.latitude, place.longitude)} · <Elevation />
+            {eyeHeightM !== STANDING.eyeHeightM && ` · ${formatEyeHeight(eyeHeightM)}`}
           </small>
         </span>
       </button>
@@ -40,6 +44,7 @@ export function PlacePanel() {
           <Suspense fallback={<div className="map map-loading">载入地图…</div>}>
             <PlaceMap />
           </Suspense>
+          <EyeHeight value={eyeHeightM} />
           <GroundNote />
           <SnowNote />
           <button
@@ -61,6 +66,22 @@ function Elevation() {
   if (status === 'loading') return '载入地形…';
   if (status === 'unavailable') return '无地形数据，按平地显示';
   return `海拔 ${Math.round(elevationM).toLocaleString('zh-CN')} m`;
+}
+
+/** 站在地上、架在矮处，或在楼顶、观景台上 */
+function EyeHeight({ value }: { value: number }) {
+  const [lowest, highest] = EYE_HEIGHT_RANGE_M;
+  return (
+    <LogField
+      label="离地高度"
+      unit="m"
+      min={lowest}
+      max={highest}
+      value={value}
+      round={(metres) => (metres < 10 ? Math.round(metres * 10) / 10 : Math.round(metres))}
+      onChange={(eyeHeightM) => changeOutlook({ eyeHeightM })}
+    />
+  );
 }
 
 /** 哪些是推测与示意，必须让用户知道。 */
