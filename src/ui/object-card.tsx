@@ -1,6 +1,7 @@
-import { constellationAt } from '../core/astro/constellations.ts';
-import type { SkyObject } from '../core/astro/sky-object.ts';
-import { flyToObject, townscapeOf, useScene } from '../state/scene.ts';
+import { constellationAt } from 'keshiki-engine/core/astro/constellations';
+import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import { townscapeOf } from 'keshiki-engine/state/scene';
+import { flyToObject, useScene } from '../state/store.ts';
 import { formatAzimuth, formatDegrees, formatMagnitude } from './format.ts';
 import { Icon } from './icons.tsx';
 import { PassageChart } from './passage.tsx';

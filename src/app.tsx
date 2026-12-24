@@ -1,17 +1,12 @@
+import { SkyEngine } from 'keshiki-engine/engine';
+import { runScene } from 'keshiki-engine/state/run-scene';
 import { useEffect, useRef, useState } from 'react';
-import { SkyEngine } from './engine/sky-engine.ts';
-import { runBuildings } from './state/buildings.ts';
 import { runClock } from './state/clock.ts';
-import { runLightPollution } from './state/light-pollution.ts';
 import { runOffline } from './state/offline.ts';
 import { restoreCameras, saveCameras } from './state/plan-storage.ts';
-import { runPreload } from './state/preload.ts';
-import { runSkyObjects } from './state/sky-objects.ts';
-import { runSnow } from './state/snow.ts';
-import { runTerrain } from './state/terrain.ts';
+import { plannerHost } from './state/planner-host.ts';
+import { useScene } from './state/store.ts';
 import { syncUrl } from './state/url.ts';
-import { runWater } from './state/water.ts';
-import { runWeather } from './state/weather.ts';
 import { Hud } from './ui/hud.tsx';
 import { runShortcuts } from './ui/shortcuts.ts';
 import { Unsupported } from './ui/unsupported.tsx';
@@ -32,7 +27,7 @@ function useSkyEngine() {
   useEffect(() => {
     if (!sky.current) return;
     try {
-      const engine = new SkyEngine(sky.current, () => whenVisible(retry));
+      const engine = new SkyEngine(sky.current, useScene, plannerHost, () => whenVisible(retry));
       setSupported(true);
       return () => engine.dispose();
     } catch (error) {
@@ -53,14 +48,7 @@ export function App() {
       syncUrl(),
       saveCameras(),
       runClock(),
-      runTerrain(),
-      runBuildings(),
-      runSnow(),
-      runWater(),
-      runLightPollution(),
-      runWeather(),
-      runPreload(),
-      runSkyObjects(),
+      runScene(useScene),
       runShortcuts(),
       runOffline(),
     ];

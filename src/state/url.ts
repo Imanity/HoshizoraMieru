@@ -1,8 +1,9 @@
-import { nextDarkTime } from '../core/astro/night.ts';
-import { RAD } from '../core/math/vec3.ts';
+import { nextDarkTime } from 'keshiki-engine/core/astro/night';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { type Place, siteOf } from 'keshiki-engine/state/scene';
 import { addPlan, applyPlan } from './plan-url.ts';
-import { type Place, type SceneState, setPlace, siteOf, useScene } from './scene.ts';
 import { recall, remember } from './storage.ts';
+import { type AppState, setPlace, useScene } from './store.ts';
 
 /** 连续操作结束后再写入，浏览器会限制过于频繁的历史记录更新 */
 const WRITE_DELAY_MS = 400;
@@ -12,7 +13,7 @@ const PLAN_EXPIRES_MS = 12 * 3_600_000;
 
 const degrees = (radians: number, digits: number) => (radians / RAD).toFixed(digits);
 
-type Shareable = Pick<SceneState, 'place' | 'timeMs' | 'rate' | 'pointing'>;
+type Shareable = Pick<AppState, 'place' | 'timeMs' | 'rate' | 'pointing'>;
 /** 写入网址的部分 */
 const WRITTEN = [
   'place',
@@ -22,13 +23,13 @@ const WRITTEN = [
   'framing',
   'plan',
   'cameraSettings',
-] as const satisfies (keyof SceneState)[];
+] as const satisfies (keyof AppState)[];
 
 /**
  * 场景 → 网址片段。片段不会发送给服务器，机位只留在用户手中。
  * 实时模式不写时间；但拍摄计划离不开日期，显示画框时总是写入。
  */
-export function formatHash(state: SceneState) {
+export function formatHash(state: AppState) {
   const { place, timeMs, rate, pointing, framing } = state;
   const parameters = new URLSearchParams({
     lat: degrees(place.latitude, 5),

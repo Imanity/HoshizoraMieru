@@ -185,39 +185,18 @@ importers:
 
   .:
     dependencies:
-      '@mapbox/vector-tile':
-        specifier: 3.0.0
-        version: 3.0.0
-      '@photostructure/tz-lookup':
-        specifier: 11.8.0
-        version: 11.8.0
-      astronomy-engine:
-        specifier: 2.1.19
-        version: 2.1.19
-      earcut:
-        specifier: 3.2.5
-        version: 3.2.5
-      healpix-ts:
-        specifier: 1.1.0
-        version: 1.1.0
+      keshiki-engine:
+        specifier: https://github.com/Imanity/KeshikiEngine/releases/download/v0.1.0/keshiki-engine-0.1.0.tgz
+        version: https://github.com/Imanity/KeshikiEngine/releases/download/v0.1.0/keshiki-engine-0.1.0.tgz(vite@8.4.5(@types/node@26.6.12))
       maplibre-gl:
         specifier: 6.23.0
         version: 6.23.0(@types/react@19.3.4)(react@19.3.1)
-      pbf:
-        specifier: 5.2.1
-        version: 5.2.1
-      pmtiles:
-        specifier: 4.5.0
-        version: 4.5.0
       react:
         specifier: 19.3.1
         version: 19.3.1
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
-      three:
-        specifier: 0.188.0
-        version: 0.188.0
       zustand:
         specifier: 5.1.0
         version: 5.1.0(@types/react@19.3.4)(react@19.3.1)
@@ -234,21 +213,9 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
-      '@types/three':
-        specifier: 0.187.0
-        version: 0.187.0
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.5(@types/node@26.6.12))
-      '@vitest/browser-playwright':
-        specifier: 5.1.2
-        version: 5.1.2(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12))(vitest@5.1.2)
-      jpeg-js:
-        specifier: 0.4.4
-        version: 0.4.4
-      playwright:
-        specifier: 1.66.1
-        version: 1.66.1
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -332,9 +299,6 @@ packages:
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
-
-  '@dimforge/rapier3d-compat@0.12.0':
-    resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -488,9 +452,6 @@ packages:
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
-  '@tweenjs/tween.js@23.1.3':
-    resolution: {integrity: sha512-vJmvvwFxYuGnF2axRtPYocag6Clbb5YS7kLL+SO/TeVFzHqDIWrNKYtcsPMibjDx9O+bu+psAy9NKfWklassUA==}
-
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
@@ -513,15 +474,6 @@ packages:
 
   '@types/react@19.3.4':
     resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
-
-  '@types/stats.js@0.17.4':
-    resolution: {integrity: sha512-jIBvWWShCvlBqBNIZt0KAshWpvSjhkwkEu4ZUcASoAvhmrgAUI2t1dXrjSL4xXVLB4FznPrIsX3nKXFl/Dt4vA==}
-
-  '@types/three@0.187.0':
-    resolution: {integrity: sha512-v+vKNarUtk4n2QRZ4+CN5ygMM0ARUjXjIQl0R/unMUfmStFeVqGbgqarbrpoGTXRZoulSH16ePrVJVxPJEbMUA==}
-
-  '@types/webxr@0.5.24':
-    resolution: {integrity: sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -765,14 +717,18 @@ packages:
     resolution: {integrity: sha512-BjxbiNh5pFOnDAV8sUEaBg9fUkt/X7rmZnBIU4QfspyJUt7ME9MKxVIA72w2cc8fC5Ze8LCAAvTRx+ejTjLV+w==}
     engines: {node: '>=16.0.0'}
 
-  jpeg-js@0.4.4:
-    resolution: {integrity: sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg==}
-
   json-stringify-pretty-compact@4.0.0:
     resolution: {integrity: sha512-3CNZ2DnrpByG9Nqj6Xo8vqbjT4F6N+tb4Gb28ESAZjYZ5yqvmc56J+/kuIwkaAMOyblTQhUW7PxMkUb8Q36N3Q==}
 
   kdbush@4.1.0:
     resolution: {integrity: sha512-e9vurzrXJQrFX6ckpHP3bvj5l+9CnYzkxDNnNQ1h2QTqdWsUAJgXiKdGNcOa1EY85dU8KbQ+z/FdQdB7P+9yfQ==}
+
+  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.1.0/keshiki-engine-0.1.0.tgz:
+    resolution: {integrity: sha512-LGOFjEK0FLS60myY+LO5tCBLYkuf8x17TVd2QnSQMIzcwKWs9ZEhbPq1iWwgSwGMZ1sPNlZtN5rPeud7CwxJig==, tarball: https://github.com/Imanity/KeshikiEngine/releases/download/v0.1.0/keshiki-engine-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=24'}
+    peerDependencies:
+      vite: ^8.0.0
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -854,9 +810,6 @@ packages:
   maplibre-gl@6.23.0:
     resolution: {integrity: sha512-/kOeMwJjW2AcxMjN6N2ygvE2XtsesllucSF+SdWKwX6s4eqVKYWCvin4auSTckbzcUuJ4EqJjv/194duoxFtLw==}
     engines: {node: '>=16.14.0', npm: '>=8.1.0'}
-
-  meshoptimizer@1.1.1:
-    resolution: {integrity: sha512-oRFNWJRDA/WTrVj7NWvqa5HqE1t9MYDj2VaWirQCzCCrAd2GHrqR/sQezCxiWATPNlKTcRaPRHPJwIRoPBAp5g==}
 
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
@@ -1157,9 +1110,8 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.11':
     optional: true
 
-  '@blazediff/core@1.10.0': {}
-
-  '@dimforge/rapier3d-compat@0.12.0': {}
+  '@blazediff/core@1.10.0':
+    optional: true
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
@@ -1212,7 +1164,8 @@ snapshots:
 
   '@photostructure/tz-lookup@11.8.0': {}
 
-  '@polka/url@1.0.0-next.29': {}
+  '@polka/url@1.0.0-next.29':
+    optional: true
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     optional: true
@@ -1266,8 +1219,6 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.2': {}
 
-  '@tweenjs/tween.js@23.1.3': {}
-
   '@types/chai@5.2.3':
     dependencies:
       '@types/deep-eql': 4.0.2
@@ -1290,19 +1241,6 @@ snapshots:
   '@types/react@19.3.4':
     dependencies:
       csstype: 3.2.4
-
-  '@types/stats.js@0.17.4': {}
-
-  '@types/three@0.187.0':
-    dependencies:
-      '@dimforge/rapier3d-compat': 0.12.0
-      '@tweenjs/tween.js': 23.1.3
-      '@types/stats.js': 0.17.4
-      '@types/webxr': 0.5.24
-      fflate: 0.8.4
-      meshoptimizer: 1.1.1
-
-  '@types/webxr@0.5.24': {}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
@@ -1384,6 +1322,7 @@ snapshots:
       - msw
       - utf-8-validate
       - vite
+    optional: true
 
   '@vitest/browser@5.1.2(vite@8.4.5(@types/node@26.6.12))(vitest@5.1.2)':
     dependencies:
@@ -1402,6 +1341,7 @@ snapshots:
       - msw
       - utf-8-validate
       - vite
+    optional: true
 
   '@vitest/mocker@5.1.2(vite@8.4.5(@types/node@26.6.12))':
     dependencies:
@@ -1415,6 +1355,7 @@ snapshots:
   '@vitest/pretty-format@5.1.2':
     dependencies:
       tinyrainbow: 3.2.1
+    optional: true
 
   '@vitest/spy@5.1.2': {}
 
@@ -1427,12 +1368,14 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.1
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.5(@types/node@26.6.12))
+    optional: true
 
   '@vitest/utils@5.1.2':
     dependencies:
       '@vitest/pretty-format': 5.1.2
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.1
+    optional: true
 
   assertion-error@2.0.1: {}
 
@@ -1444,7 +1387,8 @@ snapshots:
 
   chai@6.3.0: {}
 
-  convert-source-map@2.0.0: {}
+  convert-source-map@2.0.0:
+    optional: true
 
   csstype@3.2.4: {}
 
@@ -1466,7 +1410,8 @@ snapshots:
 
   fflate@0.8.4: {}
 
-  flatted@3.6.1: {}
+  flatted@3.6.1:
+    optional: true
 
   fsevents@2.3.3:
     optional: true
@@ -1475,11 +1420,21 @@ snapshots:
 
   healpix-ts@1.1.0: {}
 
-  jpeg-js@0.4.4: {}
-
   json-stringify-pretty-compact@4.0.0: {}
 
   kdbush@4.1.0: {}
+
+  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.1.0/keshiki-engine-0.1.0.tgz(vite@8.4.5(@types/node@26.6.12)):
+    dependencies:
+      '@mapbox/vector-tile': 3.0.0
+      '@photostructure/tz-lookup': 11.8.0
+      astronomy-engine: 2.1.19
+      earcut: 3.2.5
+      healpix-ts: 1.1.0
+      pbf: 5.2.1
+      pmtiles: 4.5.0
+      three: 0.188.0
+      vite: 8.4.5(@types/node@26.6.12)
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -1560,11 +1515,10 @@ snapshots:
       - react
       - use-sync-external-store
 
-  meshoptimizer@1.1.1: {}
-
   minimist@1.2.8: {}
 
-  mrmime@2.0.1: {}
+  mrmime@2.0.1:
+    optional: true
 
   murmurhash-js@1.0.0: {}
 
@@ -1575,7 +1529,8 @@ snapshots:
 
   obug@3.0.0: {}
 
-  pathe@2.0.3: {}
+  pathe@2.0.3:
+    optional: true
 
   pbf@5.2.1:
     dependencies:
@@ -1585,17 +1540,20 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  playwright-core@1.66.1: {}
+  playwright-core@1.66.1:
+    optional: true
 
   playwright@1.66.1:
     dependencies:
       playwright-core: 1.66.1
+    optional: true
 
   pmtiles@4.5.0:
     dependencies:
       fflate: 0.8.4
 
-  pngjs@7.0.0: {}
+  pngjs@7.0.0:
+    optional: true
 
   postcss@8.5.35:
     dependencies:
@@ -1647,6 +1605,7 @@ snapshots:
       '@polka/url': 1.0.0-next.29
       mrmime: 2.0.1
       totalist: 3.0.1
+    optional: true
 
   source-map-js@1.3.0: {}
 
@@ -1665,9 +1624,11 @@ snapshots:
 
   tinyqueue@3.0.0: {}
 
-  tinyrainbow@3.2.1: {}
+  tinyrainbow@3.2.1:
+    optional: true
 
-  totalist@3.0.1: {}
+  totalist@3.0.1:
+    optional: true
 
   typescript@7.1.2:
     optionalDependencies:
@@ -1732,7 +1693,8 @@ snapshots:
 
   why-is-node-running@3.2.1: {}
 
-  ws@8.23.4: {}
+  ws@8.23.4:
+    optional: true
 
   zustand@5.1.0(@types/react@19.3.4)(react@19.3.1):
     optionalDependencies:

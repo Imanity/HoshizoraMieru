@@ -1,6 +1,6 @@
-import type { CameraSetup } from '../core/optics/camera.ts';
-import { useScene } from './scene.ts';
+import type { CameraSetup } from 'keshiki-engine/core/optics/camera';
 import { isRecord, recall, remember } from './storage.ts';
+import { useScene } from './store.ts';
 
 const KEY = 'cameras';
 

@@ -1,5 +1,6 @@
-import type { CameraBody } from '../core/photometry/h-alpha.ts';
-import { useScene, type Viewing } from '../state/scene.ts';
+import type { CameraBody } from 'keshiki-engine/core/photometry/h-alpha';
+import type { Viewing } from 'keshiki-engine/state/scene';
+import { useScene } from '../state/store.ts';
 import { ApertureChoice, changeSettings, ShutterChoice } from './camera-settings.tsx';
 import { Choice, Segmented, Slider } from './controls.tsx';
 

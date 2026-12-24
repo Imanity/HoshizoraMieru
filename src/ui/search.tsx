@@ -1,8 +1,9 @@
+import { createSearch } from 'keshiki-engine/core/astro/catalog';
+import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import { hasModifier, isEditing } from 'keshiki-engine/state/keyboard';
+import { townscapeOf } from 'keshiki-engine/state/scene';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { createSearch } from '../core/astro/catalog.ts';
-import type { SkyObject } from '../core/astro/sky-object.ts';
-import { hasModifier, isEditing } from '../state/keyboard.ts';
-import { flyToObject, townscapeOf, useScene } from '../state/scene.ts';
+import { flyToObject, useScene } from '../state/store.ts';
 import { formatDegrees, formatMagnitude } from './format.ts';
 import { Icon } from './icons.tsx';
 import { BUILT_IN, FAVORITES, visibilityOf } from './targets.ts';

@@ -1,4 +1,4 @@
-import type { Span } from '../astro/passage.ts';
+import type { Span } from 'keshiki-engine/core/astro/passage';
 
 /** 连拍时相邻两张的间隔，秒 */
 const GAP_S = 1;

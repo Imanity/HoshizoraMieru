@@ -1,12 +1,13 @@
-import { memoizeLast } from '../core/memoize.ts';
-import { sampleNight } from '../core/meteors/night.ts';
-import type { Skyglow } from '../core/photometry/light-pollution.ts';
-import { skyStateAt } from '../core/photometry/sky-state.ts';
+import { memoizeLast } from 'keshiki-engine/core/memoize';
+import { sampleNight } from 'keshiki-engine/core/meteors/night';
+import type { Skyglow } from 'keshiki-engine/core/photometry/light-pollution';
+import { skyStateAt } from 'keshiki-engine/core/photometry/sky-state';
+import { nightStart, timeZoneAt } from 'keshiki-engine/core/time/zone';
+import { type Forecast, weatherAt } from 'keshiki-engine/core/weather/forecast';
+import { skyglowOf } from 'keshiki-engine/state/light-pollution';
+import { type Moment, type Place, siteOf, type TerrainState } from 'keshiki-engine/state/scene';
 import { meteorNight } from '../core/planner/meteor-night.ts';
-import { nightStart, timeZoneAt } from '../core/time/zone.ts';
-import { type Forecast, weatherAt } from '../core/weather/forecast.ts';
-import { skyglowOf } from './light-pollution.ts';
-import { type Moment, type Place, type SceneState, siteOf, type TerrainState } from './scene.ts';
+import type { AppState } from './store.ts';
 
 /** 某时刻所属的一夜，以当地正午表示 */
 export const startOfNight = memoizeLast((timeMs: number, place: Place) =>
@@ -32,7 +33,7 @@ export function observe(
 const observeTonight = memoizeLast(observe);
 
 /** 今晚各时刻的观测条件 */
-export const tonight = (state: SceneState) =>
+export const tonight = (state: AppState) =>
   observeTonight(
     nightMsOf(state),
     state.place,
@@ -47,5 +48,5 @@ const summarize = memoizeLast(
 );
 
 /** 今晚拍摄流星雨的条件；没有流星雨，或整夜不黑时为 null */
-export const meteorNightOf = (state: SceneState) =>
+export const meteorNightOf = (state: AppState) =>
   summarize(tonight(state), nightMsOf(state), state.place, state.terrain);

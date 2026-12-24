@@ -1,6 +1,6 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import type { Skyline } from 'keshiki-engine/core/terrain/skyline';
 import { describe, expect, it } from 'vitest';
-import { RAD } from '../math/vec3.ts';
-import type { Skyline } from '../terrain/skyline.ts';
 import { findArchNight, nextArchNight } from './arch-night.ts';
 
 /** 四面等高的山脊 */

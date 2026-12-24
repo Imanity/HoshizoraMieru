@@ -1,14 +1,17 @@
-import { DAY_MS } from '../core/astro/night.ts';
-import { RAD } from '../core/math/vec3.ts';
-import type { Aim, CameraSetup } from '../core/optics/camera.ts';
-import type { CameraSettings } from '../core/photometry/exposure.ts';
+import { DAY_MS } from 'keshiki-engine/core/astro/night';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import {
+  type Aim,
+  type CameraSetup,
+  FOCAL_LENGTH_RANGE_MM,
+} from 'keshiki-engine/core/optics/camera';
+import type { CameraSettings } from 'keshiki-engine/core/photometry/exposure';
 import type { ArchOptions } from '../core/planner/arch.ts';
 import type { Scheme } from '../core/planner/meteor-plan.ts';
 import { type Framing, MOST_FRAMINGS, type Segment } from '../core/planner/segments.ts';
 import { isEdited } from './meteor-plan.ts';
 import { nightMsOf } from './night.ts';
-import { FOCAL_LENGTH_RANGE_MM } from './plan.ts';
-import { type SceneState, type ShootingPlan, useScene } from './scene.ts';
+import { type AppState, type ShootingPlan, useScene } from './store.ts';
 
 const MODES: ShootingPlan['mode'][] = ['single', 'arch', 'meteors'];
 const SCHEMES: Scheme[] = ['fixed', 'tracked', 'panorama', 'fisheye'];
@@ -104,7 +107,7 @@ function parseSegments(texts: string[], nightMs: number): Segment[] | null {
 }
 
 /** 把正在显示的拍摄计划写入网址参数。自动生成的各段不写入，打开时重新生成。 */
-export function addPlan(parameters: URLSearchParams, state: SceneState) {
+export function addPlan(parameters: URLSearchParams, state: AppState) {
   const { plan, cameraSettings, framing } = state;
   if (!framing) return;
   const { sensor, focalLengthMm, portrait } = plan.camera;

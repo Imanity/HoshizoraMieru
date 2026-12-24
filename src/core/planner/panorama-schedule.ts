@@ -1,10 +1,10 @@
-import { celestialToHorizontal } from '../astro/ephemeris.ts';
-import type { Site } from '../astro/horizontal.ts';
-import type { Span } from '../astro/passage.ts';
-import { RAD } from '../math/vec3.ts';
-import { cameraRate, countDuring, type Rate, skyCells } from '../meteors/rates.ts';
-import { type Aim, type CameraSetup, cameraView } from '../optics/camera.ts';
-import type { Skyline } from '../terrain/skyline.ts';
+import { celestialToHorizontal } from 'keshiki-engine/core/astro/ephemeris';
+import type { Site } from 'keshiki-engine/core/astro/horizontal';
+import type { Span } from 'keshiki-engine/core/astro/passage';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { cameraRate, countDuring, type Rate, skyCells } from 'keshiki-engine/core/meteors/rates';
+import { type Aim, type CameraSetup, cameraView } from 'keshiki-engine/core/optics/camera';
+import type { Skyline } from 'keshiki-engine/core/terrain/skyline';
 import {
   type ArchOptions,
   captureCost,

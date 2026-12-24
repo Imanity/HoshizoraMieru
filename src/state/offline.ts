@@ -1,31 +1,31 @@
-import { withAncestors } from '../core/terrain/imagery-tiles.ts';
-import { loadBuildings } from '../data/buildings.ts';
-import { loadImagery } from '../data/ground-imagery.ts';
-import { MODEL_BUDGET_BYTES } from '../data/model-download.ts';
+import { withAncestors } from 'keshiki-engine/core/terrain/imagery-tiles';
+import { loadBuildings } from 'keshiki-engine/data/buildings';
+import { loadImagery } from 'keshiki-engine/data/ground-imagery';
+import { MODEL_BUDGET_BYTES } from 'keshiki-engine/data/model-download';
+import {
+  forgetPlace,
+  forgetUnfinished,
+  KEPT_MARGIN_M,
+  keepPlace,
+} from 'keshiki-engine/data/place-cache';
+import { retry } from 'keshiki-engine/data/retry';
+import { loadSnow } from 'keshiki-engine/data/snow';
+import { loadTerrain } from 'keshiki-engine/data/terrain';
+import { loadTide } from 'keshiki-engine/data/tide';
+import { loadWater } from 'keshiki-engine/data/water';
+import { loadForecast } from 'keshiki-engine/data/weather';
+import { wantsModels } from 'keshiki-engine/state/buildings';
+import type { Place } from 'keshiki-engine/state/scene';
+import { isSnowSettled } from 'keshiki-engine/state/snow';
+import { nearbySea } from 'keshiki-engine/state/water';
 import {
   canWorkOffline,
   keepAppFiles,
   missingBytes,
   registerServiceWorker,
 } from '../data/offline.ts';
-import { forgetPlace, forgetUnfinished, KEPT_MARGIN_M, keepPlace } from '../data/place-cache.ts';
-import { retry } from '../data/retry.ts';
-import { loadSnow } from '../data/snow.ts';
-import { loadTerrain } from '../data/terrain.ts';
-import { loadTide } from '../data/tide.ts';
-import { loadWater } from '../data/water.ts';
-import { loadForecast } from '../data/weather.ts';
-import { wantsModels } from './buildings.ts';
-import {
-  type OfflineState,
-  type Place,
-  type SavedPlace,
-  type SavedScenery,
-  useScene,
-} from './scene.ts';
-import { isSnowSettled } from './snow.ts';
 import { isRecord, recall, remember } from './storage.ts';
-import { nearbySea } from './water.ts';
+import { type OfflineState, type SavedPlace, type SavedScenery, useScene } from './store.ts';
 
 const KEY = 'hoshizora:places';
 /** 一个机位的地形、山峰与天气；实测平原 4–8 MB，山区 12–14 MB，按山区计 */

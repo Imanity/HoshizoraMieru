@@ -36,14 +36,4 @@ pnpm dev
 
 ## 许可证
 
-代码采用 [MIT](LICENSE) 许可证。**数据不在其内**，各依原许可证，其中 DSS 影像仅限非商业使用：
-
-- `public/data/stars.bin` 与 `stars/` 由 [HYG](https://codeberg.org/astronexus/hyg) 与 [AT-HYG](https://codeberg.org/astronexus/athyg) 生成，沿用 CC BY-SA 4.0。
-- `public/data/catalog.json` 由 HYG、[OpenNGC](https://github.com/mattiaverga/OpenNGC) 与 [Stellarium](https://github.com/Stellarium/stellarium) 的中国星官数据生成，沿用 CC BY-SA 4.0。
-- `public/data/constellations.json` 由 Stellarium 的 modern 星座连线生成，沿用 CC BY-SA 4.0。
-- `public/data/dss-plate.jpg`、`dss-resolved.jpg`、`nebulae.jpg` 由 DSS 影像生成，沿用 CC BY-NC-SA 4.0。
-- `public/data/h-alpha.jpg` 由 [NSNS DR0.2](https://www.simg.de/nebulae3/dr0_2)（CC BY-NC-SA 4.0）与 [Finkbeiner 2003](https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/) 的 Hα 图生成，经 CDS 的 HiPS（后者为 ODbL-1.0）取得，仅限非商业使用，使用时须署名两者。
-- `public/data/showpieces/` 由 SDSS DR9 生成，经 CDS 的 HiPS（ODbL-1.0）取得，使用时须署名 SDSS。
-- `public/data/milky-way.jpg`、`moon-albedo.jpg`、`moon-slope.jpg` 由 NASA/GSFC Scientific Visualization Studio 的素材生成，使用时须署名。
-- `public/data/light-pollution/` 由 Falchi 等 2016 的 [New World Atlas](https://doi.org/10.5880/GFZ.1.4.2016.001) 生成，沿用 CC BY-NC 4.0，使用时须同时引用数据集与[论文](https://doi.org/10.1126/sciadv.1600377)。
-- 运行时访问的影像、地形、地表影像、建筑、积雪、潮汐、地图、天气、卫星云图与地名服务见 [数据源](docs/evaluation.md#数据源)，署名见应用底部的「数据来源与署名」。
+代码采用 [MIT](LICENSE) 许可证。画面由 [KeshikiEngine](https://github.com/Imanity/KeshikiEngine) 渲染，其中的**数据不在 MIT 之内**，各依原许可证，部分仅限非商业使用，见它的 [许可证说明](https://github.com/Imanity/KeshikiEngine#许可证)。地图、卫星云图与地名服务见 [数据源](docs/evaluation.md#数据源)，全部署名见应用底部的「数据来源与署名」。

@@ -1,18 +1,18 @@
-import { useMemo, useState } from 'react';
-import { computeBody, illuminatedFraction } from '../core/astro/ephemeris.ts';
-import { DAY_MS, nightEvents, sampleAltitudes } from '../core/astro/night.ts';
-import type { Rate } from '../core/meteors/rates.ts';
+import { computeBody, illuminatedFraction } from 'keshiki-engine/core/astro/ephemeris';
+import { DAY_MS, nightEvents, sampleAltitudes } from 'keshiki-engine/core/astro/night';
+import type { Rate } from 'keshiki-engine/core/meteors/rates';
 import {
   formatOffset,
   fromWallClock,
   nightStart,
   timeZoneAt,
   toWallClock,
-} from '../core/time/zone.ts';
-import { totalCover, weatherAt } from '../core/weather/forecast.ts';
+} from 'keshiki-engine/core/time/zone';
+import { totalCover, weatherAt } from 'keshiki-engine/core/weather/forecast';
+import { useMemo, useState } from 'react';
 import { planningWindow } from '../state/meteor-plan.ts';
 import { eyeRatesOf } from '../state/meteors.ts';
-import { setTime, useScene } from '../state/scene.ts';
+import { setTime, useScene } from '../state/store.ts';
 import { Icon } from './icons.tsx';
 import { PlanTrack } from './plan-track.tsx';
 import { Timeline } from './timeline.tsx';

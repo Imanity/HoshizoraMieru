@@ -1,8 +1,8 @@
+import { peakTime, SHOWERS } from 'keshiki-engine/core/meteors/showers';
+import { timeZoneAt, toWallClock } from 'keshiki-engine/core/time/zone';
 import { useMemo } from 'react';
-import { peakTime, SHOWERS } from '../core/meteors/showers.ts';
-import { timeZoneAt, toWallClock } from '../core/time/zone.ts';
 import { flyToShower } from '../state/meteors.ts';
-import { useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 
 const DAY_MS = 86_400_000;
 

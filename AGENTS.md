@@ -11,7 +11,7 @@
 ## 开始工作前
 
 1. 读 [docs/roadmap.md](docs/roadmap.md)，确认当前里程碑和验收标准。
-2. 按任务读对应文档：渲染读 [rendering.md](docs/rendering.md)，规划功能读 [shooting-planner.md](docs/shooting-planner.md)，模块边界读 [architecture.md](docs/architecture.md)。
+2. 按任务读对应文档：渲染读 [KeshikiEngine 的文档](https://github.com/Imanity/KeshikiEngine/tree/main/docs)，规划功能读 [shooting-planner.md](docs/shooting-planner.md)，模块边界读 [architecture.md](docs/architecture.md)。
 3. 不要重新讨论 [decisions.md](docs/decisions.md) 中已定的事项；确有新证据时，先告诉用户再改。
 
 ## 完成工作后
@@ -23,11 +23,10 @@
 
 ## 架构约束
 
-- `src/core` 只放纯函数，不依赖 DOM、three.js 和网络。
-- `src/engine` 与 `src/ui` 互不引用，通过 `src/state` 通信。
-- 外部服务只能经由 `src/data` 访问，并处理超时、缓存和降级。
-- 所有图层使用同一套投影函数，不另写投影。
-- 天体图层输出物理亮度，不在图层内做色调映射或「调到好看为止」的魔法系数；确需经验系数时集中定义并写明依据。
+- 画面由渲染库 [KeshikiEngine](https://github.com/Imanity/KeshikiEngine)（与本仓库并列的 `../KeshikiEngine`）负责。渲染、天文与数据载入的改动在那边进行，这里只做界面、规划、离线与保存。
+- `src/core/planner` 只放纯函数，不依赖 DOM、three.js 和网络。
+- `src/ui` 不引用引擎，通过 `src/state` 通信。
+- 外部服务只能经由 `src/data` 或渲染库访问，并处理超时、缓存和降级。
 
 ## 约定
 
@@ -51,41 +50,23 @@
 
 ## 数据与许可证
 
-- 项目按**非商业**用途设计，部分数据禁止商用，详见 [docs/evaluation.md](docs/evaluation.md#数据源)。
+- 项目按**非商业**用途设计，部分数据禁止商用，详见 [KeshikiEngine 的数据源](https://github.com/Imanity/KeshikiEngine/blob/main/docs/data-sources.md)。
 - 新增数据源时在 `docs/evaluation.md` 记录许可证，并在 `src/data/credits.ts` 登记署名。
 - 预报、模拟、示意性内容必须在界面上标明，不能让用户误以为是实况。
-- 下载大文件（银河底图 434 MB、光污染图集 653 MB）前先征得用户同意；原始数据不入库。
+- 下载大文件前先征得用户同意。
 
 ## 命令
 
-| 命令                            | 作用                                                               |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `pnpm install`                  | 安装依赖                                                           |
-| `pnpm dev`                      | 启动开发服务器，端口 5173                                          |
-| `pnpm check`                    | 格式、静态检查与类型检查                                           |
-| `pnpm format`                   | 自动修正格式                                                       |
-| `pnpm test`                     | 全部测试；`*.gl.test.ts` 在本机 Chrome 中以软件渲染运行            |
-| `pnpm build`                    | 构建到 `dist/`                                                     |
-| `pnpm data:stars`               | 由 HYG 星表重新生成 `public/data/stars.bin`                        |
-| `pnpm data:faint-stars`         | 由 AT-HYG 星表重新生成 9–11 等的恒星分块；首次下载 70 MB           |
-| `pnpm data:scattering`          | 重新计算多次散射表，约 16 秒                                       |
-| `pnpm data:milky-way`           | 由 NASA 素材重新生成银河底图；依赖恒星分块                         |
-| `pnpm data:h-alpha`             | 由 NSNS 与 Finkbeiner 重新生成 Hα 底图；首次下载约 180 MB          |
-| `pnpm data:survey-maps`         | 由 DSS 重新生成底片底色、恒星比例与星云图；依赖银河与 Hα 底图      |
-| `pnpm data:showpieces`          | 由 SDSS 重新生成过曝天体的替代影像；依赖恒星分块，首次下载约 90 MB |
-| `pnpm data:light-pollution`     | 由 New World Atlas 2015 重新生成光污染分块；需先手动下载 653 MB    |
-| `pnpm data:high-rises`          | 由 OpenStreetMap 重新整理全球高楼的清单；首次约 5 分钟             |
-| `pnpm data:catalog`             | 由 OpenNGC 与 HYG 重新生成搜索目录                                 |
-| `pnpm data:constellations`      | 由 Stellarium 重新生成星座连线                                     |
-| `pnpm data:moon`                | 由 NASA 素材重新生成月面贴图                                       |
-| `pnpm data:horizons`            | 由 JPL Horizons 重新生成星历测试的参考值                           |
-| `pnpm calibrate:dss`            | 重现 DSS 影像的亮度与光晕标定                                      |
-| `pnpm calibrate:h-alpha`        | 重新计算各类相机对 Hα 的响应                                       |
-| `pnpm calibrate:ground-imagery` | 重现地表影像的反射率标定；首次下载约 80 MB                         |
+| 命令           | 作用                      |
+| -------------- | ------------------------- |
+| `pnpm install` | 安装依赖                  |
+| `pnpm dev`     | 启动开发服务器，端口 5173 |
+| `pnpm check`   | 格式、静态检查与类型检查  |
+| `pnpm format`  | 自动修正格式              |
+| `pnpm test`    | 全部测试                  |
+| `pnpm build`   | 构建到 `dist/`            |
 
-`tools/` 由 Node 直接运行 TypeScript，因此其中以及它引用的 `src/core` 文件，导入路径要写 `.ts` 后缀，且不能使用参数属性、枚举等需要编译的语法。下载内容缓存在 `.cache/`，不入库。
-
-测帧率要用独立的 Chrome 窗口：后台标签页会被浏览器节流，数据不可信。
+同时修改渲染库时，把 `package.json` 中的 `keshiki-engine` 改为 `link:../KeshikiEngine`，并在那边运行 `pnpm build`；推送之前须改回已发布的版本，否则 CI 无法安装。
 
 ## 提交
 

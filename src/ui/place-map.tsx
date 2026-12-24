@@ -7,10 +7,11 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import type { Place } from 'keshiki-engine/state/scene';
 import { useEffect, useRef, useState } from 'react';
-import { RAD } from '../core/math/vec3.ts';
 import { loadBaseMapStyle } from '../data/base-map.ts';
-import { type Place, setPlace, useScene } from '../state/scene.ts';
+import { setPlace, useScene } from '../state/store.ts';
 import { MapOverlay } from './map-overlay.tsx';
 
 setWorkerUrl(workerUrl);

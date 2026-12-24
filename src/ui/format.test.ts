@@ -1,5 +1,5 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
 import { expect, it } from 'vitest';
-import { RAD } from '../core/math/vec3.ts';
 import {
   formatAzimuth,
   formatCoordinates,

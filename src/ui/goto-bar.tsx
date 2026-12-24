@@ -1,5 +1,6 @@
+import { townscapeOf } from 'keshiki-engine/state/scene';
 import { useMemo } from 'react';
-import { flyToObject, townscapeOf, useScene } from '../state/scene.ts';
+import { flyToObject, useScene } from '../state/store.ts';
 import { SearchButton } from './search.tsx';
 import { FAVORITES, visibilityOf } from './targets.ts';
 

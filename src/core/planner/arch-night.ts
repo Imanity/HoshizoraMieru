@@ -1,12 +1,12 @@
-import { bodyDirection, celestialToHorizontal } from '../astro/ephemeris.ts';
-import { type Site, toHorizontal } from '../astro/horizontal.ts';
-import { DAY_MS, isDark } from '../astro/night.ts';
-import { type Span, visibleSpans } from '../astro/passage.ts';
-import { airDensityRatio, applyRefraction } from '../astro/refraction.ts';
-import { GALACTIC_CENTER } from '../astro/sky-object.ts';
-import { rotate } from '../math/mat3.ts';
-import { RAD, type Vec3 } from '../math/vec3.ts';
-import { type Skyline, skylineAltitude } from '../terrain/skyline.ts';
+import { bodyDirection, celestialToHorizontal } from 'keshiki-engine/core/astro/ephemeris';
+import { type Site, toHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import { DAY_MS, isDark } from 'keshiki-engine/core/astro/night';
+import { type Span, visibleSpans } from 'keshiki-engine/core/astro/passage';
+import { airDensityRatio, applyRefraction } from 'keshiki-engine/core/astro/refraction';
+import { GALACTIC_CENTER } from 'keshiki-engine/core/astro/sky-object';
+import { rotate } from 'keshiki-engine/core/math/mat3';
+import { RAD, type Vec3 } from 'keshiki-engine/core/math/vec3';
+import { type Skyline, skylineAltitude } from 'keshiki-engine/core/terrain/skyline';
 import { galacticArch } from './arch.ts';
 
 /** 银心须高出山脊这么多，核球才完整露出；经验值 */

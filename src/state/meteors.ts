@@ -1,9 +1,9 @@
-import { DAY_MS, isDark } from '../core/astro/night.ts';
-import type { SkyObject } from '../core/astro/sky-object.ts';
-import { RAD } from '../core/math/vec3.ts';
-import { memoizeLast } from '../core/memoize.ts';
-import { likelyRange, UNCERTAINTY } from '../core/meteors/estimate.ts';
-import type { NightSample } from '../core/meteors/night.ts';
+import { DAY_MS, isDark } from 'keshiki-engine/core/astro/night';
+import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { memoizeLast } from 'keshiki-engine/core/memoize';
+import { likelyRange, UNCERTAINTY } from 'keshiki-engine/core/meteors/estimate';
+import type { NightSample } from 'keshiki-engine/core/meteors/night';
 import {
   busiest,
   cameraRate,
@@ -12,24 +12,19 @@ import {
   type Rate,
   skyCells,
   totalRates,
-} from '../core/meteors/rates.ts';
-import { peakTime, RADIANTS, SHOWERS, type Shower } from '../core/meteors/showers.ts';
-import { type Meteor, simulateNight } from '../core/meteors/simulate.ts';
-import { type Aim, type CameraSetup, cameraView } from '../core/optics/camera.ts';
-import type { CameraSettings } from '../core/photometry/exposure.ts';
-import type { Skyline } from '../core/terrain/skyline.ts';
-import { skyglowOf } from './light-pollution.ts';
+} from 'keshiki-engine/core/meteors/rates';
+import { peakTime, RADIANTS, SHOWERS, type Shower } from 'keshiki-engine/core/meteors/showers';
+import { type Meteor, simulateNight } from 'keshiki-engine/core/meteors/simulate';
+import { type Aim, type CameraSetup, cameraView } from 'keshiki-engine/core/optics/camera';
+import type { CameraSettings } from 'keshiki-engine/core/photometry/exposure';
+import type { Skyline } from 'keshiki-engine/core/terrain/skyline';
+import type { MeteorStack } from 'keshiki-engine/state/host';
+import { skyglowOf } from 'keshiki-engine/state/light-pollution';
+import { apparentPosition, siteOf, type Viewing } from 'keshiki-engine/state/scene';
 import { cameraOf, caughtFrom, planEstimate, segmentsOf } from './meteor-plan.ts';
 import { observe, startOfNight, tonight } from './night.ts';
 import { aimOf, overlookPlan } from './plan.ts';
-import {
-  apparentPosition,
-  flyTo,
-  type SceneState,
-  siteOf,
-  useScene,
-  type Viewing,
-} from './scene.ts';
+import { type AppState, flyTo, useScene } from './store.ts';
 
 const HOUR_MS = 3_600_000;
 /** 望向辐射点时的高度：辐射点很高时留出地景，不升起时也不看向地下 */
@@ -40,12 +35,12 @@ const watchAll = memoizeLast((samples: NightSample[], skyline: Skyline | null) =
 );
 
 /** 今晚各时刻一名观测者每小时看到的流星数 */
-export const eyeRatesOf = (state: SceneState) => watchAll(tonight(state), state.terrain.skyline);
+export const eyeRatesOf = (state: AppState) => watchAll(tonight(state), state.terrain.skyline);
 
 const eyeCount = memoizeLast((rates: Rate[]) => likelyRange(countOf(rates), UNCERTAINTY.eye));
 
 /** 一名观测者整晚看到的数量，范围 */
-export const eyeCountOf = (state: SceneState) => eyeCount(eyeRatesOf(state));
+export const eyeCountOf = (state: AppState) => eyeCount(eyeRatesOf(state));
 
 const cameraCount = memoizeLast(
   (
@@ -64,7 +59,7 @@ const cameraCount = memoizeLast(
 );
 
 /** 按流星雨计划，或整晚对准画框连续拍摄所记录的数量，范围 */
-export const cameraCountOf = (state: SceneState) =>
+export const cameraCountOf = (state: AppState) =>
   planEstimate(state)?.total ??
   cameraCount(
     tonight(state),
@@ -80,7 +75,7 @@ const visibleTo = memoizeLast((meteors: Meteor[], viewing: Viewing) =>
 );
 
 /** 今晚的流星堆栈，按时间排列，以及其中要显示的时段 */
-export function meteorStackOf(state: SceneState) {
+export function meteorStackOf(state: AppState): MeteorStack {
   const { terrain, plan, cameraSettings, meteorSeed, meteorSpan, viewing, timeMs } = state;
   const camera = cameraOf(plan);
   const all = simulate(tonight(state), terrain.skyline, camera, cameraSettings, meteorSeed);
@@ -88,7 +83,7 @@ export function meteorStackOf(state: SceneState) {
   return {
     // 规划流星雨时只留下按计划拍到的
     meteors: (viewing === 'camera' && caught?.meteors) || visibleTo(all, viewing),
-    catches: caught?.catches ?? null,
+    traced: caught?.traced ?? null,
     alignment: state.meteorAlignment,
     since: meteorSpan === 'night' ? -Infinity : timeMs - HOUR_MS,
     until: meteorSpan === 'night' ? Infinity : timeMs,

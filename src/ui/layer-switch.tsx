@@ -1,4 +1,5 @@
-import { type LayerId, toggleLayer, useScene } from '../state/scene.ts';
+import type { LayerId } from 'keshiki-engine/state/scene';
+import { toggleLayer, useScene } from '../state/store.ts';
 
 export function LayerSwitch({ id, label }: { id: LayerId; label: string }) {
   const checked = useScene((s) => s.layers[id]);

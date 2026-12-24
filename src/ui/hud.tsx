@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 import { Credits } from './credits.tsx';
 import { FinderBar } from './finder-bar.tsx';
 import { GotoBar } from './goto-bar.tsx';

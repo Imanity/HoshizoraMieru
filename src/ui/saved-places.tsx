@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { bytesToSave, forgetSavedPlace, saveCurrentPlace, savedAs } from '../state/offline.ts';
-import { type SavedScenery, setPlace, useScene } from '../state/scene.ts';
+import { type SavedScenery, setPlace, useScene } from '../state/store.ts';
 import { SavedItem } from './controls.tsx';
 import { formatMoment, formatPercent } from './format.ts';
 import { useOnline } from './online.ts';

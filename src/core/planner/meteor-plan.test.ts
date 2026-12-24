@@ -1,11 +1,11 @@
+import { fromHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import { bodyAltitude } from 'keshiki-engine/core/astro/night';
+import { angleBetween, RAD } from 'keshiki-engine/core/math/vec3';
+import { fullFrame, nightOf, siteAt } from 'keshiki-engine/core/meteors/night.fixture';
+import { peakTime, SHOWERS } from 'keshiki-engine/core/meteors/showers';
+import { simulateNight } from 'keshiki-engine/core/meteors/simulate';
+import { type CameraSetup, fieldOfView } from 'keshiki-engine/core/optics/camera';
 import { describe, expect, test } from 'vitest';
-import { fromHorizontal } from '../astro/horizontal.ts';
-import { bodyAltitude } from '../astro/night.ts';
-import { angleBetween, RAD } from '../math/vec3.ts';
-import { fullFrame, nightOf, siteAt } from '../meteors/night.fixture.ts';
-import { peakTime, SHOWERS } from '../meteors/showers.ts';
-import { simulateNight } from '../meteors/simulate.ts';
-import { type CameraSetup, fieldOfView } from '../optics/camera.ts';
 import type { ArchOptions } from './arch.ts';
 import { expectedCount, type Gear, meteorsCaught } from './composition.ts';
 import { meteorNight, radiantPosition } from './meteor-night.ts';

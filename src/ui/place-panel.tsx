@@ -1,7 +1,7 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
 import { type FormEvent, lazy, Suspense, useState } from 'react';
-import { RAD } from '../core/math/vec3.ts';
 import { type FoundPlace, searchPlaces } from '../data/geocoding.ts';
-import { setPlace, useScene } from '../state/scene.ts';
+import { setPlace, useScene } from '../state/store.ts';
 import { formatCoordinates, parseCoordinates } from './format.ts';
 import { Icon } from './icons.tsx';
 import { SavedPlaces } from './saved-places.tsx';

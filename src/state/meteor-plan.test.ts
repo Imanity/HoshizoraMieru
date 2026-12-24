@@ -1,5 +1,5 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { RAD } from '../core/math/vec3.ts';
 import { middleOf } from '../core/planner/segments.ts';
 import {
   caughtFrom,
@@ -17,7 +17,7 @@ import {
 } from './meteor-plan.ts';
 import { cameraCountOf, meteorStackOf } from './meteors.ts';
 import { aimOf, changeAim, changePlan, planMeteorNight, selectSegment, shotsOf } from './plan.ts';
-import { useScene } from './scene.ts';
+import { useScene } from './store.ts';
 
 const HOUR = 3_600_000;
 const initial = useScene.getState();
@@ -156,10 +156,10 @@ test('拍底图时，画框为其中各张，随时间逐张推进', () => {
 test('堆栈只留下按计划拍到的流星；收起画框后恢复全部', () => {
   planMeteorNight();
   const planned = meteorStackOf(get());
-  expect(planned.catches?.length).toBe(planned.meteors.length);
+  expect(planned.traced?.length).toBe(planned.meteors.length);
   expect(caughtFrom(get(), planned.meteors)?.meteors).toEqual(planned.meteors);
   useScene.setState({ framing: false });
   const all = meteorStackOf(get());
-  expect(all.catches).toBeNull();
+  expect(all.traced).toBeNull();
   expect(all.meteors.length).toBeGreaterThan(planned.meteors.length);
 });

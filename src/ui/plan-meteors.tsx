@@ -1,5 +1,6 @@
+import type { Span } from 'keshiki-engine/core/astro/passage';
+import { siteOf } from 'keshiki-engine/state/scene';
 import { useMemo, useState } from 'react';
-import type { Span } from '../core/astro/passage.ts';
 import type { Scheme } from '../core/planner/meteor-plan.ts';
 import { LOWEST_TILE } from '../core/planner/panorama-schedule.ts';
 import { aimAt, canSplit, type Framing, type Segment, snap } from '../core/planner/segments.ts';
@@ -18,7 +19,7 @@ import {
   swapSegments,
 } from '../state/meteor-plan.ts';
 import { changeAim, changePlan, planMeteorNight, selectSegment } from '../state/plan.ts';
-import { siteOf, useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 import { Segmented } from './controls.tsx';
 import { formatAzimuth, formatDegrees, formatGrid, formatPurpose, formatRange } from './format.ts';
 import { Icon } from './icons.tsx';

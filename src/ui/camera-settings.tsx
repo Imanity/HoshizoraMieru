@@ -1,5 +1,5 @@
-import type { CameraSettings } from '../core/photometry/exposure.ts';
-import { useScene } from '../state/scene.ts';
+import type { CameraSettings } from 'keshiki-engine/core/photometry/exposure';
+import { useScene } from '../state/store.ts';
 import { Choice } from './controls.tsx';
 import { formatShutter } from './format.ts';
 

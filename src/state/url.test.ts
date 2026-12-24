@@ -1,6 +1,6 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
 import { describe, expect, it } from 'vitest';
-import { RAD } from '../core/math/vec3.ts';
-import { useScene } from './scene.ts';
+import { useScene } from './store.ts';
 import { formatHash, parseHash, resumeFrom } from './url.ts';
 
 const scene = {

@@ -1,4 +1,4 @@
-import { wrapAngle } from '../core/math/vec3.ts';
+import { wrapAngle } from 'keshiki-engine/core/math/vec3';
 
 const ROOT = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best';
 const TIMEOUT_MS = 15_000;

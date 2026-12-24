@@ -1,4 +1,4 @@
-import { useScene } from './scene.ts';
+import { useScene } from './store.ts';
 
 /** 实时模式每秒更新一次即可：天空每秒只转 15″。 */
 const LIVE_INTERVAL_MS = 1000;

@@ -1,7 +1,7 @@
-import { fieldOfView } from '../core/optics/camera.ts';
+import { fieldOfView } from 'keshiki-engine/core/optics/camera';
 import { cameraOf } from '../state/meteor-plan.ts';
 import { shotsOf, toggleViewfinder } from '../state/plan.ts';
-import { useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 import { formatAzimuth, formatDegrees } from './format.ts';
 import { TileStepper } from './plan-arch.tsx';
 

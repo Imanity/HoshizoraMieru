@@ -1,5 +1,5 @@
-import { toSqm } from '../core/photometry/light-pollution.ts';
-import { loadAtlas } from './light-pollution.ts';
+import { toSqm } from 'keshiki-engine/core/photometry/light-pollution';
+import { loadAtlas } from 'keshiki-engine/data/light-pollution';
 
 /** 地图瓦片边长，像素 */
 const SIZE = 256;

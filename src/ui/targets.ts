@@ -1,9 +1,14 @@
-import type { Kind } from '../core/astro/catalog.ts';
-import { BODIES, fixedObject, GALACTIC_CENTER, type SkyObject } from '../core/astro/sky-object.ts';
-import { obstacleAt, type Townscape } from '../core/buildings/obstacles.ts';
-import { fromLonLat, RAD } from '../core/math/vec3.ts';
-import { RADIANTS } from '../core/meteors/showers.ts';
-import { apparentPosition, type Moment, siteOf } from '../state/scene.ts';
+import type { Kind } from 'keshiki-engine/core/astro/catalog';
+import {
+  BODIES,
+  fixedObject,
+  GALACTIC_CENTER,
+  type SkyObject,
+} from 'keshiki-engine/core/astro/sky-object';
+import { obstacleAt, type Townscape } from 'keshiki-engine/core/buildings/obstacles';
+import { fromLonLat, RAD } from 'keshiki-engine/core/math/vec3';
+import { RADIANTS } from 'keshiki-engine/core/meteors/showers';
+import { apparentPosition, type Moment, siteOf } from 'keshiki-engine/state/scene';
 
 /** 不依赖目录即可搜索的天体 */
 export const BUILT_IN: SkyObject[] = [...Object.values(BODIES), GALACTIC_CENTER, ...RADIANTS];

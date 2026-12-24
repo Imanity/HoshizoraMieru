@@ -1,11 +1,17 @@
-import { type Site, toHorizontal } from '../astro/horizontal.ts';
-import { visibleSpans } from '../astro/passage.ts';
-import { RAD, type Vec3 } from '../math/vec3.ts';
-import { cameraRate, countDuring, skyCells, totalRates } from '../meteors/rates.ts';
-import type { Meteor } from '../meteors/simulate.ts';
-import { type Aim, type CameraSetup, cameraView, contains, fieldOfView } from '../optics/camera.ts';
-import type { CameraSettings } from '../photometry/exposure.ts';
-import { type Skyline, skylineAltitude } from '../terrain/skyline.ts';
+import { type Site, toHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import { visibleSpans } from 'keshiki-engine/core/astro/passage';
+import { RAD, type Vec3 } from 'keshiki-engine/core/math/vec3';
+import { cameraRate, countDuring, skyCells, totalRates } from 'keshiki-engine/core/meteors/rates';
+import type { Meteor } from 'keshiki-engine/core/meteors/simulate';
+import {
+  type Aim,
+  type CameraSetup,
+  cameraView,
+  contains,
+  fieldOfView,
+} from 'keshiki-engine/core/optics/camera';
+import type { CameraSettings } from 'keshiki-engine/core/photometry/exposure';
+import { type Skyline, skylineAltitude } from 'keshiki-engine/core/terrain/skyline';
 import type { MeteorNight } from './meteor-night.ts';
 import { aimAt, type Framing, type Segment } from './segments.ts';
 

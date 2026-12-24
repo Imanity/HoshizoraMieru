@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { type SceneState, useScene } from '../state/scene.ts';
+import { type AppState, useScene } from '../state/store.ts';
 import { formatPercent } from './format.ts';
 
 /** 很快就能载完的不显示，例如平移时补上的几块影像 */
@@ -20,11 +20,11 @@ interface Item {
 }
 
 type Watched = Pick<
-  SceneState,
+  AppState,
   'sources' | 'survey' | 'downloads' | 'catalog' | 'comets' | 'atlas' | 'forecast' | 'layers'
 >;
 
-const watch = (state: SceneState): Watched => ({
+const watch = (state: AppState): Watched => ({
   sources: state.sources,
   survey: state.survey,
   downloads: state.downloads,

@@ -1,6 +1,6 @@
+import { fakeCaches } from 'keshiki-engine/data/fake-caches';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppFileStore, type AppFiles, digest } from './app-files.ts';
-import { fakeCaches } from './fake-caches.ts';
 
 const ROOT = 'https://example.test/app/';
 const server = new Map<string, string>();

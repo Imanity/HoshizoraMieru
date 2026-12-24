@@ -1,15 +1,16 @@
-import { useState } from 'react';
 import {
   type CameraSetup,
+  FOCAL_LENGTH_RANGE_MM,
   fieldOfView,
   npfShutterS,
   rule500ShutterS,
   type Sensor,
   trailPixels,
-} from '../core/optics/camera.ts';
+} from 'keshiki-engine/core/optics/camera';
+import { useState } from 'react';
 import { cameraOf } from '../state/meteor-plan.ts';
-import { changeCamera, changePlan, FOCAL_LENGTH_RANGE_MM } from '../state/plan.ts';
-import { useScene } from '../state/scene.ts';
+import { changeCamera, changePlan } from '../state/plan.ts';
+import { useScene } from '../state/store.ts';
 import { ApertureChoice, changeSettings, SHUTTER_S, ShutterChoice } from './camera-settings.tsx';
 import { Choice, NumberField, SavedItem, Segmented } from './controls.tsx';
 import { FORMATS, formatCamera, formatDegrees, formatOf, formatShutter } from './format.ts';

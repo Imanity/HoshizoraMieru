@@ -1,9 +1,9 @@
-import { fromGalactic } from '../astro/galactic.ts';
-import { toHorizontal } from '../astro/horizontal.ts';
-import { type Mat3, rotate } from '../math/mat3.ts';
-import { combine, RAD } from '../math/vec3.ts';
-import { type Aim, type CameraSetup, fieldOfView } from '../optics/camera.ts';
-import { type Skyline, skylineAltitude } from '../terrain/skyline.ts';
+import { fromGalactic } from 'keshiki-engine/core/astro/galactic';
+import { toHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import { type Mat3, rotate } from 'keshiki-engine/core/math/mat3';
+import { combine, RAD } from 'keshiki-engine/core/math/vec3';
+import { type Aim, type CameraSetup, fieldOfView } from 'keshiki-engine/core/optics/camera';
+import { type Skyline, skylineAltitude } from 'keshiki-engine/core/terrain/skyline';
 
 export interface ArchOptions {
   /** 相邻画幅重叠的比例，0–1 */

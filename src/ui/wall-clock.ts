@@ -1,6 +1,6 @@
+import { timeZoneAt, toWallClock } from 'keshiki-engine/core/time/zone';
 import { useMemo } from 'react';
-import { timeZoneAt, toWallClock } from '../core/time/zone.ts';
-import { useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 
 /** 把 UTC 毫秒写成机位当地的时刻，例如 21:35 */
 export function useWallClock() {

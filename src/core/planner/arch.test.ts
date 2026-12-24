@@ -1,12 +1,17 @@
+import { celestialToHorizontal } from 'keshiki-engine/core/astro/ephemeris';
+import { fromGalactic } from 'keshiki-engine/core/astro/galactic';
+import { fromHorizontal, toHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import { rotate } from 'keshiki-engine/core/math/mat3';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import {
+  type Aim,
+  type CameraSetup,
+  cameraView,
+  contains,
+} from 'keshiki-engine/core/optics/camera';
+import { ndcToDirection } from 'keshiki-engine/core/optics/projection';
+import type { Skyline } from 'keshiki-engine/core/terrain/skyline';
 import { describe, expect, it } from 'vitest';
-import { celestialToHorizontal } from '../astro/ephemeris.ts';
-import { fromGalactic } from '../astro/galactic.ts';
-import { fromHorizontal, toHorizontal } from '../astro/horizontal.ts';
-import { rotate } from '../math/mat3.ts';
-import { RAD } from '../math/vec3.ts';
-import { type Aim, type CameraSetup, cameraView, contains } from '../optics/camera.ts';
-import { ndcToDirection } from '../optics/projection.ts';
-import type { Skyline } from '../terrain/skyline.ts';
 import { type ArchOptions, captureCost, galacticArch, lowestHorizon, planArch } from './arch.ts';
 
 const ridge = (altitude: number): Skyline => ({

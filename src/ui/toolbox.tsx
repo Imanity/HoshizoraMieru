@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { showFraming } from '../state/plan.ts';
-import { useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 import { Icon } from './icons.tsx';
 import { LayersPanel } from './layers-panel.tsx';
 import { PlanPanel } from './plan-panel.tsx';

@@ -1,7 +1,7 @@
-import { RAD } from '../core/math/vec3.ts';
-import { hasModifier, isEditing } from '../state/keyboard.ts';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { hasModifier, isEditing } from 'keshiki-engine/state/keyboard';
 import { toggleViewfinder } from '../state/plan.ts';
-import { flyTo, useScene } from '../state/scene.ts';
+import { flyTo, useScene } from '../state/store.ts';
 
 const FACING: Record<string, number> = { n: 0, e: 90, s: 180, w: 270 };
 const DEFAULT_RATE = 600;

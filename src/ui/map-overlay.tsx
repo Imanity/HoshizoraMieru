@@ -2,7 +2,7 @@ import { addProtocol, type Map as MapView } from 'maplibre-gl';
 import { useEffect, useState } from 'react';
 import { type CloudImagery, latestCloudImagery } from '../data/cloud-imagery.ts';
 import { POLLUTION_LEGEND, renderPollutionTile } from '../data/pollution-map.ts';
-import { useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 import { Segmented } from './controls.tsx';
 
 type Overlay = 'none' | 'pollution' | 'clouds';

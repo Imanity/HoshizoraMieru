@@ -1,10 +1,10 @@
+import { DAY_MS, type NightEvents } from 'keshiki-engine/core/astro/night';
+import type { Span } from 'keshiki-engine/core/astro/passage';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { SAMPLE_MS } from 'keshiki-engine/core/meteors/night';
+import { busiest, type Rate } from 'keshiki-engine/core/meteors/rates';
+import { toWallClock } from 'keshiki-engine/core/time/zone';
 import { type ReactNode, useMemo } from 'react';
-import { DAY_MS, type NightEvents } from '../core/astro/night.ts';
-import type { Span } from '../core/astro/passage.ts';
-import { RAD } from '../core/math/vec3.ts';
-import { SAMPLE_MS } from '../core/meteors/night.ts';
-import { busiest, type Rate } from '../core/meteors/rates.ts';
-import { toWallClock } from '../core/time/zone.ts';
 
 /** 太阳高度（度）对应的时间轴底色，由夜到昼 */
 const SKY_COLORS: [altitude: number, color: string][] = [

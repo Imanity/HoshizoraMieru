@@ -1,8 +1,8 @@
-import { mayHaveModels } from '../core/buildings/model-tiles.ts';
-import type { Buildings } from '../data/buildings.ts';
-import { BUILDING_CREDIT, MODEL_CREDIT } from '../data/credits.ts';
-import { savesData } from '../state/saves-data.ts';
-import { useScene } from '../state/scene.ts';
+import { mayHaveModels } from 'keshiki-engine/core/buildings/model-tiles';
+import type { Buildings } from 'keshiki-engine/data/buildings';
+import { BUILDING_CREDIT, MODEL_CREDIT } from 'keshiki-engine/data/credits';
+import { savesData } from 'keshiki-engine/state/saves-data';
+import { useScene } from '../state/store.ts';
 import { formatPercent } from './format.ts';
 
 /** 画出了多少建筑，其中多少的高度是估计的。估计与示意的内容必须注明。 */

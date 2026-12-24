@@ -1,5 +1,5 @@
-import { RAD } from '../core/math/vec3.ts';
-import type { CameraSetup, Sensor } from '../core/optics/camera.ts';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import type { CameraSetup, Sensor } from 'keshiki-engine/core/optics/camera';
 import type { Panorama } from '../core/planner/arch.ts';
 import type { Segment } from '../core/planner/segments.ts';
 

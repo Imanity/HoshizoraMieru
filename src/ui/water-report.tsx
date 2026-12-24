@@ -1,8 +1,8 @@
+import { type Tide, tideAt, tideTurns } from 'keshiki-engine/core/water/tide';
+import { TIDE_CREDIT } from 'keshiki-engine/data/credits';
+import { windOf } from 'keshiki-engine/state/water';
 import { useMemo } from 'react';
-import { type Tide, tideAt, tideTurns } from '../core/water/tide.ts';
-import { TIDE_CREDIT } from '../data/credits.ts';
-import { useScene } from '../state/scene.ts';
-import { windOf } from '../state/water.ts';
+import { useScene } from '../state/store.ts';
 import { Slider } from './controls.tsx';
 import { formatHeight } from './format.ts';
 import { useWallClock } from './wall-clock.ts';

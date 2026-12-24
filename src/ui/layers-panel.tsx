@@ -1,10 +1,5 @@
-import {
-  type AnnotationId,
-  type GridId,
-  type SceneryId,
-  toggleLayer,
-  useScene,
-} from '../state/scene.ts';
+import type { AnnotationId, GridId, SceneryId } from 'keshiki-engine/state/scene';
+import { toggleLayer, useScene } from '../state/store.ts';
 import { Conditions } from './conditions.tsx';
 import { ExposurePanel } from './exposure-panel.tsx';
 import { LayerSwitch } from './layer-switch.tsx';

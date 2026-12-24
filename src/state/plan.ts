@@ -1,7 +1,14 @@
-import { fromHorizontal } from '../core/astro/horizontal.ts';
-import { angleBetween, RAD, wrapAngle } from '../core/math/vec3.ts';
-import { memoizeLast } from '../core/memoize.ts';
-import { type Aim, type CameraSetup, fieldOfView } from '../core/optics/camera.ts';
+import { fromHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import { angleBetween, RAD } from 'keshiki-engine/core/math/vec3';
+import { memoizeLast } from 'keshiki-engine/core/memoize';
+import {
+  type Aim,
+  type CameraSetup,
+  fieldOfView,
+  limitCamera,
+  normalizeAim,
+} from 'keshiki-engine/core/optics/camera';
+import { type Moment, siteOf } from 'keshiki-engine/state/scene';
 import type { ArchOptions } from '../core/planner/arch.ts';
 import { panoramaAt } from '../core/planner/panorama-schedule.ts';
 import { middleOf } from '../core/planner/segments.ts';
@@ -15,23 +22,13 @@ import {
   segmentsOf,
   selectMeteorShot,
 } from './meteor-plan.ts';
-import {
-  flyTo,
-  type Moment,
-  type SceneState,
-  type ShootingPlan,
-  siteOf,
-  useScene,
-} from './scene.ts';
+import { type AppState, flyTo, type ShootingPlan, useScene } from './store.ts';
 
-/** 正对天顶时方位无从定义 */
-const HIGHEST = 89.9 * RAD;
 const OVERVIEW_FOV = 165 * RAD;
 /** 查看流星雨计划时，视角的高度范围、最小的视场，以及视场为画框的几倍 */
 const VIEW_ALTITUDE = [15 * RAD, 50 * RAD] as const;
 const NARROWEST_VIEW = 90 * RAD;
 const AROUND = 1.6;
-export const FOCAL_LENGTH_RANGE_MM = [8, 1200] as const;
 
 const solve = memoizeLast(
   (
@@ -43,14 +40,14 @@ const solve = memoizeLast(
   ) => panoramaAt(timeMs, siteOf({ place, terrain }), terrain.skyline, camera, options),
 );
 
-type Planned = Moment & Pick<SceneState, 'plan'>;
+type Planned = Moment & Pick<AppState, 'plan'>;
 
 /** 此刻的拱桥拼接方案 */
 export const panoramaOf = ({ plan, place, terrain, timeMs }: Planned) =>
   solve(plan.camera, plan.arch, place, terrain, timeMs);
 
 /** 计划中的每一张，按拍摄顺序。今晚没有流星雨时，按单张处理 */
-export const shotsOf = memoizeLast((state: SceneState): PlannedShots => {
+export const shotsOf = memoizeLast((state: AppState): PlannedShots => {
   const { mode, aim, tile } = state.plan;
   if (mode === 'arch') {
     const { tiles } = panoramaOf(state);
@@ -66,10 +63,10 @@ export function selectShot(index: number) {
 }
 
 /** 拼接中各张的指向由求解得出，不能单独调整 */
-export const isMovable = (state: SceneState) =>
+export const isMovable = (state: AppState) =>
   state.plan.mode !== 'arch' && currentSegment(state)?.purpose !== 'panorama';
 
-export function aimOf(state: SceneState): Aim {
+export function aimOf(state: AppState): Aim {
   const { aims, selected } = shotsOf(state);
   return aims[selected];
 }
@@ -77,20 +74,11 @@ export function aimOf(state: SceneState): Aim {
 export const changePlan = (change: Partial<ShootingPlan>) =>
   useScene.setState(({ plan }) => ({ plan: { ...plan, ...change } }));
 
-export function changeCamera(change: Partial<CameraSetup>) {
-  const camera = { ...useScene.getState().plan.camera, ...change };
-  const [shortest, longest] = FOCAL_LENGTH_RANGE_MM;
-  camera.focalLengthMm = Math.min(longest, Math.max(shortest, camera.focalLengthMm));
-  changePlan({ camera });
-}
+export const changeCamera = (change: Partial<CameraSetup>) =>
+  changePlan({ camera: limitCamera({ ...useScene.getState().plan.camera, ...change }) });
 
 export function changeAim(change: Partial<Aim>) {
-  const { azimuth, altitude, roll } = { ...aimOf(useScene.getState()), ...change };
-  const aim = {
-    azimuth: (azimuth + 2 * Math.PI) % (2 * Math.PI),
-    altitude: Math.min(HIGHEST, Math.max(-HIGHEST, altitude)),
-    roll: wrapAngle(roll),
-  };
+  const aim = normalizeAim({ ...aimOf(useScene.getState()), ...change });
   if (!reaimCurrent(aim)) changePlan({ aim });
 }
 

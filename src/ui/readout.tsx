@@ -1,9 +1,9 @@
-import { type SceneState, useScene } from '../state/scene.ts';
+import { type AppState, useScene } from '../state/store.ts';
 import { formatAzimuth, formatDegrees, formatFov } from './format.ts';
 import { useOnline } from './online.ts';
 
 /** 夜空缺了什么；重要的先说。正在载入的见 loading-status.tsx */
-function missingNote({ sources, survey }: SceneState) {
+function missingNote({ sources, survey }: AppState) {
   if (sources.stars === 'unavailable') return '星表未能载入，请检查网络后刷新';
   if (survey.stalled) return '影像暂时无法载入，先显示星表';
   return sources.milkyWay === 'unavailable' ? '银河底图未能载入' : '';

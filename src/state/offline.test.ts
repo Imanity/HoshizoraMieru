@@ -1,5 +1,5 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
 import { expect, it } from 'vitest';
-import { RAD } from '../core/math/vec3.ts';
 import { parsePlaces, savedAs } from './offline.ts';
 
 const ridge = { name: '山脊', latitude: 31 * RAD, longitude: 103 * RAD, savedAtMs: 1 };

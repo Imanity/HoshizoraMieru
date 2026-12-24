@@ -1,11 +1,17 @@
-import { mayHaveModels } from '../core/buildings/model-tiles.ts';
-import { bortleOf, toSqm } from '../core/photometry/light-pollution.ts';
-import { CLEAR_COVER } from '../core/weather/climate.ts';
-import type { Weather } from '../core/weather/forecast.ts';
-import { WEATHER_CREDIT } from '../data/credits.ts';
-import { artificialSky } from '../state/light-pollution.ts';
-import { useScene } from '../state/scene.ts';
-import { CLIMATE, clearChanceOf, isBeyondForecast, isStale, weatherOf } from '../state/weather.ts';
+import { mayHaveModels } from 'keshiki-engine/core/buildings/model-tiles';
+import { bortleOf, toSqm } from 'keshiki-engine/core/photometry/light-pollution';
+import { CLEAR_COVER } from 'keshiki-engine/core/weather/climate';
+import type { Weather } from 'keshiki-engine/core/weather/forecast';
+import { WEATHER_CREDIT } from 'keshiki-engine/data/credits';
+import { artificialSky } from 'keshiki-engine/state/light-pollution';
+import {
+  CLIMATE,
+  clearChanceOf,
+  isBeyondForecast,
+  isStale,
+  weatherOf,
+} from 'keshiki-engine/state/weather';
+import { useScene } from '../state/store.ts';
 import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
 import { formatMoment, formatPercent } from './format.ts';

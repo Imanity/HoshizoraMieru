@@ -1,8 +1,8 @@
-import { FAR_M } from '../core/buildings/far-towers.ts';
-import type { Point } from '../core/photometry/pollution-atlas.ts';
+import { FAR_M } from 'keshiki-engine/core/buildings/far-towers';
+import type { Point } from 'keshiki-engine/core/photometry/pollution-atlas';
+import { isElsewhere } from 'keshiki-engine/data/high-rises';
+import { retry } from 'keshiki-engine/data/retry';
 import type { MissingFile } from './app-files.ts';
-import { isElsewhere } from './high-rises.ts';
-import { retry } from './retry.ts';
 import type { OfflineReply, OfflineRequest } from './service-worker.ts';
 
 /** 同时下载的文件数 */

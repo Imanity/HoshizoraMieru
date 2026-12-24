@@ -1,15 +1,17 @@
-import { bodyDirection, celestialToHorizontal } from '../core/astro/ephemeris.ts';
-import type { Site } from '../core/astro/horizontal.ts';
-import { nightEvents } from '../core/astro/night.ts';
-import type { Span } from '../core/astro/passage.ts';
-import { GALACTIC_CENTER } from '../core/astro/sky-object.ts';
-import { rotate } from '../core/math/mat3.ts';
-import type { Vec3 } from '../core/math/vec3.ts';
-import { memoizeLast } from '../core/memoize.ts';
-import { likelyRange, UNCERTAINTY } from '../core/meteors/estimate.ts';
-import type { Meteor } from '../core/meteors/simulate.ts';
-import type { Aim, CameraSetup } from '../core/optics/camera.ts';
-import type { CameraSettings } from '../core/photometry/exposure.ts';
+import { bodyDirection, celestialToHorizontal } from 'keshiki-engine/core/astro/ephemeris';
+import type { Site } from 'keshiki-engine/core/astro/horizontal';
+import { nightEvents } from 'keshiki-engine/core/astro/night';
+import type { Span } from 'keshiki-engine/core/astro/passage';
+import { GALACTIC_CENTER } from 'keshiki-engine/core/astro/sky-object';
+import { rotate } from 'keshiki-engine/core/math/mat3';
+import type { Vec3 } from 'keshiki-engine/core/math/vec3';
+import { memoizeLast } from 'keshiki-engine/core/memoize';
+import { likelyRange, UNCERTAINTY } from 'keshiki-engine/core/meteors/estimate';
+import type { Meteor } from 'keshiki-engine/core/meteors/simulate';
+import type { Aim, CameraSetup } from 'keshiki-engine/core/optics/camera';
+import type { CameraSettings } from 'keshiki-engine/core/photometry/exposure';
+import { ACCENT, type ShotList } from 'keshiki-engine/state/host';
+import { type Moment, siteOf } from 'keshiki-engine/state/scene';
 import type { ArchOptions } from '../core/planner/arch.ts';
 import { expectedCount, meteorsCaught, spansInFrame } from '../core/planner/composition.ts';
 import type { MeteorNight } from '../core/planner/meteor-night.ts';
@@ -30,12 +32,10 @@ import {
   swapWithNext,
 } from '../core/planner/segments.ts';
 import { meteorNightOf, nightMsOf } from './night.ts';
-import { type Moment, type SceneState, type ShootingPlan, siteOf, useScene } from './scene.ts';
+import { type AppState, type ShootingPlan, useScene } from './store.ts';
 
 const HOUR_MS = 3_600_000;
 
-/** 与界面的 --warm 相同；单张、拱桥与底图的画框 */
-export const WARM = '255 217 160';
 /** 前景不参与等流星，用中性色 */
 const NEUTRAL = '176 190 218';
 /**
@@ -55,7 +55,7 @@ const TINTS = [
 
 /** 天空中的画框与时间轴上的色带共用的颜色，RGB 分量 */
 export const colorOf = (segment: Segment) => {
-  if (segment.purpose === 'panorama') return WARM;
+  if (segment.purpose === 'panorama') return ACCENT;
   return segment.purpose === 'foreground' ? NEUTRAL : TINTS[segment.tint % TINTS.length];
 };
 
@@ -83,7 +83,7 @@ const generate = memoizeLast(
 const NO_SEGMENTS: Segment[] = [];
 
 /** 用户改动过，且仍是当时的夜晚、机位与方案 */
-export function isEdited(state: SceneState) {
+export function isEdited(state: AppState) {
   const { edited, scheme } = state.plan;
   return (
     edited !== null &&
@@ -94,7 +94,7 @@ export function isEdited(state: SceneState) {
 }
 
 /** 流星雨计划的各段，按时间排列；不是流星雨计划或今晚没有流星雨时为空 */
-export function segmentsOf(state: SceneState): Segment[] {
+export function segmentsOf(state: AppState): Segment[] {
   const { plan, cameraSettings } = state;
   if (plan.mode !== 'meteors') return NO_SEGMENTS;
   if (plan.edited && isEdited(state)) return plan.edited.segments;
@@ -105,7 +105,7 @@ export function segmentsOf(state: SceneState): Segment[] {
 }
 
 /** 此刻的一段；没有计划时为 null */
-export function currentSegment(state: SceneState): Segment | null {
+export function currentSegment(state: AppState): Segment | null {
   const segments = segmentsOf(state);
   return segments[segmentAt(segments, state.timeMs)] ?? null;
 }
@@ -116,7 +116,7 @@ const windowOf = memoizeLast(({ noonMs, dark, site }: MeteorNight): Span => {
 });
 
 /** 可以安排拍摄的时间：日落到日出，极昼极夜前后为天黑的时段前后各一小时。没有计划时为 null */
-export function planningWindow(state: SceneState): Span | null {
+export function planningWindow(state: AppState): Span | null {
   const night = segmentsOf(state).length > 0 && meteorNightOf(state);
   return night ? windowOf(night) : null;
 }
@@ -183,27 +183,17 @@ const solveBaseMap = memoizeLast(
 );
 
 /** 底图各张的拼接方案 */
-export const baseMapOf = ({ place, terrain, plan }: SceneState, segment: Segment) =>
+export const baseMapOf = ({ place, terrain, plan }: AppState, segment: Segment) =>
   solveBaseMap(middleOf(segment.span), place, terrain, cameraOf(plan), plan.arch);
 
 /** 天空中要画出的各张画框 */
-export interface PlannedShots {
-  aims: Aim[];
-  /** 正在查看的一张 */
-  selected: number;
-  /** 各张的颜色，RGB 分量 */
-  colors: string[];
-  /** 画框中央的编号 */
-  labels: string[];
-  /** 各张接连拍完，值得画出云台的路线 */
-  route: boolean;
-}
+export type PlannedShots = Omit<ShotList, 'group' | 'camera' | 'movable'>;
 
 /** 同一种颜色、按拍摄顺序编号的一组，接连拍完 */
 export const numbered = (aims: Aim[], selected: number): PlannedShots => ({
   aims,
   selected,
-  colors: aims.map(() => WARM),
+  colors: aims.map(() => ACCENT),
   labels: aims.map((_, i) => String(i + 1)),
   route: true,
 });
@@ -221,7 +211,7 @@ export function labelsOf(segments: Segment[]) {
  * 拍底图时为其中各张，由时间推算拍到第几张；其余时候为各段的构图。
  * 堆栈对齐星空时，其他各段画在它们所拍的那片星空此刻的位置，与拍到的流星重合。
  */
-export function meteorShots(state: SceneState): PlannedShots | null {
+export function meteorShots(state: AppState): PlannedShots | null {
   const { timeMs, meteorAlignment } = state;
   const segments = segmentsOf(state);
   const current = currentSegment(state);
@@ -264,7 +254,7 @@ export function selectMeteorShot(index: number) {
 
 /** 月亮与银心何时在画面内 */
 export function sightingsIn(
-  { place, terrain, plan }: Pick<SceneState, 'place' | 'terrain' | 'plan'>,
+  { place, terrain, plan }: Pick<AppState, 'place' | 'terrain' | 'plan'>,
   framing: Framing,
 ) {
   const site = siteOf({ place, terrain });
@@ -297,7 +287,7 @@ const estimate = memoizeLast(
 );
 
 /** 按计划预计拍到的数量；没有计划时为 null */
-export function planEstimate(state: SceneState) {
+export function planEstimate(state: AppState) {
   const night = meteorNightOf(state);
   const segments = segmentsOf(state);
   return night && segments.length > 0
@@ -314,12 +304,15 @@ const catchAll = memoizeLast(
     terrain: Moment['terrain'],
   ) => {
     const catches = meteorsCaught(meteors, segments, camera, siteOf({ place, terrain }));
-    return { catches, meteors: catches.map(({ meteor }) => meteor) };
+    return {
+      meteors: catches.map(({ meteor }) => meteor),
+      traced: catches.map(({ meteor, framing }) => ({ meteor, color: colorOf(framing) })),
+    };
   },
 );
 
-/** 模拟的流星中，按计划能拍到的；没有在规划流星雨时为 null */
-export function caughtFrom(state: SceneState, meteors: Meteor[]) {
+/** 模拟的流星中，按计划能拍到的，以及所属一段的颜色；没有在规划流星雨时为 null */
+export function caughtFrom(state: AppState, meteors: Meteor[]) {
   const segments = segmentsOf(state);
   if (!state.framing || segments.length === 0) return null;
   return catchAll(meteors, segments, cameraOf(state.plan), state.place, state.terrain);

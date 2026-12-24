@@ -1,19 +1,19 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RAD } from '../core/math/vec3.ts';
 import { SHORTEST_MS } from '../core/planner/segments.ts';
 import { isEdited, moveSegmentEdge, segmentsOf, swapSegments } from './meteor-plan.ts';
 import { applyPlan } from './plan-url.ts';
-import { type SceneState, useScene } from './scene.ts';
+import { type AppState, useScene } from './store.ts';
 import { formatHash } from './url.ts';
 
 const initial = useScene.getState();
 /** 英仙座极大前后，猫鼻梁 */
-const night: Partial<SceneState> = {
+const night: Partial<AppState> = {
   timeMs: Date.UTC(2027, 7, 12, 17),
   framing: true,
   cameraSettings: { iso: 3200, aperture: 1.8, shutterS: 1 / 8000 },
 };
-const parametersOf = (state: SceneState) => new URLSearchParams(formatHash(state).slice(1));
+const parametersOf = (state: AppState) => new URLSearchParams(formatHash(state).slice(1));
 
 /** 写入网址，再在另一处打开 */
 function reopen() {

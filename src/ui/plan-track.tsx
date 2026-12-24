@@ -1,5 +1,5 @@
+import type { Span } from 'keshiki-engine/core/astro/passage';
 import { type KeyboardEvent, type PointerEvent, useRef } from 'react';
-import type { Span } from '../core/astro/passage.ts';
 import { GRAIN_MS, middleOf, type Segment } from '../core/planner/segments.ts';
 import {
   colorOf,
@@ -10,7 +10,7 @@ import {
   swapSegments,
 } from '../state/meteor-plan.ts';
 import { selectSegment } from '../state/plan.ts';
-import { useScene } from '../state/scene.ts';
+import { useScene } from '../state/store.ts';
 import { formatPurpose } from './format.ts';
 import { positionIn } from './timeline.tsx';
 import { useWallClock } from './wall-clock.ts';

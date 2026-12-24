@@ -1,5 +1,6 @@
+import type { Credit } from 'keshiki-engine/data/credits';
 import { useState } from 'react';
-import { CREDITS, type Credit } from '../data/credits.ts';
+import { CREDITS } from '../data/credits.ts';
 import { Dialog } from './dialog.tsx';
 
 const REPOSITORY = 'https://github.com/Imanity/HoshizoraMieru';

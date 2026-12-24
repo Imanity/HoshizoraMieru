@@ -1,6 +1,6 @@
+import { tileOf } from 'keshiki-engine/core/buildings/high-rises';
+import { RAD } from 'keshiki-engine/core/math/vec3';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { tileOf } from '../core/buildings/high-rises.ts';
-import { RAD } from '../core/math/vec3.ts';
 import type { MissingFile } from './app-files.ts';
 import { keepAppFiles, missingBytes } from './offline.ts';
 import type { OfflineRequest } from './service-worker.ts';

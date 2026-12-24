@@ -1,7 +1,7 @@
-import { REGION_RADIUS_M, type SnowPattern } from '../core/terrain/snow-line.ts';
-import { SNOW_CREDIT } from '../data/credits.ts';
-import type { Snow } from '../data/snow.ts';
-import { useScene } from '../state/scene.ts';
+import { REGION_RADIUS_M, type SnowPattern } from 'keshiki-engine/core/terrain/snow-line';
+import { SNOW_CREDIT } from 'keshiki-engine/data/credits';
+import type { Snow } from 'keshiki-engine/data/snow';
+import { useScene } from '../state/store.ts';
 import { formatDates, formatElevation, formatPercent } from './format.ts';
 
 const AROUND = `方圆 ${REGION_RADIUS_M / 1000} km 内`;

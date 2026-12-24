@@ -1,6 +1,6 @@
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { fullFrame, nightOf, siteAt } from 'keshiki-engine/core/meteors/night.fixture';
 import { expect, test } from 'vitest';
-import { RAD } from '../core/math/vec3.ts';
-import { fullFrame, nightOf, siteAt } from '../core/meteors/night.fixture.ts';
 import { meteorNight } from '../core/planner/meteor-night.ts';
 import { planMeteors, type Scheme } from '../core/planner/meteor-plan.ts';
 import { panoramaAt } from '../core/planner/panorama-schedule.ts';

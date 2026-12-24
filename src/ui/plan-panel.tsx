@@ -5,7 +5,7 @@ import {
   planMeteorNight,
   toggleViewfinder,
 } from '../state/plan.ts';
-import { type ShootingPlan, useScene } from '../state/scene.ts';
+import { type ShootingPlan, useScene } from '../state/store.ts';
 import { Segmented } from './controls.tsx';
 import { formatAzimuth, formatDegrees } from './format.ts';
 import { Icon } from './icons.tsx';

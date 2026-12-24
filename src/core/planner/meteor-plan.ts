@@ -1,8 +1,8 @@
-import { bodyAltitude } from '../astro/night.ts';
-import { visibleSpans } from '../astro/passage.ts';
-import { RAD } from '../math/vec3.ts';
-import { type Aim, fieldOfView } from '../optics/camera.ts';
-import { skylineAltitude } from '../terrain/skyline.ts';
+import { bodyAltitude } from 'keshiki-engine/core/astro/night';
+import { visibleSpans } from 'keshiki-engine/core/astro/passage';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { type Aim, fieldOfView } from 'keshiki-engine/core/optics/camera';
+import { skylineAltitude } from 'keshiki-engine/core/terrain/skyline';
 import type { ArchOptions } from './arch.ts';
 import { bestComposition, composeAt, type Gear } from './composition.ts';
 import { inward, longestSpan, type MeteorNight, radiantPosition } from './meteor-night.ts';

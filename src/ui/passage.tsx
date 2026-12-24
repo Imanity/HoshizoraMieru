@@ -1,10 +1,16 @@
+import { findPassage, type Passage, SIDEREAL_DAY_MS } from 'keshiki-engine/core/astro/passage';
+import type { SkyObject } from 'keshiki-engine/core/astro/sky-object';
+import {
+  type Contact,
+  contactAt,
+  obstacleAt,
+  type Tower,
+} from 'keshiki-engine/core/buildings/obstacles';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { timeZoneAt, toWallClock } from 'keshiki-engine/core/time/zone';
+import { apparentPosition, siteOf, townscapeOf } from 'keshiki-engine/state/scene';
 import { useMemo, useState } from 'react';
-import { findPassage, type Passage, SIDEREAL_DAY_MS } from '../core/astro/passage.ts';
-import type { SkyObject } from '../core/astro/sky-object.ts';
-import { type Contact, contactAt, obstacleAt, type Tower } from '../core/buildings/obstacles.ts';
-import { RAD } from '../core/math/vec3.ts';
-import { timeZoneAt, toWallClock } from '../core/time/zone.ts';
-import { apparentPosition, setTime, siteOf, townscapeOf, useScene } from '../state/scene.ts';
+import { setTime, useScene } from '../state/store.ts';
 import { formatDegrees } from './format.ts';
 
 const MINUTE_MS = 60_000;

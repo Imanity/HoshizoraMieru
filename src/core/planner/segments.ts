@@ -1,9 +1,14 @@
-import { celestialToHorizontal } from '../astro/ephemeris.ts';
-import type { Site } from '../astro/horizontal.ts';
-import type { Span } from '../astro/passage.ts';
-import { rotate, rotateInverse } from '../math/mat3.ts';
-import type { Vec3 } from '../math/vec3.ts';
-import { type Aim, aimAlong, type CameraSetup, cameraView } from '../optics/camera.ts';
+import { celestialToHorizontal } from 'keshiki-engine/core/astro/ephemeris';
+import type { Site } from 'keshiki-engine/core/astro/horizontal';
+import type { Span } from 'keshiki-engine/core/astro/passage';
+import { rotate, rotateInverse } from 'keshiki-engine/core/math/mat3';
+import type { Vec3 } from 'keshiki-engine/core/math/vec3';
+import {
+  type Aim,
+  aimAlong,
+  type CameraSetup,
+  cameraView,
+} from 'keshiki-engine/core/optics/camera';
 
 /**
  * 相机如何应对天空的转动：

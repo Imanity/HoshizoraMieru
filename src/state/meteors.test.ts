@@ -1,9 +1,10 @@
+import { bodyAltitude, isDark } from 'keshiki-engine/core/astro/night';
+import { RAD } from 'keshiki-engine/core/math/vec3';
+import { SHOWERS } from 'keshiki-engine/core/meteors/showers';
+import { siteOf } from 'keshiki-engine/state/scene';
 import { expect, test } from 'vitest';
-import { bodyAltitude, isDark } from '../core/astro/night.ts';
-import { RAD } from '../core/math/vec3.ts';
-import { SHOWERS } from '../core/meteors/showers.ts';
 import { flyToShower } from './meteors.ts';
-import { siteOf, useScene } from './scene.ts';
+import { useScene } from './store.ts';
 
 const perseids = SHOWERS.find(({ id }) => id === 'PER') as (typeof SHOWERS)[number];
 

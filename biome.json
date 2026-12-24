@@ -5,9 +5,6 @@
     "clientKind": "git",
     "useIgnoreFile": true
   },
-  "files": {
-    "includes": ["**", "!public/data"]
-  },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,

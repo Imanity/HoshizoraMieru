@@ -1,11 +1,11 @@
+import { celestialToHorizontal } from 'keshiki-engine/core/astro/ephemeris';
+import { fromHorizontal } from 'keshiki-engine/core/astro/horizontal';
+import type { Span } from 'keshiki-engine/core/astro/passage';
+import { rotateInverse } from 'keshiki-engine/core/math/mat3';
+import { angleBetween, RAD } from 'keshiki-engine/core/math/vec3';
+import { siteAt } from 'keshiki-engine/core/meteors/night.fixture';
+import type { Aim } from 'keshiki-engine/core/optics/camera';
 import { describe, expect, test } from 'vitest';
-import { celestialToHorizontal } from '../astro/ephemeris.ts';
-import { fromHorizontal } from '../astro/horizontal.ts';
-import type { Span } from '../astro/passage.ts';
-import { rotateInverse } from '../math/mat3.ts';
-import { angleBetween, RAD } from '../math/vec3.ts';
-import { siteAt } from '../meteors/night.fixture.ts';
-import type { Aim } from '../optics/camera.ts';
 import {
   aimAt,
   carry,

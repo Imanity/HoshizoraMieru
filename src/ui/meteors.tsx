@@ -1,8 +1,9 @@
-import { busiest } from '../core/meteors/rates.ts';
+import { busiest } from 'keshiki-engine/core/meteors/rates';
+import type { MeteorAlignment } from 'keshiki-engine/state/scene';
 import { segmentsOf } from '../state/meteor-plan.ts';
 import { cameraCountOf, eyeCountOf, eyeRatesOf, reshuffleMeteors } from '../state/meteors.ts';
 import { tonight } from '../state/night.ts';
-import { type MeteorAlignment, type MeteorSpan, setTime, useScene } from '../state/scene.ts';
+import { type MeteorSpan, setTime, useScene } from '../state/store.ts';
 import { Segmented } from './controls.tsx';
 import { formatRange } from './format.ts';
 import { ShowerPicker } from './shower-picker.tsx';
