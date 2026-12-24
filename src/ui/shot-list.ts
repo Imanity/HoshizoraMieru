@@ -29,6 +29,7 @@ import {
   formatPurpose,
   formatRange,
   formatShutter,
+  nearestMinute,
 } from './format.ts';
 
 interface ShotListInput {
@@ -132,7 +133,7 @@ export function buildShotList(input: ShotListInput): ShotList {
     panorama,
   } = input;
   const { noonMs, site, shower } = night;
-  const clock = (timeMs: number) => toWallClock(timeMs, timeZone).time;
+  const clock = (timeMs: number) => nearestMinute(timeMs, timeZone).time;
   const period = (span: Span) => span.map(clock).join('—');
   const { moonrise, moonset } = nightEvents(noonMs, site);
   const moonFraction = illuminatedFraction(

@@ -14,6 +14,7 @@ import { useMemo, useState } from 'react';
 import { planningWindow } from '../state/meteor-plan.ts';
 import { eyeRatesOf } from '../state/meteors.ts';
 import { jumpTo, setTime, useScene } from '../state/store.ts';
+import { nearestMinute } from './format.ts';
 import { Icon } from './icons.tsx';
 import { PlanTrack } from './plan-track.tsx';
 import { skyMarks } from './sky-marks.ts';
@@ -68,7 +69,8 @@ export function TimeDock() {
   // 规划流星雨时只看这一夜，留出更多宽度编辑计划
   const range = useScene((s) => (s.framing ? planningWindow(s) : null));
 
-  const wall = toWallClock(timeMs, timeZone);
+  // 跟随真实时间时舍去秒数，与设备上的时钟一致
+  const wall = (rate === 1 ? toWallClock : nearestMinute)(timeMs, timeZone);
   const change = (part: Partial<typeof wall>) => {
     const next = fromWallClock({ ...wall, ...part }, timeZone);
     if (!Number.isNaN(next)) useScene.setState({ timeMs: next, rate: 0 });

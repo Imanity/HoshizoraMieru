@@ -1,8 +1,10 @@
 import { RAD } from 'keshiki-engine/core/math/vec3';
 import type { CameraSetup, Sensor } from 'keshiki-engine/core/optics/camera';
+import { toWallClock } from 'keshiki-engine/core/time/zone';
 import type { Panorama } from '../core/planner/arch.ts';
 import type { Segment } from '../core/planner/segments.ts';
 
+const MINUTE_MS = 60_000;
 const DIRECTIONS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
 
 export const formatDegrees = (radians: number, digits = 1) =>
@@ -10,6 +12,10 @@ export const formatDegrees = (radians: number, digits = 1) =>
 
 export const formatMagnitude = (magnitude: number) =>
   `${magnitude.toFixed(1).replace('-', '−')} 等`;
+
+/** 机位当地的日期与时刻，四舍五入到分钟。界面上的时刻都经由这里，同一刻在各处才写得一样 */
+export const nearestMinute = (timeMs: number, timeZone: string) =>
+  toWallClock(Math.round(timeMs / MINUTE_MS) * MINUTE_MS, timeZone);
 
 /** 设备所在地的日期与时刻，如 12/23 14:05 */
 export const formatMoment = (timeMs: number) =>

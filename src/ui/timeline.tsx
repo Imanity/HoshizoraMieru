@@ -3,8 +3,8 @@ import type { Span } from 'keshiki-engine/core/astro/passage';
 import { RAD } from 'keshiki-engine/core/math/vec3';
 import { SAMPLE_MS } from 'keshiki-engine/core/meteors/night';
 import { busiest, type Rate } from 'keshiki-engine/core/meteors/rates';
-import { toWallClock } from 'keshiki-engine/core/time/zone';
 import { type ReactNode, useMemo } from 'react';
+import { nearestMinute } from './format.ts';
 import type { SkyMark } from './sky-marks.ts';
 
 /** 太阳高度（度）对应的时间轴底色，由夜到昼 */
@@ -61,10 +61,9 @@ export function Timeline(props: TimelineProps) {
   const range: Span = props.range ?? [startMs, startMs + DAY_MS];
   const position = (time: number) => positionIn(range, time);
   const isShown = (time: number) => time >= range[0] && time <= range[1];
-  const clock = (time: number) =>
-    toWallClock(Math.round(time / MINUTE_MS) * MINUTE_MS, timeZone).time;
+  const clock = (time: number) => nearestMinute(time, timeZone).time;
   const best = busiest(meteors);
-  const minuteOf = (time: number) => Math.floor((time - startMs) / MINUTE_MS);
+  const minuteOf = (time: number) => Math.round((time - startMs) / MINUTE_MS);
   // 以正午为起点，图形按同一坐标绘制，再裁出要显示的一段
   const [left, right] = range.map((time) => ((time - startMs) / DAY_MS) * WIDTH);
   const viewBox = `${left} 0 ${right - left} ${HEIGHT}`;

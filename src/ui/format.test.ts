@@ -7,12 +7,20 @@ import {
   formatDuration,
   formatElevation,
   formatRange,
+  nearestMinute,
   parseCoordinates,
 } from './format.ts';
 
 it('方位附带八方位名称', () => {
   expect(formatAzimuth(180 * RAD)).toBe('南 180.0°');
   expect(formatAzimuth(359.9 * RAD)).toBe('北 359.9°');
+});
+
+it('时刻四舍五入到分钟，临近午夜时进到次日', () => {
+  const at = (time: string) => nearestMinute(Date.parse(`2026-11-04T${time}Z`), 'Asia/Shanghai');
+  expect(at('08:26:29')).toEqual({ date: '2026-11-04', time: '16:26' });
+  expect(at('08:26:30')).toEqual({ date: '2026-11-04', time: '16:27' });
+  expect(at('15:59:50')).toEqual({ date: '2026-11-05', time: '00:00' });
 });
 
 it.each([
