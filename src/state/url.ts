@@ -27,6 +27,10 @@ const WRITTEN = [
   'cameraSettings',
 ] as const satisfies (keyof AppState)[];
 
+/** 秒数为零时省略；过境与食既等差几秒，画面就不同 */
+const formatTime = (timeMs: number) =>
+  `${new Date(timeMs).toISOString().slice(0, 19).replace(/:00$/, '')}Z`;
+
 /**
  * 场景 → 网址片段。片段不会发送给服务器，机位只留在用户手中。
  * 实时模式不写时间；但拍摄计划离不开日期，显示画框时总是写入。
@@ -39,7 +43,7 @@ export function formatHash(state: AppState) {
     name: place.name,
     ...(outlook.eyeHeightM === STANDING.eyeHeightM ? {} : { h: `${outlook.eyeHeightM}` }),
     ...(outlook.refraction ? {} : { refraction: '0' }),
-    ...(rate === 1 && !framing ? {} : { t: `${new Date(timeMs).toISOString().slice(0, 16)}Z` }),
+    ...(rate === 1 && !framing ? {} : { t: formatTime(timeMs) }),
     az: degrees(pointing.azimuth, 4),
     alt: degrees(pointing.altitude, 4),
     fov: degrees(pointing.fov, 3),

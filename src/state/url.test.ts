@@ -21,6 +21,12 @@ describe('网址中的场景', () => {
     expect(restored.pointing?.altitude).toBeCloseTo(scene.pointing.altitude, 5);
   });
 
+  it('时间精确到秒，整分钟时不写秒数', () => {
+    expect(formatHash(scene)).toContain('t=2027-08-12T18%3A30Z');
+    const timeMs = scene.timeMs + 50_000;
+    expect(parseHash(formatHash({ ...scene, timeMs })).timeMs).toBe(timeMs);
+  });
+
   it('实时模式不固定时间', () => {
     expect(parseHash(formatHash({ ...scene, rate: 1 })).timeMs).toBeUndefined();
     const framed = formatHash({ ...scene, rate: 1, framing: true });
