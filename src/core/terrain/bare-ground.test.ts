@@ -71,7 +71,8 @@ describe('去掉混在高程中的楼高', () => {
   });
 });
 
-it('机位的海拔与天际线随地面一起修正，各级仍以同一只眼睛为准', () => {
+// 平时约 3 秒，机器繁忙时可能超过默认的 5 秒
+it('机位的海拔与天际线随地面一起修正，各级仍以同一只眼睛为准', { timeout: 20_000 }, () => {
   const site = { latitude: 31 * RAD, longitude: 121 * RAD };
   // 平地高 5 m，机位四周 200 m 见方内的高程多出 15 m
   const levels = Array.from({ length: NEAREST_ZOOM - FARTHEST_ZOOM + 1 }, (_, i) => {
