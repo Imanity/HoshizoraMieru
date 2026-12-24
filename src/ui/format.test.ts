@@ -6,7 +6,9 @@ import {
   formatDates,
   formatDuration,
   formatElevation,
+  formatPrecipitation,
   formatRange,
+  formatVisibility,
   nearestMinute,
   parseCoordinates,
 } from './format.ts';
@@ -14,6 +16,21 @@ import {
 it('方位附带八方位名称', () => {
   expect(formatAzimuth(180 * RAD)).toBe('南 180.0°');
   expect(formatAzimuth(359.9 * RAD)).toBe('北 359.9°');
+});
+
+it.each([
+  [2.42, 0, '雨 2.4 mm/h'],
+  [0, 0.7, '雪 0.7 cm/h'],
+  [0.5, 0.2, '雨 0.5 mm/h，雪 0.2 cm/h'],
+  [0.04, 0, '无'],
+  [null, null, null],
+])('雨 %s 与雪 %s 写作 %s', (rain, snow, expected) => {
+  expect(formatPrecipitation(rain, snow)).toBe(expected);
+});
+
+it('浓雾中的能见度写到 10 m', () => {
+  expect(formatVisibility(234)).toBe('230 m');
+  expect(formatVisibility(1600)).toBe('2 km');
 });
 
 it('时刻四舍五入到分钟，临近午夜时进到次日', () => {

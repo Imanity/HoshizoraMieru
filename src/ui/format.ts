@@ -48,6 +48,23 @@ export const formatEyeHeight = (eyeHeightM: number) => `离地 ${eyeHeightM} m`;
 export const formatHeight = (heightM: number) =>
   `${heightM < 0 ? '−' : '+'}${Math.abs(heightM).toFixed(1)} m`;
 
+/** 不到 1 km 时写到 10 m：浓雾中差几百米就是两种景象 */
+export const formatVisibility = (visibilityM: number) =>
+  visibilityM < 1000
+    ? `${Math.round(visibilityM / 10) * 10} m`
+    : `${Math.round(visibilityM / 1000)} km`;
+
+/** 例如 雨 2.4 mm/h、雪 0.7 cm/h，雨夹雪时两者都写；不足 0.1 的写作「无」，没有预报时为 null */
+export function formatPrecipitation(rainMmH: number | null, snowCmH: number | null) {
+  if (rainMmH === null && snowCmH === null) return null;
+  const parts = [
+    { name: '雨', amount: rainMmH ?? 0, unit: 'mm/h' },
+    { name: '雪', amount: snowCmH ?? 0, unit: 'cm/h' },
+  ].map(({ name, amount, unit }) => ({ text: `${name} ${amount.toFixed(1)} ${unit}`, amount }));
+  const falling = parts.filter(({ amount }) => amount >= 0.05);
+  return falling.map(({ text }) => text).join('，') || '无';
+}
+
 export const formatPercent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /** 粗略的范围，保留两位有效数字，例如 120–300；上下限相同时只写一个数 */

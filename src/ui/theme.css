@@ -674,7 +674,12 @@ select {
 .condition dl {
   display: grid;
   grid-template-columns: repeat(4, auto);
+  row-gap: 6px;
   justify-content: space-between;
+}
+
+.condition .whole-row {
+  grid-column: 1 / -1;
 }
 
 .condition dt {

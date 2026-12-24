@@ -1,7 +1,7 @@
 import { mayHaveModels } from 'keshiki-engine/core/buildings/model-tiles';
 import { bortleOf, toSqm } from 'keshiki-engine/core/photometry/light-pollution';
 import { CLEAR_COVER } from 'keshiki-engine/core/weather/climate';
-import type { Weather } from 'keshiki-engine/core/weather/forecast';
+import { downfall, type Weather } from 'keshiki-engine/core/weather/forecast';
 import { WEATHER_CREDIT } from 'keshiki-engine/data/credits';
 import { artificialSky } from 'keshiki-engine/state/light-pollution';
 import {
@@ -14,7 +14,7 @@ import {
 import { changeOutlook, useScene } from '../state/store.ts';
 import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
-import { formatMoment, formatPercent } from './format.ts';
+import { formatMoment, formatPercent, formatPrecipitation, formatVisibility } from './format.ts';
 import { LayerSwitch } from './layer-switch.tsx';
 import { MeteorReport } from './meteors.tsx';
 import { SnowReport } from './snow-report.tsx';
@@ -142,7 +142,8 @@ function WeatherReport() {
   );
 }
 
-function Forecast({ weather: { cover, visibilityM, aerosolDepth } }: { weather: Weather }) {
+function Forecast({ weather }: { weather: Weather }) {
+  const { cover, visibilityM, aerosolDepth, rainMmH, snowCmH } = weather;
   const [low, mid, high] = cover.map(formatPercent);
   return (
     <>
@@ -161,7 +162,11 @@ function Forecast({ weather: { cover, visibilityM, aerosolDepth } }: { weather: 
         </div>
         <div>
           <dt>能见度</dt>
-          <dd>{visibilityM === null ? '—' : `${Math.round(visibilityM / 1000)} km`}</dd>
+          <dd>{visibilityM === null ? '—' : formatVisibility(visibilityM)}</dd>
+        </div>
+        <div className="whole-row">
+          <dt>降水</dt>
+          <dd>{formatPrecipitation(rainMmH, snowCmH) ?? '—'}</dd>
         </div>
       </dl>
       <p className="message">
@@ -170,6 +175,11 @@ function Forecast({ weather: { cover, visibilityM, aerosolDepth } }: { weather: 
           ? '通透度没有这一时刻的预报，按标准大气计。'
           : `气溶胶光学厚度 ${aerosolDepth.toFixed(2)}，已计入通透度。`}
       </p>
+      {downfall(weather) > 0 && (
+        <p className="message">
+          雨雪使远处变淡、云层变暗，浓淡是推算的；<strong>不画雨丝与雪片</strong>。
+        </p>
+      )}
     </>
   );
 }
