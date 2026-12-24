@@ -1,4 +1,5 @@
 import { FACADE, type Massing, WALL_STRIDE } from './massing.ts';
+import type { ModelShape } from './model-mesh.ts';
 
 /** 每 1/16° 一列：月亮移过一列约 15 秒，数公里外的塔尖也不会显得太宽 */
 export const COLUMNS = 5760;
@@ -21,28 +22,37 @@ export interface Silhouette {
   owners: Uint32Array;
 }
 
-/** 由墙面求轮廓；墙面的坐标以眼睛为原点 */
-export function silhouetteOf({
-  walls,
-  wallTints,
-  wallOwners,
-}: Pick<Massing, 'walls' | 'wallTints' | 'wallOwners'>): Silhouette {
-  const tops = new Float32Array(COLUMNS).fill(NOTHING);
-  const bottoms = new Float32Array(COLUMNS).fill(NOTHING);
-  const distances = new Float32Array(COLUMNS);
-  const facings = new Float32Array(COLUMNS);
-  const curtains = new Uint8Array(COLUMNS);
-  const owners = new Uint32Array(COLUMNS);
-  for (let i = 0; i < walls.length; i += WALL_STRIDE) {
-    const [ax, ay, bx, by] = walls.subarray(i, i + 4);
-    const ground = walls[i + 10];
-    const top = Math.max(walls[i + 5], walls[i + 6]);
-    const index = i / WALL_STRIDE;
-    const curtain = Number(wallTints[index * 4 + 3] === FACADE.curtain);
-    const cross = ax * by - ay * bx;
-    const outward = cross > 0 ? -1 : 1;
-    const facing = Math.atan2(outward * (by - ay), outward * (ax - bx));
-    const raise = (column: number, distance: number) => {
+/** 某方位在第几列 */
+export const columnAt = (azimuth: number) => {
+  const column = Math.floor(azimuth / COLUMN_WIDTH);
+  return ((column % COLUMNS) + COLUMNS) % COLUMNS;
+};
+
+/** 一条棱的两端，以眼睛为原点：东、北、上，米 */
+type End = [x: number, y: number, z: number];
+
+/** 逐条棱描出轮廓。立体上看去最高的地方总在棱上 */
+class Outline {
+  private readonly silhouette: Silhouette = {
+    tops: new Float32Array(COLUMNS).fill(NOTHING),
+    bottoms: new Float32Array(COLUMNS).fill(NOTHING),
+    distances: new Float32Array(COLUMNS),
+    facings: new Float32Array(COLUMNS),
+    curtains: new Uint8Array(COLUMNS),
+    owners: new Uint32Array(COLUMNS),
+  };
+
+  /** facing 为所在的面朝向的方位，ground 为墙脚的高度 */
+  add(
+    [ax, ay, az]: End,
+    [bx, by, bz]: End,
+    facing: number,
+    ground: number,
+    curtain: boolean,
+    owner: number,
+  ) {
+    const { tops, bottoms, distances, facings, curtains, owners } = this.silhouette;
+    const raise = (column: number, distance: number, top: number) => {
       const c = ((column % COLUMNS) + COLUMNS) % COLUMNS;
       const altitude = Math.atan2(top, distance);
       if (altitude <= tops[c]) return;
@@ -50,28 +60,83 @@ export function silhouetteOf({
       bottoms[c] = Math.atan2(ground, distance);
       distances[c] = distance;
       facings[c] = facing;
-      curtains[c] = curtain;
-      owners[c] = wallOwners[index];
+      curtains[c] = Number(curtain);
+      owners[c] = owner;
     };
-    const start = (Math.atan2(ax, ay) / (2 * Math.PI)) * COLUMNS;
-    const turn = Math.atan2(ay * bx - ax * by, ax * bx + ay * by) / (2 * Math.PI);
-    const [from, to] = [start, start + turn * COLUMNS].sort((p, q) => p - q);
-    // 远处的一面墙不足一列宽，仍要算上
-    raise(Math.floor((from + to) / 2), Math.hypot((ax + bx) / 2, (ay + by) / 2));
+    const cross = ax * by - ay * bx;
+    const start = Math.atan2(ax, ay) / COLUMN_WIDTH;
+    const turn = Math.atan2(-cross, ax * bx + ay * by) / COLUMN_WIDTH;
+    const [from, to] = turn > 0 ? [start, start + turn] : [start + turn, start];
+    // 远处的一面墙、近乎竖直的塔尖不足一列宽，仍要算上
+    if (to - from < 1)
+      raise(
+        Math.floor((from + to) / 2),
+        Math.hypot((ax + bx) / 2, (ay + by) / 2),
+        Math.max(az, bz),
+      );
+    const [dx, dy] = [bx - ax, by - ay];
     for (let column = Math.ceil(from - 0.5); column + 0.5 <= to; column++) {
-      const azimuth = ((column + 0.5) / COLUMNS) * 2 * Math.PI;
-      const distance = cross / (Math.sin(azimuth) * (by - ay) - Math.cos(azimuth) * (bx - ax));
-      raise(column, distance);
+      const azimuth = (column + 0.5) * COLUMN_WIDTH;
+      const [toEast, toNorth] = [Math.sin(azimuth), Math.cos(azimuth)];
+      const distance = cross / (toEast * dy - toNorth * dx);
+      const along =
+        ((distance * toEast - ax) * dx + (distance * toNorth - ay) * dy) / (dx ** 2 + dy ** 2);
+      raise(column, distance, az + along * (bz - az));
     }
   }
-  return { tops, bottoms, distances, facings, curtains, owners };
+
+  /** 墙面的顶边；墙面的坐标以眼睛为原点 */
+  addWalls({ walls, wallTints, wallOwners }: Walls) {
+    for (let i = 0; i < walls.length; i += WALL_STRIDE) {
+      const [ax, ay, bx, by, , topA, topB] = walls.subarray(i, i + 7);
+      const index = i / WALL_STRIDE;
+      // 看得见的是朝着机位的一侧
+      const outward = ax * by - ay * bx > 0 ? -1 : 1;
+      this.add(
+        [ax, ay, topA],
+        [bx, by, topB],
+        Math.atan2(outward * (by - ay), outward * (ax - bx)),
+        walls[i + 10],
+        wallTints[index * 4 + 3] === FACADE.curtain,
+        wallOwners[index],
+      );
+    }
+  }
+
+  /** grounds 为各栋楼的地面高度 */
+  addModel({ positions, normals, tints, owners, indices }: ModelShape, grounds: number[]) {
+    for (let i = 0; i < indices.length; i += 3) {
+      const corners = [...indices.subarray(i, i + 3)];
+      const ends = corners.map((c) => [...positions.subarray(3 * c, 3 * c + 3)] as End);
+      const [first] = corners;
+      const owner = owners[first];
+      let [east, north] = normals.subarray(4 * first);
+      const [x, y] = ends[0];
+      if (Math.abs(normals[4 * first + 2]) > Math.hypot(east, north)) [east, north] = [-x, -y];
+      else if (east * x + north * y > 0) [east, north] = [-east, -north];
+      const facing = Math.atan2(east, north);
+      const curtain = tints[4 * first + 3] === FACADE.curtain;
+      for (let k = 0; k < 3; k++)
+        this.add(ends[k], ends[(k + 1) % 3], facing, grounds[owner], curtain, owner);
+    }
+  }
+
+  finish() {
+    return this.silhouette;
+  }
 }
 
-/** 某方位在第几列 */
-export const columnAt = (azimuth: number) => {
-  const column = Math.floor(azimuth / COLUMN_WIDTH);
-  return ((column % COLUMNS) + COLUMNS) % COLUMNS;
-};
+type Walls = Pick<Massing, 'walls' | 'wallTints' | 'wallOwners'>;
+
+export function silhouetteOf(
+  walls: Walls,
+  models: { shapes: ModelShape[]; grounds: number[] } | null = null,
+) {
+  const outline = new Outline();
+  outline.addWalls(walls);
+  for (const shape of models?.shapes ?? []) outline.addModel(shape, models?.grounds ?? []);
+  return outline.finish();
+}
 
 /** 某方位上建筑的高度，弧度；没有建筑时为 −90° */
 export const silhouetteAltitude = (silhouette: Silhouette | null | undefined, azimuth: number) =>

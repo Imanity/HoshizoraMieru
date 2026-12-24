@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { facadeOf, parseColor } from './appearance.ts';
+import { facadeOf, isTower, parseColor, usageClass } from './appearance.ts';
 import { cityLikeness, guessHeight, statedBottom, statedHeight } from './height.ts';
 
 it('颜色由 sRGB 换算为反照率，认不出的不用', () => {
@@ -7,6 +7,14 @@ it('颜色由 sRGB 换算为反照率，认不出的不用', () => {
   expect(parseColor('#808080')?.[1]).toBeCloseTo(0.8 * 0.2159, 3);
   expect(parseColor('red')).toBeNull();
   expect(parseColor(undefined)).toBeNull();
+});
+
+it('铁塔不开窗：占地虽大，平均截面很细', () => {
+  // 由 PLATEAU 的模型量得的平均截面与高度：晴空塔、东京塔，以及横滨与西新宿最细长的高楼
+  expect([isTower(2666 * 635, 635), isTower(855 * 332, 332)]).toEqual([true, true]);
+  expect([isTower(999 * 253, 253), isTower(1331 * 212, 212)]).toEqual([false, false]);
+  expect(facadeOf({ class: usageClass('業務施設') }, 2000, 0, 60)).toBe('curtain');
+  expect(facadeOf({ class: usageClass('共同住宅') }, 2000, 0, 60)).toBe('windows');
 });
 
 it('按用途、大小与高度选择外墙', () => {

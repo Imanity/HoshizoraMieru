@@ -3,12 +3,15 @@ import type { Townscape } from '../core/buildings/obstacles.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { LoweredTerrain } from '../core/terrain/elevation-map.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
+import type { ModelPart } from './building-models.ts';
 
 export interface BuildingRequest extends Point {
   /** 楼脚立在这样的地形上；不给出时只下载，不生成形体 */
   levels?: LevelHeights[];
   /** 多载入的宽度，供随后移动，米 */
   marginM: number;
+  /** 随后换上实测的城市模型；多下载至多 40 MB，目前只有日本 */
+  detailed: boolean;
   /** 正在保存机位时，存入的缓存 */
   keepIn?: string;
 }
@@ -24,6 +27,9 @@ export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
   /** 载入了多远以内的；城市密集处不到设定的范围，米 */
   reachM: number;
   count: number;
+  /** 实测的城市模型；其中的楼不再按地图绘制 */
+  models: ModelPart[];
+  modelled: number;
   /** 其中高度为估计的 */
   guessed: number;
   /** 更远处另外画出的高楼 */
@@ -43,11 +49,17 @@ export interface Town {
   lowered: LoweredTerrain | null;
 }
 
-export type BuildingReply = { id: number } & (
-  | { town: Town | null }
-  | { progress: number }
-  | { error: string }
-);
+/** 先按地图画出建筑，再换上实测的模型 */
+export type Stage = 'buildings' | 'models';
+
+export type ReplyBody =
+  { stage: Stage; progress: number } | { town: Town } | { done: true } | { error: string };
+
+export interface BuildingEvents {
+  onProgress?: (stage: Stage, fraction: number) => void;
+  /** 每有一份新的结果就调用一次，后来的取代先前的 */
+  onTown?: (town: Town) => void;
+}
 
 let worker: Worker | undefined;
 let requests = 0;
@@ -59,25 +71,30 @@ let requests = 0;
 export function loadBuildings(
   request: BuildingRequest,
   signal: AbortSignal,
-  onProgress: (fraction: number) => void = () => {},
+  { onProgress, onTown }: BuildingEvents,
 ) {
   worker ??= new Worker(new URL('./buildings.worker.ts', import.meta.url), { type: 'module' });
   const [target, id] = [worker, ++requests];
-  return new Promise<Town | null>((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     const finish = (settle: () => void) => {
       target.removeEventListener('message', receive);
       target.removeEventListener('error', fail);
       settle();
     };
-    const receive = ({ data }: MessageEvent<BuildingReply>) => {
+    const receive = ({ data }: MessageEvent<{ id: number } & ReplyBody>) => {
       if (data.id !== id) return;
-      if ('progress' in data) onProgress(data.progress);
-      else finish(() => ('error' in data ? reject(new Error(data.error)) : resolve(data.town)));
+      if ('progress' in data) onProgress?.(data.stage, data.progress);
+      else if ('town' in data) onTown?.(data.town);
+      else finish(() => ('error' in data ? reject(new Error(data.error)) : resolve()));
     };
     const fail = (event: ErrorEvent) => finish(() => reject(new Error(event.message)));
+    const cancel = () => {
+      target.postMessage({ cancelled: id });
+      finish(() => reject(signal.reason));
+    };
     target.addEventListener('message', receive);
     target.addEventListener('error', fail);
-    signal.addEventListener('abort', () => finish(() => reject(signal.reason)), { once: true });
+    signal.addEventListener('abort', cancel, { once: true });
     const root = new URL(import.meta.env.BASE_URL, document.baseURI).href;
     target.postMessage({ id, request, root } satisfies BuildingJob);
   });

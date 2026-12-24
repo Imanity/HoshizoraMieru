@@ -47,9 +47,9 @@ src/
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
     planner/      拱桥拼接、推荐时段；流星雨计划的生成与编辑、所需物资
     water/        潮汐的调和分析与推算、波浪、粗糙水面的反射
-    buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住
+    buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住；实测模型的选取、放置与照片的受光
     weather/      预报与历史云量的解析、云层的高度与形状
-  data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises）/ base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / snow（sentinel、geotiff）/ ground-imagery / assets（随应用发布的数据）/ credits（署名）
+  data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型）/ base-map / geocoding / light-pollution / pollution-map / weather / cloud-imagery / snow（sentinel、geotiff）/ ground-imagery / assets（随应用发布的数据）/ credits（署名）
                   service-worker、app-files、place-cache、queue、offline：离线使用
   engine/
     layers/       每个图层一个文件
@@ -91,6 +91,7 @@ flowchart LR
 - 高程瓦片的下载、解码与天际线计算，地表影像的解码，水面范围的描绘，建筑的形体，积雪的拼合与推算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
 - 建筑是独立的图层，与地面以真实的深度互相遮挡。地面与建筑都要画的影子、疏密与路灯写在 `SkyUniforms` 与 `shaders/daylight.glsl` 中，两者共用。标注的遮挡、升落时刻与测光不读取画面，而是用 Worker 一并算出的天际轮廓 `Silhouette`。
 - 地形与建筑互相依赖：楼脚立在地形上，地形又要按建筑抹平。先画原来的地形；建筑的 Worker 收到各级高程后，把抹平的地形与建筑一起交回，由 `state/buildings.ts` 同时换上。
+- 有实测模型的地方，同一个 Worker 接着下载模型，再交回第二份完整的建筑，天际轮廓与楼名一并更新；任何一步失败，第一份仍然有效。图层只管新旧两份的交替，不区分来源。
 - 水面归入地面图层：是水、是雪还是岩石，在同一个像素里按比例混合。倒影中的天空由 `engine/mirror.ts` 在主画面之前单独画一遍，用的是同一批天体图层。
 - 光污染与云写入 `SkyConditions`，天空亮度、自动曝光、地面照明与肉眼可见的星等都由它推出，不需要各自处理。
 
@@ -133,13 +134,13 @@ interface SkyLayer {
 
 野外常常没有网络。断网时要用到的内容分两类，都存在浏览器的 Cache Storage 中：
 
-| 内容                                   | 何时存入                                           | 使用时                 |
-| -------------------------------------- | -------------------------------------------------- | ---------------------- |
-| 程序、星表、银河等底图、搜索目录、星座 | 首次打开、底图载完之后                             | 先用本机的             |
-| 其余随应用发布的数据（光污染、暗星等） | 用到时，或保存机位时全部存入；远处的高楼只存四周的 | 先用本机的             |
-| 机位四周的地形、山峰、水面、建筑与影像 | 保存机位时                                         | 先用本机的             |
-| 天气预报、积雪、潮汐                   | 保存机位时；此后联网打开时更新                     | 先联网，失败才用本机的 |
-| 页面                                   | 随 Service Worker 一起                             | 先联网，3 秒后用本机的 |
+| 内容                                                     | 何时存入                                           | 使用时                 |
+| -------------------------------------------------------- | -------------------------------------------------- | ---------------------- |
+| 程序、星表、银河等底图、搜索目录、星座                   | 首次打开、底图载完之后                             | 先用本机的             |
+| 其余随应用发布的数据（光污染、暗星等）                   | 用到时，或保存机位时全部存入；远处的高楼只存四周的 | 先用本机的             |
+| 机位四周的地形、山峰、水面、建筑（连同实测的模型）与影像 | 保存机位时                                         | 先用本机的             |
+| 天气预报、积雪、潮汐                                     | 保存机位时；此后联网打开时更新                     | 先联网，失败才用本机的 |
+| 页面                                                     | 随 Service Worker 一起                             | 先联网，3 秒后用本机的 |
 
 - **随应用发布的文件**由 Service Worker（`src/data/service-worker.ts`）提供。文件清单与内容摘要在构建时写入，缓存以「路径加摘要」为键：新旧版本可以并存，更新时只下载有变化的文件。下载内容与摘要不符时照常使用，但不存入。首页内嵌在 Service Worker 里，与它所引用的程序总是同一版本。
 - **机位的数据**由 `src/data/place-cache.ts` 管理，与 Service Worker 无关。每个机位占一份缓存；重新保存时先写新的，全部成功才删去旧的。四周多存 2 km，现场定位与事先所选略有出入也不会缺；预报与积雪可供 5 km 内借用。地表影像连同各级较粗的瓦片一起存，移动后新看到的地方由它们代替。积雪、建筑或地表影像未能载入时，其余内容照常保存，并在机位下注明。最近一次拼出的积雪图另存一份（`src/data/snow-store.ts`），一小时内刷新页面或保存同一机位时直接取用。瓦片排队下载，同时不超过 12 块，以免慢网络下互相拖到超时。

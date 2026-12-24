@@ -1,6 +1,7 @@
 import { loadSnow } from '../data/snow.ts';
 import { preloadTerrain } from '../data/terrain.ts';
 import { loadWater } from '../data/water.ts';
+import { savesData } from './saves-data.ts';
 import { NEARBY_M, type Place, reportDownload, type SceneState, useScene } from './scene.ts';
 import { isSnowSettled, snowPeriodAt } from './snow.ts';
 
@@ -12,19 +13,6 @@ const isIdle = (state: SceneState) =>
   isSnowSettled(state) &&
   state.survey.pending === 0 &&
   Object.keys(state.downloads).length === 0;
-
-/** 部分浏览器没有这一接口 */
-interface NetworkInformation {
-  /** 用户在系统或浏览器中要求节省流量 */
-  saveData?: boolean;
-  type?: string;
-}
-
-/** 使用手机流量或要求节省流量时，只下载看得见的 */
-function savesData() {
-  const { connection } = navigator as Navigator & { connection?: NetworkInformation };
-  return connection?.saveData === true || connection?.type === 'cellular';
-}
 
 /** 补全四周眼下看不见的积雪，移动后不必再找影像 */
 async function completeSnow(signal: AbortSignal, onProgress: (fraction: number) => void) {

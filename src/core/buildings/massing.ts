@@ -1,4 +1,5 @@
 import earcut, { flatten } from 'earcut';
+import { GrowingArray } from '../math/growing-array.ts';
 import { FLOOR_M } from './height.ts';
 import { type Corner, clip, distanceToEdge, type Ring, signedArea } from './outline.ts';
 import { acrossAt, apexOf, axesOf, heightAlong, profileOf, roofHeight, taperOf } from './roof.ts';
@@ -46,49 +47,28 @@ export interface Massing {
  * 墙脚往地下多伸这么多：高程数据的起伏不会让楼悬空，埋住的部分由地面遮挡。
  * 码头上的楼要一直伸到水面以下：高程数据把码头也算作地面。
  */
-const BURIED_M = 12;
+export const BURIED_M = 12;
 /** 广角画面中直线是弯的，张角超过这么大的墙要分段；弧度 */
-const LONGEST_ARC = 0.12;
+export const LONGEST_ARC = 0.12;
 const MOST_PIECES = 48;
 /** 平屋顶只有从高处才看得见：比眼睛高出这么多的不画，米 */
 const ROOF_IN_SIGHT_M = 5;
-/** 窗的间距，米 */
-const BAY_M = { min: 2.6, range: 1.8 };
+/** 窗的间距，米；随 seed 而异 */
+export const bayWidth = (seed: number) => 2.6 + 1.8 * seed;
 /** 法线以带符号的字节存放 */
-const NORMAL_SCALE = 127;
+export const NORMAL_SCALE = 127;
 
-/** 边写边加倍的数组，几百万个数值时比普通数组省一半以上内存 */
-class Buffer<T extends Float32Array | Uint32Array | Int8Array | Uint8Array> {
-  private length = 0;
-  constructor(private data: T) {}
-
-  push(...values: number[]) {
-    if (this.length + values.length > this.data.length) {
-      const Data = this.data.constructor as new (length: number) => T;
-      const larger = new Data(this.data.length * 2);
-      larger.set(this.data);
-      this.data = larger;
-    }
-    this.data.set(values, this.length);
-    this.length += values.length;
-  }
-
-  finish() {
-    return this.data.slice(0, this.length) as T;
-  }
-}
-
-const toByte = (value: number) => Math.round(255 * Math.min(1, Math.max(0, value)));
+export const toByte = (value: number) => Math.round(255 * Math.min(1, Math.max(0, value)));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** 把一栋栋楼变成可以直接绘制的墙面与屋顶 */
 export class MassBuilder {
-  private readonly walls = new Buffer(new Float32Array(1 << 14));
-  private readonly wallTints = new Buffer(new Uint8Array(1 << 12));
-  private readonly wallOwners = new Buffer(new Uint32Array(1 << 10));
-  private readonly roofs = new Buffer(new Float32Array(1 << 12));
-  private readonly roofNormals = new Buffer(new Int8Array(1 << 12));
-  private readonly roofTints = new Buffer(new Uint8Array(1 << 12));
+  private readonly walls = new GrowingArray(new Float32Array(1 << 14));
+  private readonly wallTints = new GrowingArray(new Uint8Array(1 << 12));
+  private readonly wallOwners = new GrowingArray(new Uint32Array(1 << 10));
+  private readonly roofs = new GrowingArray(new Float32Array(1 << 12));
+  private readonly roofNormals = new GrowingArray(new Int8Array(1 << 12));
+  private readonly roofTints = new GrowingArray(new Uint8Array(1 << 12));
 
   /** 目前为止最低与最高处，相对眼睛，米；没有墙时均为 0 */
   extent = { lowestM: 0, highestM: 0 };
@@ -151,7 +131,7 @@ export class MassBuilder {
     for (const [a, b] of edges(ring)) {
       if (a.cut) continue;
       const length = Math.hypot(b.x - a.x, b.y - a.y);
-      const bays = Math.max(1, Math.round(length / (BAY_M.min + BAY_M.range * seed)));
+      const bays = Math.max(1, Math.round(length / bayWidth(seed)));
       const pieces = piecesFor(length, distanceToEdge(a, b));
       for (let i = 0; i < pieces; i++) {
         const [from, to] = [i / pieces, (i + 1) / pieces];
@@ -237,7 +217,8 @@ const piecesFor = (length: number, distance: number) =>
   Math.min(MOST_PIECES, Math.max(1, Math.ceil(length / (LONGEST_ARC * Math.max(1, distance)))));
 
 /** 调整层高，使楼层恰好为整数 */
-const floorHeight = (heightM: number) => heightM / Math.max(1, Math.round(heightM / FLOOR_M));
+export const floorHeight = (heightM: number) =>
+  heightM / Math.max(1, Math.round(heightM / FLOOR_M));
 
 /** 在给定的各条平行于屋脊的线处，把边断开 */
 function splitAt(ring: Ring, breaks: number[], axes: ReturnType<typeof axesOf>): Ring {

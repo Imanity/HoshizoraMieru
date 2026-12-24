@@ -53,7 +53,8 @@ export interface TerrainState {
 /** 天空与地面 */
 export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
 /** 现场条件 */
-export type ConditionId = 'lightPollution' | 'buildings' | 'snow' | 'water' | 'weather' | 'meteors';
+export type ConditionId =
+  'lightPollution' | 'buildings' | 'models' | 'snow' | 'water' | 'weather' | 'meteors';
 /** 各类标注；labels 为总开关 */
 export type AnnotationId =
   | 'compass'
@@ -98,7 +99,8 @@ export interface OfflineState {
 export type LoadStatus = 'loading' | 'ready' | 'unavailable';
 
 /** 知道完成了多少的下载；surroundings 为预载四周的内容 */
-export type DownloadId = 'terrain' | 'imagery' | 'buildings' | 'snow' | 'water' | 'surroundings';
+export type DownloadId =
+  'terrain' | 'imagery' | 'buildings' | 'models' | 'snow' | 'water' | 'surroundings';
 
 /** 异步载入的内容；未就绪时 items 为空 */
 export interface Loadable<T> {
@@ -225,6 +227,7 @@ export const useScene = create<SceneState>(() => ({
     ground: true,
     lightPollution: true,
     buildings: true,
+    models: true,
     snow: true,
     water: true,
     weather: false,

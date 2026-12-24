@@ -30,7 +30,7 @@ export function addFarTowers(
   highRises: HighRise[],
   site: Point,
   levels: LevelHeights[],
-  isDrawn: (corner: Point, distanceM: number) => boolean,
+  isDrawn: (outline: Point[], distanceM: number, tower: Tower) => boolean,
   firstOwner: number,
 ): Tower[] {
   const toLocal = eastNorthOf(site);
@@ -41,8 +41,9 @@ export function addFarTowers(
     const distanceM = Math.hypot(...toLocal(corner));
     const heightM = Math.max(...sections.map(([, topM]) => topM));
     if (distanceM > FAR_M || heightM < distanceM * LEAST_ALTITUDE) continue;
-    if (isDrawn(corner, distanceM)) continue;
-    const owner = firstOwner + towers.push({ name, heightM, guessed: guessed === 1 }) - 1;
+    const tower = { name, heightM, guessed: guessed === 1 };
+    if (isDrawn(outlines[0], distanceM, tower)) continue;
+    const owner = firstOwner + towers.push(tower) - 1;
     const ground = lowestAround(levels, corner) - distanceM ** 2 * EARTH_CURVE;
     const seed = seedOf(sections[0].join());
     for (const [i, [bottomM, topM, spireM]] of sections.entries()) {

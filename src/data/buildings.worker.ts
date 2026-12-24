@@ -8,6 +8,8 @@ import {
 } from '../core/buildings/appearance.ts';
 import { BuiltUpMap } from '../core/buildings/built-up.ts';
 import { addFarTowers, FAR_M } from '../core/buildings/far-towers.ts';
+import { lowestGround } from '../core/buildings/footing.ts';
+import { fallsShort } from '../core/buildings/footprints.ts';
 import {
   cityLikeness,
   guessHeight,
@@ -18,9 +20,8 @@ import {
 import type { HighRise } from '../core/buildings/high-rises.ts';
 import { areaOf, MassBuilder } from '../core/buildings/massing.ts';
 import { nameOf, type Tower, townscapeOf } from '../core/buildings/obstacles.ts';
-import { clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
+import { type Corner, clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
 import { silhouetteOf } from '../core/buildings/silhouette.ts';
-import { fromHalf } from '../core/math/half-float.ts';
 import { RAD } from '../core/math/vec3.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import { BuildingBulk } from '../core/terrain/bare-ground.ts';
@@ -29,10 +30,12 @@ import { eastNorthOf } from '../core/terrain/geodesy.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import { fromMercator, metersPerPixel, toMercator, worldSize } from '../core/terrain/mercator.ts';
 import { EARTH_CURVE } from '../core/terrain/skyline.ts';
+import { buildModels, type Models } from './building-models.ts';
 import { BUILDING_ZOOM, loadBuildingTile, parseTile } from './building-tiles.ts';
-import type { BuildingJob, BuildingReply, BuildingRequest, Town } from './buildings.ts';
+import type { BuildingJob, BuildingRequest, ReplyBody, Stage, Town } from './buildings.ts';
 import { includesBuildings } from './elevation-tiles.ts';
 import { loadHighRises } from './high-rises.ts';
+import { downloadModels } from './model-download.ts';
 import { retry } from './retry.ts';
 
 const TILES = 2 ** BUILDING_ZOOM;
@@ -42,8 +45,9 @@ const RADIUS_M = 5_000;
 const BUDGET_BYTES = 12e6;
 /** 瓦片的一角可以更远；超出这么多的不画，米 */
 const CORNER_M = RADIUS_M * 1.5;
-/** 楼脚的高度取占地四周这么宽范围内的最低处：高程数据混有楼高，占地之内偏高，米 */
-const AROUND_M = 15;
+/** 地图与模型的高度相差不到这个比例，便认为说的是同一栋；此时占地按这么多倍计，优先采用它的名称 */
+const SAME_HEIGHT = 0.1;
+const MATCHING = 1e6;
 
 type Tags = HeightTags &
   LookTags & {
@@ -140,17 +144,6 @@ function boundsIn(level: LevelHeights, tile: Tile, extent: number, ring: Ring) {
   return [...across.map((v) => v * scale + x), ...down.map((v) => v * scale + y)];
 }
 
-/** 轮廓四周的地面有多低，相对眼睛 */
-function lowestGround(level: LevelHeights, [west, east, north, south]: number[]) {
-  const margin = AROUND_M / level.spacingM;
-  const cell = (value: number) => Math.min(level.size - 1, Math.max(0, Math.floor(value)));
-  let lowest = Number.POSITIVE_INFINITY;
-  for (let y = cell(north - margin); y <= cell(south + margin); y++)
-    for (let x = cell(west - margin); x <= cell(east + margin); x++)
-      lowest = Math.min(lowest, fromHalf(level.heights[y * level.size + x]));
-  return lowest;
-}
-
 /** 各块瓦片中的建筑，以及大致的占地面积，m² */
 const footprintsOf = (tile: Tile, layer: VectorTileLayer | undefined, latitude: number) =>
   featuresOf(layer).map((feature) => {
@@ -183,6 +176,7 @@ function survey(
   site: Point,
   levels: LevelHeights[],
   bumpy: boolean,
+  models: Models | null,
 ): Town {
   const builder = new MassBuilder();
   const builtUp = new BuiltUpMap();
@@ -194,8 +188,62 @@ function survey(
   const city = cityLikeness(footprints.map(({ areaM2 }) => areaM2));
   const lowered = bumpy ? lowerTerrain(footprints, city, levels, site) : null;
   const level = { ...levels[0], ...lowered?.levels[0] };
-  const towers: Tower[] = [];
+  /** 前面的各栋是实测的模型 */
+  const towers: Tower[] = models?.towers.map((tower) => ({ ...tower })) ?? [];
+  /** 各栋模型的名称来自哪里：地图上在它以内的各栋中，先取高度相符的，再取占地最大的 */
+  const named = new Map<number, number>();
+  const isModelled = (outline: Ring, { name, heightM }: Pick<Tower, 'name' | 'heightM'>) => {
+    const largest = models?.footprints.replacing(outline) ?? null;
+    if (!models || largest === null || !name) return largest !== null;
+    // 塔楼与裙楼分开时，占地最多的往往是裙楼，名称应当归塔楼
+    const twin = models.footprints
+      .within(outline)
+      .find((owner) => Math.abs(heightM / towers[owner].heightM - 1) < SAME_HEIGHT);
+    const owner = twin ?? largest;
+    const rank = areaOf([outline]) * (twin === undefined ? 1 : MATCHING);
+    if (rank > (named.get(owner) ?? 0)) {
+      named.set(owner, rank);
+      towers[owner].name = name;
+    }
+    return true;
+  };
 
+  /** 一处轮廓以内最高的模型，米 */
+  const tallestIn = (outline: Ring) =>
+    (models?.footprints.within(outline) ?? []).reduce(
+      (tallest, owner) => Math.max(tallest, towers[owner].heightM),
+      0,
+    );
+  const toRing = (tile: Tile, extent: number, points: Corner[]) =>
+    points.map(({ x, y, cut }) => {
+      const [latitude, longitude] = fromMercator(
+        (tile.x + x / extent) / TILES,
+        (tile.y + y / extent) / TILES,
+      );
+      const [east, north] = toLocal({ latitude, longitude });
+      return { x: east, y: north, cut };
+    });
+  /**
+   * 地图上标注的高度，与原处最高的模型。分成部件的楼合在一起看：
+   * 塔楼与裙楼在模型中常是两栋，只看裙楼会误以为差得很远
+   */
+  const heights = new Map<string, { statedM: number; modelM: number }>();
+  const compareHeights = (tile: Tile, feature: VectorTileFeature) => {
+    const tags = tagsOf(feature);
+    const id = tags.building_id ?? tags.id;
+    const known = heights.get(id) ?? { statedM: 0, modelM: 0 };
+    known.statedM = Math.max(known.statedM, statedHeight(tags) ?? 0);
+    for (const [outer] of classifyRings(feature.loadGeometry()))
+      known.modelM = Math.max(known.modelM, tallestIn(toRing(tile, feature.extent, outer)));
+    heights.set(id, known);
+  };
+  const lacksModel = (id: string) => {
+    const { statedM, modelM } = heights.get(id) ?? { statedM: 0, modelM: 0 };
+    return fallsShort(modelM, statedM);
+  };
+
+  /** 按地图画出的各栋 */
+  const drawn = new Set<number>();
   /** 分成部件的楼；跨在几块瓦片上时只算一栋 */
   const wholes = new Map<string, Whole>();
   const wholeOf = (tags: Tags) => {
@@ -230,30 +278,22 @@ function survey(
       const ground = lowestGround(level, boundsIn(level, tile, extent, pieces[0]));
       const rings = pieces
         .filter((ring) => ring.length > 2)
-        .map((ring, i) =>
-          wind(
-            ring.map(({ x, y, cut }) => {
-              const [latitude, longitude] = fromMercator(
-                (tile.x + x / extent) / TILES,
-                (tile.y + y / extent) / TILES,
-              );
-              const [east, north] = toLocal({ latitude, longitude });
-              return { x: east, y: north, cut };
-            }),
-            i === 0,
-          ),
-        );
+        .map((ring, i) => wind(toRing(tile, extent, ring), i === 0));
       const [outer] = rings;
       const [{ x, y }] = outer;
       // 人站在楼里时四面是墙，不如当它不存在
       if (Math.hypot(x, y) > CORNER_M || contains(outer, 0, 0)) continue;
       const areaM2 = areaOf(rings);
       const stated = statedHeight(tags);
+      const known = whole ? towers[whole.owner] : { name: nameOf(tags), heightM: stated ?? 0 };
+      if (statedBottom(tags) === 0) builtUp.add(x, y, areaM2);
+      if (!lacksModel(tags.building_id ?? tags.id) && isModelled(outer, known)) continue;
       const topM = stated ?? guessHeight(tags.class, areaM2, city, seed);
       const bottomM = Math.min(statedBottom(tags), topM);
       const owner = whole?.owner ?? towers.length;
       if (whole) towers[owner].heightM = Math.max(towers[owner].heightM, topM);
-      else towers.push({ name: nameOf(tags), heightM: topM, guessed: stated === null });
+      else towers.push({ name: known.name, heightM: topM, guessed: stated === null });
+      drawn.add(owner);
       const facade = facadeOf(looks, areaM2, bottomM, topM);
       builder.add({
         rings,
@@ -272,10 +312,13 @@ function survey(
         seed,
         owner,
       });
-      if (bottomM === 0) builtUp.add(x, y, areaM2);
     }
   };
 
+  if (models)
+    for (const [i, { building, building_part }] of layersOf.entries())
+      for (const feature of [...featuresOf(building), ...featuresOf(building_part)])
+        compareHeights(tiles[i], feature);
   for (const [i, tile] of tiles.entries()) {
     const layers = layersOf[i];
     const parts = featuresOf(layers.building_part).filter((feature) => {
@@ -295,16 +338,22 @@ function survey(
       addFeature(tile, part, wholeOf({ id }));
     }
   }
+  const modelled = models?.towers.length ?? 0;
   const near = {
-    ...builder.extent,
-    count: towers.length,
-    guessed: towers.filter(({ guessed }) => guessed).length,
+    lowestM: Math.min(builder.extent.lowestM, models?.lowestM ?? 0),
+    highestM: Math.max(builder.extent.highestM, models?.highestM ?? 0),
+    count: drawn.size + modelled,
+    modelled,
+    guessed: [...drawn].filter((owner) => towers[owner].guessed).length,
   };
 
   const loaded = new Set(tiles.map(({ x, y }) => `${x}/${y}`));
-  const isDrawn = ({ latitude, longitude }: Point, distanceM: number) => {
+  const isDrawn = (outline: Point[], distanceM: number, tower: Tower) => {
+    const [{ latitude, longitude }] = outline;
     const [x, y] = toMercator(latitude, longitude).map((value) => Math.floor(value * TILES));
-    return distanceM <= CORNER_M && loaded.has(`${x}/${y}`);
+    if (distanceM <= CORNER_M && loaded.has(`${x}/${y}`)) return true;
+    const ring = outline.map(toLocal).map(([east, north]) => ({ x: east, y: north }));
+    return !fallsShort(tallestIn(ring), tower.heightM) && isModelled(ring, tower);
   };
   const far = addFarTowers(builder, highRises, site, levels, isDrawn, towers.length);
 
@@ -312,8 +361,12 @@ function survey(
   const { wallOwners, ...massing } = builder.finish();
   const buildings = {
     ...massing,
+    models: (models?.shapes ?? []).map(({ owners: _, ...shape }, i) => ({
+      ...shape,
+      photo: models?.photos[i] ?? null,
+    })),
     ...near,
-    ...townscapeOf(silhouetteOf({ ...massing, wallOwners }), [...towers, ...far]),
+    ...townscapeOf(silhouetteOf({ ...massing, wallOwners }, models), [...towers, ...far]),
     builtUp: builtUp.finish(),
     site: { latitude, longitude, eyeElevationM: level.eyeElevationM },
     reachM,
@@ -323,8 +376,8 @@ function survey(
 }
 
 /** 其中的大块数据，交给主线程时不必复制 */
-const buffersOf = ({ buildings, lowered }: Town) =>
-  [
+const largeParts = ({ buildings, lowered }: Town) => [
+  ...[
     buildings.walls,
     buildings.wallTints,
     buildings.roofs,
@@ -332,28 +385,72 @@ const buffersOf = ({ buildings, lowered }: Town) =>
     buildings.roofTints,
     ...Object.values(buildings.silhouette),
     buildings.builtUp,
+    ...buildings.models.flatMap(({ photo: _, ...shape }) => Object.values(shape)),
     ...(lowered?.levels ?? []).flatMap(({ heights, normals, sky }) => [
       heights,
       ...(normals && sky ? [normals, sky] : []),
     ]),
-  ].map(({ buffer }) => buffer as ArrayBuffer);
+  ].map(({ buffer }) => buffer as ArrayBuffer),
+  ...buildings.models.flatMap(({ photo }) => photo?.image ?? []),
+];
 
-self.onmessage = async ({ data }: MessageEvent<BuildingJob>) => {
-  const { id, request, root } = data;
-  const post = (reply: BuildingReply, transfer: Transferable[] = []) =>
-    self.postMessage(reply, { transfer });
-  try {
-    const { latitude, longitude, levels, keepIn } = request;
-    const far = loadHighRises(request, FAR_M, root).catch((error): HighRise[] => {
-      console.warn('远处的高楼未能载入', error);
-      return [];
+type Send = (reply: ReplyBody, transfer?: Transferable[]) => void;
+
+/** 先按地图画出四周的建筑，再换上实测的模型。后者数据量大，不能让画面一直等着 */
+async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send: Send) {
+  const { latitude, longitude, levels, keepIn, detailed } = request;
+  const report = (stage: Stage) => (progress: number) => send({ stage, progress });
+  const highRises = loadHighRises(request, FAR_M, root).catch((error): HighRise[] => {
+    console.warn('远处的高楼未能载入', error);
+    return [];
+  });
+  const tiles = await loadTiles(request, report('buildings'));
+  // 旧的离线机位没有留存这一项；无从得知时不修正
+  const bumpy = await includesBuildings(latitude, longitude, keepIn).catch(() => false);
+  const far = await highRises;
+  let bare = levels;
+  if (levels) {
+    const town = survey(tiles, far, request, levels, bumpy, null);
+    // 交给主线程后便不能再读，因此为模型留一份修正过的地形
+    bare = levels.map((level, i) => {
+      const lowered = town.lowered?.levels[i];
+      return lowered ? { ...level, ...lowered, heights: lowered.heights.slice() } : level;
     });
-    const tiles = await loadTiles(request, (progress) => post({ id, progress }));
-    // 旧的离线机位没有留存这一项；无从得知时不修正
-    const bumpy = await includesBuildings(latitude, longitude, keepIn).catch(() => false);
-    const town = levels ? survey(tiles, await far, request, levels, bumpy) : null;
-    post({ id, town }, town ? buffersOf(town) : []);
+    send({ town }, largeParts(town));
+  }
+  if (!detailed) return;
+  const reportModels = report('models');
+  // 查询目录也要一两秒，先让界面知道已经开始
+  reportModels(0);
+  try {
+    const loaded = await downloadModels(request, cancelled, reportModels);
+    if (!bare || loaded.length === 0) return;
+    const models = await buildModels(loaded, request, bare);
+    cancelled.throwIfAborted();
+    const town = survey(tiles, far, request, bare, false, models);
+    send({ town }, largeParts(town));
   } catch (error) {
-    post({ id, error: String(error) });
+    cancelled.throwIfAborted();
+    // 正在保存机位时须让人知道没有存全；平时已有按地图画出的，仍可以用
+    if (keepIn) throw error;
+    console.warn('城市模型未能载入', error);
+  }
+}
+
+const jobs = new Map<number, AbortController>();
+
+self.onmessage = async ({ data }: MessageEvent<BuildingJob | { cancelled: number }>) => {
+  if ('cancelled' in data) return jobs.get(data.cancelled)?.abort();
+  const { id } = data;
+  const controller = new AbortController();
+  jobs.set(id, controller);
+  const send: Send = (reply, transfer = []) => self.postMessage({ id, ...reply }, { transfer });
+  try {
+    await work(data, controller.signal, send);
+    send({ done: true });
+  } catch (error) {
+    if (!controller.signal.aborted) send({ error: String(error) });
+  } finally {
+    jobs.delete(id);
   }
 };

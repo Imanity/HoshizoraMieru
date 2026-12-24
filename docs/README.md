@@ -11,4 +11,4 @@
 | [shooting-planner.md](shooting-planner.md) | 取景框、银河拱桥、流星雨规划的算法与交互 | 规划功能变化时     |
 | [decisions.md](decisions.md)               | 关键决策及理由、待确认的假设             | 做出或推翻决策时   |
 
-**当前状态**：M0–M16 全部完成，已发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)。接下来是 [M17](roadmap.md#m17-带真实外观的城市模型)，另有 [增补建议](roadmap.md#增补建议)。
+**当前状态**：M0–M16 全部完成，已发布到 [GitHub Pages](https://imanity.github.io/HoshizoraMieru/)；[M17](roadmap.md#m17-带真实外观的城市模型) 的日本部分已完成，香港须先申请密钥。另有 [增补建议](roadmap.md#增补建议)。

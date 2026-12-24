@@ -369,6 +369,7 @@ export function createFrameBuilder() {
       shutterS: state.cameraSettings.shutterS,
       whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
       animate: viewing === 'eye' && !reducedMotion.matches,
+      reducedMotion: reducedMotion.matches,
       layers,
       comets: layers.comets
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)

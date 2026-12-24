@@ -10,6 +10,8 @@ export interface Credit {
   changes?: string;
   /** 来源方指定的致谢或引用，保留原文 */
   statement?: string;
+  /** 原文的语言，不写时为英文 */
+  language?: 'en' | 'ja';
 }
 
 /** 使用天气数据的地方都要显示 */
@@ -51,6 +53,17 @@ export const BUILDING_CREDIT = {
   url: 'https://docs.overturemaps.org/attribution/',
   terms: 'ODbL 1.0',
   changes: '拉伸成立体；没有高度的按类别与占地面积估计，外墙、窗户与灯光为示意',
+};
+
+/** 画出实测的城市模型时都要注明；原文的写法见其网站的使用条款 */
+export const MODEL_CREDIT = {
+  use: '日本城市的实景外观',
+  name: '国土交通省 PLATEAU 与各地方公共团体的 3D 都市模型',
+  url: 'https://www.mlit.go.jp/plateau/',
+  terms: '公共データ利用規約 1.0，与 CC BY 4.0 兼容',
+  changes: '整体移到地形上，除去照片中的光照后重新计算；近处的外墙与窗灯为示意',
+  statement: '「国土交通省 PLATEAU ウェブサイト」（https://www.mlit.go.jp/plateau/）を加工して作成',
+  language: 'ja' as const,
 };
 
 /** 铺在地形上的影像 */
@@ -191,6 +204,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       },
       GROUND_IMAGERY_CREDIT,
       BUILDING_CREDIT,
+      MODEL_CREDIT,
       SNOW_CREDIT,
       TIDE_CREDIT,
       {

@@ -1,6 +1,7 @@
 import { withAncestors } from '../core/terrain/imagery-tiles.ts';
 import { loadBuildings } from '../data/buildings.ts';
 import { loadImagery } from '../data/ground-imagery.ts';
+import { MODEL_BUDGET_BYTES } from '../data/model-download.ts';
 import {
   canWorkOffline,
   keepAppFiles,
@@ -14,6 +15,7 @@ import { loadTerrain } from '../data/terrain.ts';
 import { loadTide } from '../data/tide.ts';
 import { loadWater } from '../data/water.ts';
 import { loadForecast } from '../data/weather.ts';
+import { wantsModels } from './buildings.ts';
 import {
   type OfflineState,
   type Place,
@@ -36,7 +38,15 @@ const IMAGERY_BYTES = 2e6;
 const WATER_BYTES = 2e6;
 /** 建筑，实测山区不到 0.1 MB、县城 0.5–3.5 MB、城市 5–11 MB，按县城计 */
 const BUILDING_BYTES = 3e6;
-const SCENERY_BYTES = PLACE_BYTES + SNOW_BYTES + IMAGERY_BYTES + WATER_BYTES + BUILDING_BYTES;
+const keepsModels = (place: Place) => wantsModels(useScene.getState(), place);
+
+const sceneryBytes = (place: Place) =>
+  PLACE_BYTES +
+  SNOW_BYTES +
+  IMAGERY_BYTES +
+  WATER_BYTES +
+  BUILDING_BYTES +
+  (keepsModels(place) ? MODEL_BUDGET_BYTES : 0);
 /** 1 Mbps 下也能下完 */
 const SAVE_TIMEOUT_MS = 300_000;
 /** 约 6 米，大于网址中坐标的舍入误差 */
@@ -54,7 +64,8 @@ export const savedAs = (places: SavedPlace[], place: Place) =>
   places.find((saved) => isAt(saved, place)) ?? null;
 
 /** 保存一个机位还需下载的字节数，约数 */
-export const bytesToSave = async (place: Place) => (await missingBytes(place)) + SCENERY_BYTES;
+export const bytesToSave = async (place: Place) =>
+  (await missingBytes(place)) + sceneryBytes(place);
 
 const isWithin = (value: unknown, limit: number) =>
   typeof value === 'number' && Math.abs(value) <= limit;
@@ -103,7 +114,7 @@ function untilSnowSettles(signal: AbortSignal) {
 
 async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
   const appBytes = await missingBytes(place);
-  const total = appBytes + SCENERY_BYTES;
+  const total = appBytes + sceneryBytes(place);
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(place, report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
@@ -142,8 +153,17 @@ async function download(place: Place): Promise<Omit<SavedPlace, keyof Place>> {
     });
     const beforeBuildings = appBytes + PLACE_BYTES + IMAGERY_BYTES + WATER_BYTES;
     await attempt('buildings', () =>
-      loadBuildings({ ...place, marginM: KEPT_MARGIN_M, keepIn }, signal, (fraction) =>
-        report(beforeBuildings + fraction * BUILDING_BYTES),
+      loadBuildings(
+        { ...place, marginM: KEPT_MARGIN_M, detailed: keepsModels(place), keepIn },
+        signal,
+        {
+          onProgress: (stage, fraction) =>
+            report(
+              stage === 'buildings'
+                ? beforeBuildings + fraction * BUILDING_BYTES
+                : beforeBuildings + BUILDING_BYTES + fraction * MODEL_BUDGET_BYTES,
+            ),
+        },
       ),
     );
     await attempt('snow', async () => {

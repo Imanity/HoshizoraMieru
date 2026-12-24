@@ -1,3 +1,4 @@
+import { mayHaveModels } from '../core/buildings/model-tiles.ts';
 import { bortleOf, toSqm } from '../core/photometry/light-pollution.ts';
 import { CLEAR_COVER } from '../core/weather/climate.ts';
 import type { Weather } from '../core/weather/forecast.ts';
@@ -20,6 +21,7 @@ const SKY_QUALITY = { min: 16, max: 22, step: 0.05 };
 export function Conditions() {
   const lightPollution = useScene((s) => s.layers.lightPollution);
   const buildings = useScene((s) => s.layers.buildings);
+  const modelled = useScene((s) => mayHaveModels(s.place));
   const snow = useScene((s) => s.layers.snow);
   const water = useScene((s) => s.layers.water);
   const weather = useScene((s) => s.layers.weather);
@@ -31,6 +33,7 @@ export function Conditions() {
       <LayerSwitch id="buildings" label="建筑" />
       {buildings && (
         <div className="condition">
+          {modelled && <LayerSwitch id="models" label="实景外观" />}
           <BuildingReport />
         </div>
       )}

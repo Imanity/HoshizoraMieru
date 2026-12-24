@@ -10,7 +10,12 @@ export interface LookTags {
 /** 太小、太矮或细长的不开窗：棚子、天线、塔柱 */
 const LEAST_AREA_M2 = 40;
 const LEAST_HEIGHT_M = 2.5;
-const PILLAR = { areaM2: 150, slenderness: 10 };
+const PILLAR_AREA_M2 = 150;
+/**
+ * 高度与边长之比超过这么多的是塔。由实测的模型以平均截面计：
+ * 晴空塔为 12、东京塔 11、名古屋电视塔 15，东京与横滨的高楼都在 8 以内。
+ */
+const SLENDER = 10;
 /** 这么高的楼多为玻璃幕墙 */
 const TALL_M = 100;
 const TALL_OFFICE_M = 40;
@@ -38,11 +43,27 @@ const WINDOWLESS = new Set([
 ]);
 const OFFICES = new Set(['commercial', 'hotel', 'office']);
 
+/** PLATEAU 注明的用途 → 地图上的类别；见《3D都市モデル標準製品仕様書》的 Building_usage */
+const USAGES: Record<string, string> = {
+  業務施設: 'office',
+  商業施設: 'commercial',
+  宿泊施設: 'hotel',
+  運輸倉庫施設: 'warehouse',
+};
+
+export const usageClass = (usage: string | null) => USAGES[usage ?? ''];
+
+const isSlender = (areaM2: number, heightM: number) => heightM / Math.sqrt(areaM2) > SLENDER;
+
+/** 实测的楼有体积可用，据此认出占地很大的铁塔 */
+export const isTower = (volumeM3: number, heightM: number) =>
+  isSlender(volumeM3 / heightM, heightM);
+
 /** bottomM 与 topM 为底面与顶端离地的高度 */
 export function facadeOf(tags: LookTags, areaM2: number, bottomM: number, topM: number): Facade {
   const heightM = topM - bottomM;
   if (areaM2 < LEAST_AREA_M2 || heightM < LEAST_HEIGHT_M) return 'blank';
-  if (areaM2 < PILLAR.areaM2 && heightM / Math.sqrt(areaM2) > PILLAR.slenderness) return 'blank';
+  if (areaM2 < PILLAR_AREA_M2 && isSlender(areaM2, heightM)) return 'blank';
   if (tags.class && WINDOWLESS.has(tags.class)) return 'blank';
   const office = tags.class !== undefined && OFFICES.has(tags.class);
   if (tags.facade_material === 'glass' || topM >= TALL_M || (office && topM >= TALL_OFFICE_M))

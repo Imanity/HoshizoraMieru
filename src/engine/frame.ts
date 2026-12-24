@@ -125,6 +125,8 @@ export interface FrameState {
   whiteBalance: Vec3;
   /** 是否播放星点闪烁与水波：仅肉眼模式，且系统未要求减少动态效果 */
   animate: boolean;
+  /** 系统要求减少动态效果 */
+  reducedMotion: boolean;
   layers: Record<LayerId, boolean>;
   /** 场景时间，UTC 毫秒 */
   timeMs: number;

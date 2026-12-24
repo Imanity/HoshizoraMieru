@@ -1,47 +1,92 @@
-import { loadBuildings } from '../data/buildings.ts';
-import { isNearby, reportDownload, type SceneState, useScene } from './scene.ts';
+import { mayHaveModels } from '../core/buildings/model-tiles.ts';
+import { loadBuildings, type Town } from '../data/buildings.ts';
+import { savesData } from './saves-data.ts';
+import { isNearby, type Place, reportDownload, type SceneState, useScene } from './scene.ts';
 
-/** 需要为之载入建筑的地形；没有地形或关闭了建筑时为 null */
-const wantedGround = ({ terrain, layers }: SceneState) =>
-  layers.buildings && terrain.status === 'ready' ? terrain.ground : null;
+/** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型 */
+interface Basis {
+  ground: SceneState['terrain']['ground'];
+  detailed: boolean;
+}
+
+/** 是否换上实测的城市模型；流量紧张时不下载 */
+export const wantsModels = ({ layers }: Pick<SceneState, 'layers'>, place: Place) =>
+  layers.models && mayHaveModels(place) && !savesData();
+
+const isSame = (a: Basis | null, b: Basis | null) =>
+  a?.ground === b?.ground && a?.detailed === b?.detailed;
+
+/** 需要怎样的建筑；没有地形或关闭了建筑时为 null */
+const wantedBasis = (state: SceneState): Basis | null => {
+  const { terrain, layers } = state;
+  return layers.buildings && terrain.status === 'ready' && terrain.ground
+    ? { ground: terrain.ground, detailed: wantsModels(state, state.place) }
+    : null;
+};
 
 /** 地形就绪后载入四周的建筑：楼脚的高度取自地形，地形又要按建筑修正。返回停止函数。 */
 export function runBuildings() {
   let controller = new AbortController();
-  /** 现有的建筑所依据的地形，已去掉混在其中的楼高 */
-  let built: SceneState['terrain']['ground'] = null;
+  /** 现有的，与正在载入的建筑；其中的地形已去掉混入的楼高 */
+  let made: Basis | null = null;
+  let making: Basis | null = null;
+
+  const stop = () => {
+    controller.abort();
+    making = null;
+    reportDownload('buildings', null);
+    reportDownload('models', null);
+  };
+
+  /** 换上修正过的地形 */
+  const settle = ({ lowered }: Town, basis: Basis) => {
+    const { terrain } = useScene.getState();
+    if (!lowered || !terrain.ground) return;
+    const levels = terrain.ground.levels.map((level, i) => ({ ...level, ...lowered.levels[i] }));
+    basis.ground = { ...terrain.ground, levels };
+    const { elevationM, skyline } = lowered;
+    useScene.setState({ terrain: { ...terrain, elevationM, skyline, ground: basis.ground } });
+  };
 
   const load = async (state: SceneState) => {
-    controller.abort();
-    const ground = wantedGround(state);
+    const basis = wantedBasis(state);
+    if (basis && isSame(basis, making)) return;
+    stop();
     // 关闭后再打开，地形没有变时原来的仍可用
-    if (!ground || ground === built) return reportDownload('buildings', null);
+    if (!basis?.ground || isSame(basis, made)) return;
+    making = basis;
     controller = new AbortController();
     const { signal } = controller;
-    const report = (fraction: number) => reportDownload('buildings', fraction);
-    report(0);
+    const show = ({ buildings }: Town) => {
+      made = { ground: basis.ground, detailed: buildings.modelled > 0 };
+      useScene.setState({ buildings: { status: 'ready', items: buildings } });
+    };
+    /** 暂不换上的 */
+    let held: Town | null = null;
+    const onTown = (town: Town) => {
+      if (signal.aborted) return;
+      reportDownload('buildings', null);
+      settle(town, basis);
+      const { items } = useScene.getState().buildings;
+      // 在附近移动时，原来的模型仍在画面中：等新的模型就绪再换，免得外观来回变化
+      held = basis.detailed && items?.modelled && !town.buildings.modelled ? town : null;
+      if (!held) show(town);
+    };
+    reportDownload('buildings', 0);
     try {
-      const levels = ground.levels.map(({ normals: _, sky: __, ...level }) => level);
-      const town = await loadBuildings({ ...state.place, levels, marginM: 0 }, signal, report);
-      if (signal.aborted || !town) return;
-      const { lowered } = town;
-      const buildings = { status: 'ready', items: town.buildings } as const;
-      if (lowered) {
-        const levels = ground.levels.map((level, i) => ({ ...level, ...lowered.levels[i] }));
-        built = { ...ground, levels };
-        const { elevationM, skyline } = lowered;
-        const terrain = { ...state.terrain, elevationM, skyline, ground: built };
-        useScene.setState({ buildings, terrain });
-      } else {
-        built = ground;
-        useScene.setState({ buildings });
-      }
+      const levels = basis.ground.levels.map(({ normals: _, sky: __, ...level }) => level);
+      const { detailed } = basis;
+      await loadBuildings({ ...state.place, levels, marginM: 0, detailed }, signal, {
+        onTown,
+        onProgress: reportDownload,
+      });
+      if (held) show(held);
     } catch (error) {
       if (signal.aborted) return;
       console.warn('建筑未能载入', error);
       useScene.setState({ buildings: { status: 'unavailable', items: null } });
     }
-    if (!signal.aborted) reportDownload('buildings', null);
+    if (!signal.aborted) stop();
   };
 
   void load(useScene.getState());
@@ -53,7 +98,7 @@ export function runBuildings() {
           items: isNearby(state.place, previous.place) ? buildings.items : null,
         },
       }));
-    if (wantedGround(state) !== wantedGround(previous)) void load(state);
+    if (!isSame(wantedBasis(state), wantedBasis(previous))) void load(state);
   });
   const retry = () => {
     const state = useScene.getState();

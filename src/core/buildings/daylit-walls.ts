@@ -6,8 +6,8 @@ import { FULL_SHARE, type WallPatch } from './walls-in-view.ts';
  * 外墙的平均反照率，以及玻璃映出的天空与对面的楼折合多少天光，由 shaders/building.frag.glsl
  * 的窗墙比例、玻璃反射率与常见墙面求得。幕墙多为玻璃，日光大多反射到别处，因此看上去较暗。
  */
-const CURTAIN = { albedo: 0.11, mirrored: 0.12 };
-const WINDOWS = { albedo: 0.35, mirrored: 0.03 };
+export const WALL_ALBEDO = { curtain: 0.11, windows: 0.35 };
+const MIRRORED = { curtain: 0.12, windows: 0.03 };
 
 /** 街道两侧的楼互相遮挡，越低处见到的天空越少；以及地面反射的光。与 building.frag.glsl 一致 */
 const STREET_CANYON = { least: 0.45, clearM: 25 };
@@ -100,9 +100,10 @@ export function daylitWalls(
       const lit = sunlit(silhouette, { ...sun, azimuth: from }, spot, tallM);
       illuminance += sun.illuminance * facing * lit;
     }
-    const { albedo, mirrored } = curtains[column] ? CURTAIN : WINDOWS;
+    const kind = curtains[column] ? 'curtain' : 'windows';
+    const reflected = WALL_ALBEDO[kind] * illuminance + MIRRORED[kind] * skylight;
     weight += share;
-    logLight += share * Math.log((albedo * illuminance + mirrored * skylight) / Math.PI);
+    logLight += share * Math.log(reflected / Math.PI);
   }
   const covered = walls.reduce((sum, { share }) => sum + share, 0) / FULL_SHARE;
   return {

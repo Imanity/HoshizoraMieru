@@ -1,7 +1,16 @@
-// 建筑的外墙与屋顶。轮廓与高度取自地图数据，窗户、材质与窗灯都是示意
+// 建筑的外墙与屋顶。轮廓与高度取自地图数据，窗户、材质与窗灯都是示意；
+// 定义了 PHOTOGRAPHED 时为实测的城市模型，外观取自航拍照片，只有窗灯与反光是示意
 uniform float mirrorRise;
 /** 亮着灯的窗所占的比例：住宅与办公楼 */
 uniform vec2 litShares;
+
+/** 画出其中的哪些像素，见 building-meshes.ts */
+uniform vec2 shown;
+#ifdef PHOTOGRAPHED
+uniform sampler2D photo;
+in vec2 photoAt;
+flat in vec3 photoGain;
+#endif
 
 in vec3 spot;
 in vec3 facing;
@@ -105,8 +114,20 @@ vec4 windowShape(bool office) {
   return vec4(0.5 - 0.18 - 0.12 * wide, 0.5 + 0.18 + 0.12 * wide, 0.3, 0.8);
 }
 
+/** 浅色的墙与屋顶也很少反射更多的光 */
+const float MOST_ALBEDO = 0.85;
+
+/** 照片中的反照率；没有照片时第四通道为 0 */
+vec4 photographed() {
+#ifdef PHOTOGRAPHED
+  return vec4(min(vec3(MOST_ALBEDO), texture(photo, photoAt).rgb * photoGain), 1.0);
+#else
+  return vec4(0.0);
+#endif
+}
+
 /** 受光的墙面：反照率 × 照度 / π，未乘曝光 */
-vec3 facade(vec3 direction, vec3 normal, vec3 illuminance, vec3 sun, vec3 moon) {
+vec3 facade(vec3 direction, vec3 normal, vec3 illuminance, vec3 sun, vec3 moon, vec4 real) {
   bool office = int(round(tint.a * 255.0)) == CURTAIN;
   vec2 width = max(fwidth(pane), 1e-4);
   vec2 cell = floor(pane);
@@ -127,19 +148,29 @@ vec3 facade(vec3 direction, vec3 normal, vec3 illuminance, vec3 sun, vec3 moon) 
   vec3 frame = vec3(0.35) * illuminance / PI;
 
   vec2 tilt = vec2(chance(vec3(cell, 7.0)), chance(vec3(cell, 11.0))) - 0.5;
-  tilt *= 3.5 * WARP * (1.0 - smoothstep(0.5, 2.0, blur));
+  // 照片中的窗与示意的窗不在同一位置，不能看出一格格的反光
+  tilt *= 3.5 * WARP * (1.0 - smoothstep(0.5, 2.0, blur)) * (1.0 - real.a);
   vec3 reflected = reflect(direction, normalize(normal + tilt.x * vec3(-normal.y, normal.x, 0.0) + vec3(0.0, 0.0, tilt.y)));
   float base = office ? GLASS.y : GLASS.x;
   float reflectance = base + (1.0 - base) * pow(1.0 - clamp(-dot(direction, normal), 0.0, 1.0), 5.0);
   float drawn = mix(step(chance(vec3(cell, traits.y * 512.0)), CURTAINED), CURTAINED, smoothstep(0.4, 1.2, blur));
   // 幕墙内多是半透的卷帘，差别较小
   float indoors = mix(INDOORS.x, INDOORS.y, office ? 0.3 * drawn : drawn);
-  vec3 glass = reflectance * (reflectedScene(reflected) / exposure + flash(reflected, sunDirection, sun) + flash(reflected, moonDirection, moon))
-    + (1.0 - reflectance) * (indoors * illuminance / PI + lamplight(cell, width, office));
-  return wall * (1.0 - opening) + frame * (opening - glazed) + glass * glazed;
+  vec3 mirrored = reflectance * (reflectedScene(reflected) / exposure + flash(reflected, sunDirection, sun) + flash(reflected, moonDirection, moon));
+  float mirroring = mix(glazed, (shape.y - shape.x) * (shape.w - shape.z), real.a);
+  vec3 body = wall * (1.0 - opening) + frame * (opening - glazed) + glazed * (1.0 - reflectance) * indoors * illuminance / PI;
+  return mix(body, real.rgb * illuminance / PI, real.a) + mirroring * mirrored
+    + glazed * (1.0 - reflectance) * lamplight(cell, width, office);
+}
+
+/** 逐像素交错的数值，0–1。Jimenez 2014, Next Generation Post Processing in Call of Duty */
+float interleaved(vec2 pixel) {
+  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
 }
 
 void main() {
+  float turn = interleaved(gl_FragCoord.xy);
+  if (turn < shown.x || turn >= shown.y) discard;
   // 画倒影时，眼睛在水面以下的对称处
   vec3 direction = normalize(vec3(spot.xy, spot.z + mirrorRise));
   vec3 normal = normalize(facing);
@@ -160,7 +191,10 @@ void main() {
   // 路灯由下方照亮墙脚，越高处越暗
   vec3 lamps = streetLight * builtUpAt(spot.xy) * (normal.z < 0.1 ? 0.5 * exp(-max(0.0, above) / LAMP_HEIGHT_M) : 0.0);
   vec3 illuminance = skylight * open + bounced + lamps + sun * cosines.x + moon * cosines.y;
-  vec3 light = tint.a > 0.0 ? facade(direction, normal, illuminance, sun, moon) : tint.rgb * illuminance / PI;
+  vec4 real = photographed();
+  vec3 light = tint.a > 0.0
+    ? facade(direction, normal, illuminance, sun, moon, real)
+    : mix(tint.rgb, real.rgb, real.a) * illuminance / PI;
 
   // 第四通道供水面判断倒影中的建筑有多远，见 water.glsl
   color = vec4(min(vec3(6e4), throughAir(light * exposure, direction, range)), -range);

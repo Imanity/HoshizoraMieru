@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
+import { boxes, placed } from './box.fixture.ts';
 import { litShares } from './lamps.ts';
 import { WALL_STRIDE } from './massing.ts';
+import { ModelBuilder } from './model-mesh.ts';
 import { columnAt, silhouetteAltitude, silhouetteOf } from './silhouette.ts';
 
 /** 一面高出眼睛 top 米的墙 */
@@ -39,6 +41,40 @@ describe('建筑的轮廓', () => {
     expect(Math.max(...far.tops)).toBeCloseTo(0.02, 3);
     const both = new Float32Array([...wall(-9, 90, 9, 90, 9), ...wall(-9, 200, 9, 200, 60)]);
     expect(silhouetteAltitude(outline(both), 0.001)).toBeCloseTo(Math.atan2(60, 200), 3);
+  });
+});
+
+describe('城市模型的轮廓', () => {
+  const shapeOf = (...parts: Parameters<ModelBuilder['add']>) => {
+    const builder = new ModelBuilder();
+    builder.add(...parts);
+    const none = { walls: new Float32Array(), wallTints: new Uint8Array() };
+    const models = { shapes: [builder.finish()], grounds: [0, -3] };
+    return silhouetteOf({ ...none, wallOwners: new Uint32Array() }, models);
+  };
+
+  it('与同样大小的墙等高，记下是哪一栋、朝向哪里', () => {
+    const box = boxes({ west: -40, south: 100, width: 80, depth: 30, bottom: -3, top: 50 });
+    const tops = shapeOf(box, [placed({ owner: 1, groundM: -3 })]);
+    const facade = outline(wall(-40, 100, 40, 100, 50));
+    for (const azimuth of [0.001, 10 * RAD, 350 * RAD])
+      expect(silhouetteAltitude(tops, azimuth)).toBeCloseTo(silhouetteAltitude(facade, azimuth), 3);
+    expect(silhouetteAltitude(tops, 30 * RAD)).toBeCloseTo(-Math.PI / 2);
+    expect(tops.owners[0]).toBe(1);
+    expect(Math.cos(tops.facings[0])).toBeCloseTo(-1, 3);
+  });
+
+  it('倾斜的棱由低到高，不当作平顶', () => {
+    const slope = {
+      positions: Float32Array.of(-50, 200, 0, 50, 200, 0, 50, 200, 100),
+      uvs: null,
+      features: [0, 0, 0],
+      indices: Uint32Array.of(0, 1, 2),
+    };
+    const tops = shapeOf(slope, [placed()]);
+    expect(silhouetteAltitude(tops, Math.atan2(49, 200))).toBeCloseTo(Math.atan2(99, 206), 1);
+    expect(silhouetteAltitude(tops, 0.001)).toBeCloseTo(Math.atan2(50, 200), 2);
+    expect(silhouetteAltitude(tops, 2 * Math.PI - Math.atan2(40, 200))).toBeCloseTo(0.05, 1);
   });
 });
 

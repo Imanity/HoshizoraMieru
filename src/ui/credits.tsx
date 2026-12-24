@@ -3,6 +3,7 @@ import { CREDITS, type Credit } from '../data/credits.ts';
 import { Dialog } from './dialog.tsx';
 
 const REPOSITORY = 'https://github.com/Imanity/HoshizoraMieru';
+const DRACO = 'https://github.com/google/draco';
 
 export function Credits() {
   const [open, setOpen] = useState(false);
@@ -37,14 +38,15 @@ function CreditsDialog({ onClose }: { onClose(): void }) {
       ))}
       <p className="message">
         代码以 MIT 许可证<a href={REPOSITORY}>开源</a>，所用软件见
-        <a href={`${import.meta.env.BASE_URL}licenses.txt`}>第三方软件的许可证</a>。
+        <a href={`${import.meta.env.BASE_URL}licenses.txt`}>第三方软件的许可证</a>
+        ；城市模型的解码器为 Google 的 <a href={DRACO}>Draco</a>，依 Apache License 2.0 使用。
         天空亮度、云的形状、流星与彗星的外观为模拟，仅供规划参考。
       </p>
     </Dialog>
   );
 }
 
-function CreditEntry({ use, name, url, terms, changes, statement }: Credit) {
+function CreditEntry({ use, name, url, terms, changes, statement, language = 'en' }: Credit) {
   return (
     <div className="credit">
       <strong>{use}</strong>
@@ -54,7 +56,7 @@ function CreditEntry({ use, name, url, terms, changes, statement }: Credit) {
           {terms}
           {changes && `。改动：${changes}`}
         </small>
-        {statement && <small lang="en">{statement}</small>}
+        {statement && <small lang={language}>{statement}</small>}
       </div>
     </div>
   );
