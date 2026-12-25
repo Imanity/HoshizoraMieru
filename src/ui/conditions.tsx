@@ -185,7 +185,8 @@ function Forecast({ weather }: { weather: Weather }) {
       </p>
       {downfall(weatherAround(weather, elevationM)) > SLIGHT_DOWNFALL && (
         <p className="message">
-          雨雪使远处变淡、云层变暗，浓淡是推算的；<strong>不画雨丝与雪片</strong>。
+          雨雪使远处变淡、云层变暗，浓淡是推算的。
+          <strong>每一滴的位置与雪片的大小是示意</strong>；曝光约半秒以上时抹匀，看不见。
         </p>
       )}
     </>
