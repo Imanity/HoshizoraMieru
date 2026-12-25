@@ -3,6 +3,7 @@ import { bortleOf, toSqm } from 'keshiki-engine/core/photometry/light-pollution'
 import { CLEAR_COVER } from 'keshiki-engine/core/weather/climate';
 import { weatherAround } from 'keshiki-engine/core/weather/cloud-layers';
 import { downfall, type Weather } from 'keshiki-engine/core/weather/forecast';
+import { thunderNear } from 'keshiki-engine/core/weather/thunder';
 import { WEATHER_CREDIT } from 'keshiki-engine/data/credits';
 import { artificialSky } from 'keshiki-engine/state/light-pollution';
 import { siteOf } from 'keshiki-engine/state/scene';
@@ -22,6 +23,7 @@ import { LayerSwitch } from './layer-switch.tsx';
 import { LowCloudReport } from './low-cloud-report.tsx';
 import { MeteorReport } from './meteors.tsx';
 import { SnowReport } from './snow-report.tsx';
+import { useRelativeClock } from './wall-clock.ts';
 import { WaterReport } from './water-report.tsx';
 
 /** 可手动指定的天顶亮度：由市中心到没有光污染 */
@@ -179,6 +181,7 @@ function Forecast({ weather }: { weather: Weather }) {
           <dd>{formatPrecipitation(rainMmH, snowCmH) ?? '—'}</dd>
         </div>
       </dl>
+      <Thunder />
       <LowCloudReport weather={weather} elevationM={elevationM} />
       <p className="message">
         云量来自预报，<strong>云的形状和位置是示意</strong>。
@@ -194,6 +197,24 @@ function Forecast({ weather }: { weather: Weather }) {
       )}
       <WetGround />
     </>
+  );
+}
+
+/**
+ * 雷电的时间与位置都无法预报，只用文字提示。对照五处机场的报文，
+ * 预报有雷暴的日子八成确有雷暴，但有雷暴的日子只报出三成，因此必须写明会漏报。
+ */
+function Thunder() {
+  const span = useScene((s) => s.forecast.items && thunderNear(s.forecast.items.thunder, s.timeMs));
+  const clock = useRelativeClock();
+  if (!span) return null;
+  return (
+    <p className="message">
+      <strong>
+        预报 {clock(span[0])}—{clock(span[1])} 可能有雷暴
+      </strong>
+      ，画面不画闪电。时刻可能相差几小时，没有这条提示时也可能有雷暴；听到雷声应立即到室内或车内躲避。
+    </p>
   );
 }
 
