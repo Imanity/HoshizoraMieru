@@ -95,6 +95,7 @@ function Batch() {
   );
   return (
     <section className="downloads" data-shown={shown} aria-label="载入进度">
+      <Row {...summaryOf(items)} summary />
       {items.map((item) => (
         <Row key={item.label} {...item} />
       ))}
@@ -102,9 +103,22 @@ function Batch() {
   );
 }
 
-function Row({ label, fraction, detail, done }: Item) {
+/** 合成一行的总进度；只有一项时就是那一项。样式决定何时以它代替逐项的清单 */
+function summaryOf(items: Item[]): Item {
+  if (items.length === 1) return items[0];
+  const finished = items.filter(({ done }) => done).length;
+  const total = items.reduce((sum, { fraction }) => sum + (fraction ?? 0), 0);
+  return {
+    label: '载入',
+    fraction: total / items.length,
+    detail: `${finished}/${items.length}`,
+    ...(finished === items.length && { done: true }),
+  };
+}
+
+function Row({ label, fraction, detail, done, summary }: Item & { summary?: true }) {
   return (
-    <div className="download" data-done={done}>
+    <div className="download" data-done={done} data-summary={summary}>
       <span>{label}</span>
       <span>{done ? '✓' : (detail ?? (fraction === null ? '…' : formatPercent(fraction)))}</span>
       <div

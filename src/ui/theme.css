@@ -541,6 +541,16 @@ select {
   opacity: 0.55;
 }
 
+/* 首次载入有十几项，逐项列出会把展开的面板挤成一条，此时合成一行 */
+.download[data-summary],
+.corner:has(.tools .panel) .download:not([data-summary]) {
+  display: none;
+}
+
+.corner:has(.tools .panel) .download[data-summary] {
+  display: grid;
+}
+
 .bar {
   grid-column: 1 / -1;
   height: 2px;
@@ -1856,6 +1866,17 @@ select {
 @media (width < 640px) and (height < 720px) {
   .moon-summary {
     display: none;
+  }
+}
+
+/* 十几项全部列出约需 790 像素，再矮就会压住上面的按钮或下面的时间栏 */
+@media (height < 800px) {
+  .download:not([data-summary]) {
+    display: none;
+  }
+
+  .download[data-summary] {
+    display: grid;
   }
 }
 
