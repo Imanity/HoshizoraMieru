@@ -1,10 +1,10 @@
 import { REGION_RADIUS_M, type SnowPattern } from 'keshiki-engine/core/terrain/snow-line';
-import { freshSnowLine } from 'keshiki-engine/core/weather/ground-history';
 import { SNOW_CREDIT } from 'keshiki-engine/data/credits';
 import type { Snow } from 'keshiki-engine/data/snow';
 import { freshSnowOf, isBeyondForecast } from 'keshiki-engine/state/weather';
 import { useScene } from '../state/store.ts';
 import { formatDates, formatElevation, formatPercent } from './format.ts';
+import { freshSnowOnGround, highestGroundM } from './fresh-snow.ts';
 
 const AROUND = `方圆 ${REGION_RADIUS_M / 1000} km 内`;
 
@@ -66,13 +66,15 @@ function FreshSnowNote() {
   const weather = useScene((s) => s.layers.weather);
   const known = useScene((s) => !isBeyondForecast(s) && Boolean(s.forecast.items?.ground));
   const depthsCm = useScene(freshSnowOf);
+  const highestM = useScene(({ terrain: { ground } }) => ground && highestGroundM(ground));
   if (!weather) return '此后的降雪不在其中，打开「天气」可按预报补画。';
-  if (!known) return '此后的降雪不在其中。';
-  if (!depthsCm) return '按预报推算，此后没有新的积雪。';
+  if (!known || highestM === null) return '此后的降雪不在其中。';
+  const snow = depthsCm && freshSnowOnGround(depthsCm, highestM);
+  if (!snow) return '按预报推算，此后没有新的积雪。';
   return (
     <>
       此后的新雪按预报补画，<strong>是推算的示意，不计入上面的读数</strong>：
-      {describeFreshSnow(freshSnowLine(depthsCm))}。
+      {describeFreshSnow(snow.lineM)}。
     </>
   );
 }
