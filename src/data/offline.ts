@@ -1,6 +1,7 @@
 import { FAR_M } from 'keshiki-engine/core/buildings/far-towers';
 import type { Point } from 'keshiki-engine/core/photometry/pollution-atlas';
 import { isElsewhere } from 'keshiki-engine/data/high-rises';
+import { isLandmarkElsewhere } from 'keshiki-engine/data/landmarks';
 import { retry } from 'keshiki-engine/data/retry';
 import type { MissingFile } from './app-files.ts';
 import type { OfflineReply, OfflineRequest } from './service-worker.ts';
@@ -31,7 +32,7 @@ async function ask<T>(request: OfflineRequest): Promise<T> {
 /** 在某处要用、还没有存到本机的 */
 const missingFiles = async (place: Point) =>
   (await ask<MissingFile[]>({ type: 'missing' })).filter(
-    ({ path }) => !isElsewhere(path, place, FAR_M),
+    ({ path }) => !isElsewhere(path, place, FAR_M) && !isLandmarkElsewhere(path, place),
   );
 const sizeOf = (files: MissingFile[]) => files.reduce((sum, { bytes }) => sum + bytes, 0);
 
