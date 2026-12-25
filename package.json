@@ -17,7 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "keshiki-engine": "https://github.com/Imanity/KeshikiEngine/releases/download/v0.5.0/keshiki-engine-0.5.0.tgz",
+    "keshiki-engine": "https://github.com/Imanity/KeshikiEngine/releases/download/v0.6.0/keshiki-engine-0.6.0.tgz",
     "maplibre-gl": "6.23.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

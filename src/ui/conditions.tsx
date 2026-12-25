@@ -1,9 +1,11 @@
 import { mayHaveModels } from 'keshiki-engine/core/buildings/model-tiles';
 import { bortleOf, toSqm } from 'keshiki-engine/core/photometry/light-pollution';
 import { CLEAR_COVER } from 'keshiki-engine/core/weather/climate';
+import { weatherAround } from 'keshiki-engine/core/weather/cloud-layers';
 import { downfall, type Weather } from 'keshiki-engine/core/weather/forecast';
 import { WEATHER_CREDIT } from 'keshiki-engine/data/credits';
 import { artificialSky } from 'keshiki-engine/state/light-pollution';
+import { siteOf } from 'keshiki-engine/state/scene';
 import {
   CLIMATE,
   clearChanceOf,
@@ -16,12 +18,16 @@ import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
 import { formatMoment, formatPercent, formatPrecipitation, formatVisibility } from './format.ts';
 import { LayerSwitch } from './layer-switch.tsx';
+import { LowCloudReport } from './low-cloud-report.tsx';
 import { MeteorReport } from './meteors.tsx';
 import { SnowReport } from './snow-report.tsx';
 import { WaterReport } from './water-report.tsx';
 
 /** 可手动指定的天顶亮度：由市中心到没有光污染 */
 const SKY_QUALITY = { min: 16, max: 22, step: 0.05 };
+
+/** 机位处的雨雪不到这个稠密程度时，画面看不出变化 */
+const SLIGHT_DOWNFALL = 0.05;
 
 /** 现场条件：光污染、建筑、积雪、水面、天气与流星雨 */
 export function Conditions() {
@@ -145,6 +151,7 @@ function WeatherReport() {
 function Forecast({ weather }: { weather: Weather }) {
   const { cover, visibilityM, aerosolDepth, rainMmH, snowCmH } = weather;
   const [low, mid, high] = cover.map(formatPercent);
+  const elevationM = useScene((s) => siteOf(s).elevationM);
   return (
     <>
       <dl>
@@ -169,13 +176,14 @@ function Forecast({ weather }: { weather: Weather }) {
           <dd>{formatPrecipitation(rainMmH, snowCmH) ?? '—'}</dd>
         </div>
       </dl>
+      <LowCloudReport weather={weather} elevationM={elevationM} />
       <p className="message">
         云量来自预报，<strong>云的形状和位置是示意</strong>。
         {aerosolDepth === null
           ? '通透度没有这一时刻的预报，按标准大气计。'
           : `气溶胶光学厚度 ${aerosolDepth.toFixed(2)}，已计入通透度。`}
       </p>
-      {downfall(weather) > 0 && (
+      {downfall(weatherAround(weather, elevationM)) > SLIGHT_DOWNFALL && (
         <p className="message">
           雨雪使远处变淡、云层变暗，浓淡是推算的；<strong>不画雨丝与雪片</strong>。
         </p>
