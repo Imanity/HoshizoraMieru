@@ -12,6 +12,7 @@ import {
   isBeyondForecast,
   isStale,
   weatherOf,
+  wetnessOf,
 } from 'keshiki-engine/state/weather';
 import { changeOutlook, useScene } from '../state/store.ts';
 import { BuildingReport } from './building-report.tsx';
@@ -28,6 +29,8 @@ const SKY_QUALITY = { min: 16, max: 22, step: 0.05 };
 
 /** 机位处的雨雪不到这个稠密程度时，画面看不出变化 */
 const SLIGHT_DOWNFALL = 0.05;
+/** 潮湿的地面不到这个比例时，画面看不出变暗 */
+const SLIGHT_WETNESS = 0.1;
 
 /** 现场条件：光污染、建筑、积雪、水面、天气与流星雨 */
 export function Conditions() {
@@ -189,7 +192,20 @@ function Forecast({ weather }: { weather: Weather }) {
           <strong>每一滴的位置与雪片的大小是示意</strong>；曝光约半秒以上时抹匀，看不见。
         </p>
       )}
+      <WetGround />
     </>
+  );
+}
+
+/** 地面的干湿不是实况，必须注明 */
+function WetGround() {
+  const wetness = useScene((s) => Number(wetnessOf(s).toFixed(2)));
+  if (wetness < SLIGHT_WETNESS) return null;
+  return (
+    <p className="message">
+      露出的地面约 {formatPercent(wetness)} 潮湿，画得较暗。
+      <strong>干湿由雨量与蒸发推算，是示意</strong>：路面干得更快，泥土更慢。
+    </p>
   );
 }
 

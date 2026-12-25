@@ -1,6 +1,8 @@
 import { REGION_RADIUS_M, type SnowPattern } from 'keshiki-engine/core/terrain/snow-line';
+import { freshSnowLine } from 'keshiki-engine/core/weather/ground-history';
 import { SNOW_CREDIT } from 'keshiki-engine/data/credits';
 import type { Snow } from 'keshiki-engine/data/snow';
+import { freshSnowOf, isBeyondForecast } from 'keshiki-engine/state/weather';
 import { useScene } from '../state/store.ts';
 import { formatDates, formatElevation, formatPercent } from './format.ts';
 
@@ -51,7 +53,33 @@ function slopes({ northM, southM }: Extract<SnowPattern, { kind: 'line' }>) {
 }
 
 function SourceNote({ fromMs, toMs }: Snow) {
-  return `由 ${formatDates(fromMs, toMs)} 的卫星影像拼成，此后的降雪不在其中；云与阴影遮住的部分为推算。`;
+  return (
+    <>
+      由 {formatDates(fromMs, toMs)} 的卫星影像拼成，云与阴影遮住的部分为推算。
+      <FreshSnowNote />
+    </>
+  );
+}
+
+/** 影像之后的新雪只画在画面中，不改变雪线的读数 */
+function FreshSnowNote() {
+  const weather = useScene((s) => s.layers.weather);
+  const known = useScene((s) => !isBeyondForecast(s) && Boolean(s.forecast.items?.ground));
+  const depthsCm = useScene(freshSnowOf);
+  if (!weather) return '此后的降雪不在其中，打开「天气」可按预报补画。';
+  if (!known) return '此后的降雪不在其中。';
+  if (!depthsCm) return '按预报推算，此后没有新的积雪。';
+  return (
+    <>
+      此后的新雪按预报补画，<strong>是推算的示意，不计入上面的读数</strong>：
+      {describeFreshSnow(freshSnowLine(depthsCm))}。
+    </>
+  );
+}
+
+function describeFreshSnow(lineM: number | null) {
+  if (lineM === null) return '只有薄薄一层，各处都盖不住一半地面';
+  return `${lineM > 0 ? `约 ${formatElevation(lineM)} 以上` : '各处'}盖住一半以上的地面`;
 }
 
 function PastNote({ toMs, source: { past } }: Snow) {

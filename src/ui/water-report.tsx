@@ -1,6 +1,9 @@
 import { type Tide, tideAt, tideTurns } from 'keshiki-engine/core/water/tide';
+import { weatherAround } from 'keshiki-engine/core/weather/cloud-layers';
 import { TIDE_CREDIT } from 'keshiki-engine/data/credits';
+import { siteOf } from 'keshiki-engine/state/scene';
 import { windOf } from 'keshiki-engine/state/water';
+import { weatherOf } from 'keshiki-engine/state/weather';
 import { useMemo } from 'react';
 import { useScene } from '../state/store.ts';
 import { Slider } from './controls.tsx';
@@ -33,6 +36,9 @@ export function WaterReport() {
   );
 }
 
+/** 雨不到这么大时，看不出水面的变化，mm/h */
+const SLIGHT_RAIN = 0.1;
+
 const WIND_NOTES = {
   manual: '按指定的风速显示。',
   forecast: '风取自预报，可拖动滑杆改变。',
@@ -42,6 +48,11 @@ const WIND_NOTES = {
 function Wind() {
   const speed = useScene((s) => windOf(s).speed);
   const source = useScene((s) => windOf(s).source);
+  const raining = useScene((s) => {
+    const weather = s.layers.weather && weatherOf(s);
+    if (!weather) return false;
+    return (weatherAround(weather, siteOf(s).elevationM).rainMmH ?? 0) > SLIGHT_RAIN;
+  });
   const setWind = (windMps: number | null) => useScene.setState({ windMps });
   return (
     <>
@@ -53,7 +64,8 @@ function Wind() {
         onChange={setWind}
       />
       <p className="message">
-        <strong>波浪的形状为示意</strong>，起伏的程度按风速计算。{WIND_NOTES[source]}{' '}
+        <strong>波浪的形状为示意</strong>，起伏的程度按风速计算。{WIND_NOTES[source]}
+        {raining && '雨点激起的细波按雨强推算，使倒影更模糊。'}{' '}
         {source === 'manual' && (
           <button type="button" className="text-button" onClick={() => setWind(null)}>
             恢复
