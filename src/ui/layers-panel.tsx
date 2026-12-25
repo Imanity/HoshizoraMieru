@@ -5,6 +5,7 @@ import { toggleLayer, useScene } from '../state/store.ts';
 import { Conditions } from './conditions.tsx';
 import { ExposurePanel } from './exposure-panel.tsx';
 import { LayerSwitch } from './layer-switch.tsx';
+import { SkyArcsNote } from './sky-arcs-note.tsx';
 
 const SCENERY: { id: SceneryId; label: string }[] = [
   { id: 'stars', label: '恒星与行星' },
@@ -24,6 +25,8 @@ const ANNOTATIONS: { id: AnnotationId; label: string }[] = [
   { id: 'sunPath', label: '太阳轨迹' },
   { id: 'moonPath', label: '月亮轨迹' },
   { id: 'stations', label: '空间站' },
+  { id: 'rainbow', label: '彩虹' },
+  { id: 'halo', label: '日晕月晕' },
 ];
 const LANGUAGE_NAMES: Record<Language, string> = { zh: '中文', en: 'English', ja: '日本語' };
 const GRIDS: { id: GridId; label: string }[] = [
@@ -80,6 +83,7 @@ function Annotations() {
       </fieldset>
       <LanguagePicker disabled={!enabled} />
       <StationsNote />
+      <SkyArcsNote />
     </div>
   );
 }
