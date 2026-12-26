@@ -22,7 +22,7 @@ import type { Segment } from '../core/planner/segments.ts';
 export type MeteorSpan = 'night' | 'hour';
 
 /** 保存机位时可以缺少的内容 */
-export type SavedScenery = 'imagery' | 'buildings' | 'roads' | 'snow' | 'water';
+export type SavedScenery = 'imagery' | 'buildings' | 'roads' | 'season' | 'snow' | 'water';
 
 /** 已存到本机的机位 */
 export interface SavedPlace extends Place {

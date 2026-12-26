@@ -1,10 +1,11 @@
 import { REGION_RADIUS_M, type SnowPattern } from 'keshiki-engine/core/terrain/snow-line';
-import { SNOW_CREDIT, SNOW_DEPTH_CREDIT } from 'keshiki-engine/data/credits';
+import { SNOW_DEPTH_CREDIT } from 'keshiki-engine/data/credits';
 import type { Snow } from 'keshiki-engine/data/snow';
 import { freshSnowOf, isBeyondForecast } from 'keshiki-engine/state/weather';
 import { useScene } from '../state/store.ts';
 import { formatDates, formatElevation, formatPercent } from './format.ts';
 import { freshSnowOnGround, highestGroundM } from './fresh-snow.ts';
+import { SentinelNotice } from './sentinel-notice.tsx';
 
 const AROUND = `方圆 ${REGION_RADIUS_M / 1000} km 内`;
 
@@ -26,7 +27,7 @@ export function SnowReport() {
     <p className="message">
       <strong>{summarize(items)}</strong>
       {items.source.past ? <PastNote {...items} /> : <SourceNote {...items} />}
-      {status === 'loading' && '正在更新…'} <Notice {...items} />
+      {status === 'loading' && '正在更新…'} <SentinelNotice takenMs={items.toMs} />
     </p>
   );
 }
@@ -117,14 +118,5 @@ function PastNote(snow: Snow) {
       {past?.lines &&
         `过去 ${past.years} 年同期，雪线在 ${past.lines.map(formatElevation).join(' 至 ')} 之间。`}
     </>
-  );
-}
-
-/** 法律声明要求的原文，须写明数据的年份 */
-function Notice({ toMs }: Snow) {
-  return (
-    <a href={SNOW_CREDIT.url} lang="en">
-      Contains modified Copernicus Sentinel data [{new Date(toMs).getUTCFullYear()}]
-    </a>
   );
 }

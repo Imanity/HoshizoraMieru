@@ -57,6 +57,7 @@ function loadingItems(state: Watched): Item[] {
     ...known('建筑', downloads.buildings),
     ...known('道路', downloads.roads),
     ...known('实景外观', downloads.models),
+    ...known('季节颜色', downloads.season),
     ...known('积雪', downloads.snow),
     ...known('水面', downloads.water),
     ...unknown('光污染', layers.lightPollution && state.atlas.status === 'loading'),

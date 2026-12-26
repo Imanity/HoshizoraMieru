@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       keshiki-engine:
-        specifier: https://github.com/Imanity/KeshikiEngine/releases/download/v0.16.0/keshiki-engine-0.16.0.tgz
-        version: https://github.com/Imanity/KeshikiEngine/releases/download/v0.16.0/keshiki-engine-0.16.0.tgz(vite@8.4.5(@types/node@26.6.12))
+        specifier: https://github.com/Imanity/KeshikiEngine/releases/download/v0.17.0/keshiki-engine-0.17.0.tgz
+        version: https://github.com/Imanity/KeshikiEngine/releases/download/v0.17.0/keshiki-engine-0.17.0.tgz(vite@8.4.5(@types/node@26.6.12))
       maplibre-gl:
         specifier: 6.23.0
         version: 6.23.0(@types/react@19.3.4)(react@19.3.1)
@@ -723,9 +723,9 @@ packages:
   kdbush@4.1.0:
     resolution: {integrity: sha512-e9vurzrXJQrFX6ckpHP3bvj5l+9CnYzkxDNnNQ1h2QTqdWsUAJgXiKdGNcOa1EY85dU8KbQ+z/FdQdB7P+9yfQ==}
 
-  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.16.0/keshiki-engine-0.16.0.tgz:
-    resolution: {integrity: sha512-36cG1ZYeZ3dxKnTSmP+2jgEu2onZ9xZh4/elC6mkpDkSTR/kYIcP5Eo8+0Ajly3FWt9neeU7Wv9KeaMl2NNwCw==, tarball: https://github.com/Imanity/KeshikiEngine/releases/download/v0.16.0/keshiki-engine-0.16.0.tgz}
-    version: 0.16.0
+  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.17.0/keshiki-engine-0.17.0.tgz:
+    resolution: {integrity: sha512-nXzUTMAru4YMqAyLG8/in8YDGrIF41cL/XBmy6Nz6VvBEUqrBl7sCUWiHhb3sDcBEZ5M0/LpL1k/KBapskGzOQ==, tarball: https://github.com/Imanity/KeshikiEngine/releases/download/v0.17.0/keshiki-engine-0.17.0.tgz}
+    version: 0.17.0
     engines: {node: '>=24'}
     peerDependencies:
       vite: ^8.0.0
@@ -1427,7 +1427,7 @@ snapshots:
 
   kdbush@4.1.0: {}
 
-  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.16.0/keshiki-engine-0.16.0.tgz(vite@8.4.5(@types/node@26.6.12)):
+  keshiki-engine@https://github.com/Imanity/KeshikiEngine/releases/download/v0.17.0/keshiki-engine-0.17.0.tgz(vite@8.4.5(@types/node@26.6.12)):
     dependencies:
       '@mapbox/vector-tile': 3.0.0
       '@photostructure/tz-lookup': 11.8.0

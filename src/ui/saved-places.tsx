@@ -15,6 +15,7 @@ const SCENERY: Record<SavedScenery, string> = {
   imagery: '地表影像',
   buildings: '建筑与桥梁',
   roads: '道路',
+  season: '季节颜色',
   snow: '积雪',
   water: '水面与潮汐',
 };

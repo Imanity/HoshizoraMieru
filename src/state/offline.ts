@@ -11,6 +11,7 @@ import {
 } from 'keshiki-engine/data/place-cache';
 import { retry } from 'keshiki-engine/data/retry';
 import { loadRoads } from 'keshiki-engine/data/roads';
+import { loadSeason } from 'keshiki-engine/data/season';
 import { loadSnow } from 'keshiki-engine/data/snow';
 import { loadTerrain } from 'keshiki-engine/data/terrain';
 import { loadTide } from 'keshiki-engine/data/tide';
@@ -18,6 +19,7 @@ import { loadWater } from 'keshiki-engine/data/water';
 import { loadForecast } from 'keshiki-engine/data/weather';
 import { wantsModels } from 'keshiki-engine/state/buildings';
 import type { Place } from 'keshiki-engine/state/scene';
+import { seasonDateAt } from 'keshiki-engine/state/season';
 import { isSnowSettled } from 'keshiki-engine/state/snow';
 import { nearbySea } from 'keshiki-engine/state/water';
 import {
@@ -41,6 +43,8 @@ const KEY = 'hoshizora:places';
 const PLACE_BYTES = 14e6;
 /** 积雪的影像，实测 0.4–3.5 MB */
 const SNOW_BYTES = 3e6;
+/** 当季的地表颜色，实测 1–2 MB */
+const SEASON_BYTES = 2e6;
 /** 地表影像，实测 0.4–2 MB */
 const IMAGERY_BYTES = 2e6;
 /** 水面的地图瓦片与一年的潮位 */
@@ -54,6 +58,7 @@ const keepsModels = (place: Place) => wantsModels(useScene.getState(), place);
 const sceneryBytes = (place: Place) =>
   PLACE_BYTES +
   SNOW_BYTES +
+  SEASON_BYTES +
   IMAGERY_BYTES +
   WATER_BYTES +
   ROAD_BYTES +
@@ -192,6 +197,10 @@ async function download(
         },
       ),
     );
+    await attempt('season', () => {
+      const { dateMs } = seasonDateAt(Date.now(), Date.now());
+      return loadSeason({ ...place, skyline: terrain.skyline, dateMs, keepIn }, signal);
+    });
     await attempt('snow', async () => {
       await untilSnowSettles(signal);
       await loadSnow({ ...place, ...terrain, period: { kind: 'latest' }, keepIn }, signal);

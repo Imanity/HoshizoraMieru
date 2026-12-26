@@ -7,6 +7,7 @@ import { LogField } from './controls.tsx';
 import { formatCoordinates, formatEyeHeight, parseCoordinates } from './format.ts';
 import { Icon } from './icons.tsx';
 import { SavedPlaces } from './saved-places.tsx';
+import { SeasonNote } from './season-note.tsx';
 import { SnowReport } from './snow-report.tsx';
 
 // 地图库体积较大，打开面板时才载入
@@ -90,7 +91,8 @@ function GroundNote() {
   if (status !== 'ready') return null;
   return (
     <p className="message">
-      地表颜色取自 2020 年的卫星影像，不随季节变化；近处的纹理与雪缘的细节为示意。
+      <SeasonNote />
+      近处的纹理与雪缘的细节为示意。
       {raisedPeaks === null
         ? '山峰海拔未能载入，陡峭的峰顶可能偏低。'
         : raisedPeaks > 0 &&
