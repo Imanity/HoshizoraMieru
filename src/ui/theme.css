@@ -1869,8 +1869,8 @@ select {
   }
 }
 
-/* 十几项全部列出约需 790 像素，再矮就会压住上面的按钮或下面的时间栏 */
-@media (height < 800px) {
+/* 十七项全部列出约需 860 像素，再矮就会压住上面的按钮或下面的时间栏 */
+@media (height < 870px) {
   .download:not([data-summary]) {
     display: none;
   }

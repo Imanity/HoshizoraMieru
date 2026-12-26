@@ -53,6 +53,7 @@ function loadingItems(state: Watched): Item[] {
     ...unknown('彗星', layers.comets && state.comets.status === 'loading'),
     ...known('地形', downloads.terrain),
     ...unknown('准备地景', sources.ground === 'loading'),
+    ...unknown('水中倒影', sources.groundDetail === 'loading'),
     ...known('地表影像', downloads.imagery),
     ...known('建筑', downloads.buildings),
     ...known('道路', downloads.roads),
