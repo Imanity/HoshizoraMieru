@@ -61,6 +61,16 @@ describe('从上次离开的地方继续', () => {
     expect(resume('#lat=31&lon=103&t=2027-08-13T05:00Z')).toEqual({ lat: '31', lon: '103' });
   });
 
+  it('默认机位搬走以后，不再回到林中的旧址；自己选的机位不受影响', () => {
+    const view = 'az=180.0000&alt=14.0000&fov=100.000';
+    const former = '四姑娘山 · 猫鼻梁';
+    expect(resume(`#lat=30.98790&lon=102.85120&name=${former}&${view}&plan=arch`)).toEqual({
+      plan: 'arch',
+    });
+    const chosen = resume(`#lat=30.98790&lon=102.85130&name=${former}&${view}`);
+    expect(chosen).toMatchObject({ lat: '30.98790', lon: '102.85130', az: '180.0000' });
+  });
+
   it('尚未结束的计划连同时间一起保留', () => {
     const plan = '#lat=31&t=2027-08-12T20:00Z&plan=meteors&seg=p_2030_2105';
     expect(resume(plan)).toEqual(Object.fromEntries(new URLSearchParams(plan.slice(1))));

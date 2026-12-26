@@ -83,12 +83,17 @@ export interface AppState extends SceneState {
   offline: OfflineState;
 }
 
+/** 四姑娘山的四座山峰在画面中央 */
+const FIRST_AIM = { azimuth: 30 * RAD, altitude: 14 * RAD };
+
 export const useScene = create<AppState>(() => ({
+  // 公路边的观景台。同名的地名标在东面的山脊上，四周是树林
   ...initialScene({
     name: '四姑娘山 · 猫鼻梁',
-    latitude: 30.9879 * RAD,
-    longitude: 102.8512 * RAD,
+    latitude: 30.989 * RAD,
+    longitude: 102.8424 * RAD,
   }),
+  pointing: { ...FIRST_AIM, fov: 100 * RAD },
   rate: 0,
   meteorSpan: 'night',
   meteorAlignment: 'stars',
@@ -100,7 +105,7 @@ export const useScene = create<AppState>(() => ({
       focalLengthMm: 24,
       portrait: false,
     },
-    aim: { azimuth: 180 * RAD, altitude: 14 * RAD, roll: 0 },
+    aim: { ...FIRST_AIM, roll: 0 },
     arch: { overlap: 0.3, skyMargin: 12 * RAD, groundMargin: 10 * RAD, grid: null },
     tile: 0,
     scheme: 'fixed',

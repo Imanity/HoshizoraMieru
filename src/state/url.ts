@@ -11,6 +11,8 @@ const WRITE_DELAY_MS = 400;
 const SESSION_KEY = 'hoshizora:session';
 /** 拍摄计划的时间过去这么久后，不再停留在那一夜 */
 const PLAN_EXPIRES_MS = 12 * 3_600_000;
+/** 早先的默认机位，在树林里。没有换过机位的人，本机记着的仍是它 */
+const FORMER_DEFAULT = { lat: '30.98790', lon: '102.85120' };
 
 const degrees = (radians: number, digits: number) => (radians / RAD).toFixed(digits);
 
@@ -118,6 +120,8 @@ export function resumeFrom(session: string, nowMs: number) {
   const planned = parameters.has('plan') && Date.parse(parameters.get('t') ?? '');
   if (!planned || planned < nowMs - PLAN_EXPIRES_MS)
     for (const key of ['t', 'seg']) parameters.delete(key);
+  if (Object.entries(FORMER_DEFAULT).every(([key, value]) => parameters.get(key) === value))
+    for (const key of ['lat', 'lon', 'name', 'az', 'alt', 'fov']) parameters.delete(key);
   return `#${parameters}`;
 }
 
