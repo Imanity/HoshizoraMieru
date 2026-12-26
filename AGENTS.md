@@ -24,6 +24,7 @@
 ## 架构约束
 
 - 画面由渲染库 [KeshikiEngine](https://github.com/Imanity/KeshikiEngine)（与本仓库并列的 `../KeshikiEngine`）负责。渲染、天文与数据载入的改动在那边进行，这里只做界面、规划、离线与保存。
+- 用户要求给某座真实的地标建模、摆放或与照片对齐时，按 `../KeshikiEngine/.agents/skills/landmark-modeling/SKILL.md` 的步骤在那边完成。
 - `src/core/planner` 只放纯函数，不依赖 DOM、three.js 和网络。
 - `src/ui` 不引用引擎，通过 `src/state` 通信。
 - 外部服务只能经由 `src/data` 或渲染库访问，并处理超时、缓存和降级。
