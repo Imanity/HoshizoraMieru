@@ -16,6 +16,7 @@ import {
   wetnessOf,
 } from 'keshiki-engine/state/weather';
 import { changeOutlook, useScene } from '../state/store.ts';
+import { AuroraReport } from './aurora-report.tsx';
 import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
 import { formatMoment, formatPercent, formatPrecipitation, formatVisibility } from './format.ts';
@@ -34,7 +35,7 @@ const SLIGHT_DOWNFALL = 0.05;
 /** 潮湿的地面不到这个比例时，画面看不出变暗 */
 const SLIGHT_WETNESS = 0.1;
 
-/** 现场条件：光污染、建筑、积雪、水面、天气与流星雨 */
+/** 现场条件：光污染、建筑、积雪、水面、天气、极光与流星雨 */
 export function Conditions() {
   const lightPollution = useScene((s) => s.layers.lightPollution);
   const buildings = useScene((s) => s.layers.buildings);
@@ -42,6 +43,7 @@ export function Conditions() {
   const snow = useScene((s) => s.layers.snow);
   const water = useScene((s) => s.layers.water);
   const weather = useScene((s) => s.layers.weather);
+  const aurora = useScene((s) => s.layers.aurora);
   const meteors = useScene((s) => s.layers.meteors);
   return (
     <div className="conditions">
@@ -68,6 +70,8 @@ export function Conditions() {
       )}
       <LayerSwitch id="weather" label="天气" />
       {weather && <WeatherReport />}
+      <LayerSwitch id="aurora" label="极光" />
+      {aurora && <AuroraReport />}
       <Refraction />
       <LayerSwitch id="meteors" label="流星雨" />
       {meteors && <MeteorReport />}

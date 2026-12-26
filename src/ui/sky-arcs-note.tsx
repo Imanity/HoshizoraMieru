@@ -1,7 +1,7 @@
-import { BODIES, type SkyObject, sightingOf } from 'keshiki-engine/core/astro/sky-object';
+import { BODIES } from 'keshiki-engine/core/astro/sky-object';
 import { haloSource, isBowUp } from 'keshiki-engine/core/weather/sky-arcs';
-import { apparentPosition, siteOf } from 'keshiki-engine/state/scene';
-import { type AppState, useScene } from '../state/store.ts';
+import { useScene } from '../state/store.ts';
+import { altitudeOf } from './targets.ts';
 
 /** 彩虹与晕只标出位置，必须写明未必出现 */
 export function SkyArcsNote() {
@@ -13,11 +13,6 @@ export function SkyArcsNote() {
       {halo && <HaloNote />}
     </>
   );
-}
-
-function altitudeOf(state: AppState, object: SkyObject) {
-  const { direction } = sightingOf(object, state.timeMs, siteOf(state));
-  return apparentPosition(state, direction)[1];
 }
 
 function RainbowNote() {

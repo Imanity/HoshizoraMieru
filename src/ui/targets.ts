@@ -4,6 +4,7 @@ import {
   fixedObject,
   GALACTIC_CENTER,
   type SkyObject,
+  sightingOf,
 } from 'keshiki-engine/core/astro/sky-object';
 import { obstacleAt, type Townscape } from 'keshiki-engine/core/buildings/obstacles';
 import { fromLonLat, RAD } from 'keshiki-engine/core/math/vec3';
@@ -44,6 +45,10 @@ export const FAVORITES: SkyObject[] = [
   deepSky('昴星团', '疏散星团', [56.75, 24.12], 3, 1.2, 150),
   deepSky('涡状星系', '星系', [202.47, 47.2], 0.5, 8.4, 14),
 ];
+
+/** 天体此刻的视高度角 */
+export const altitudeOf = (state: Moment, object: SkyObject) =>
+  apparentPosition(state, sightingOf(object, state.timeMs, siteOf(state)).direction)[1];
 
 /** 天体此刻的视位置，以及是否被地平线、山体或建筑遮挡；没有可信的位置时为 null */
 export function visibilityOf(state: Moment, townscape: Townscape | null, { sight }: SkyObject) {
