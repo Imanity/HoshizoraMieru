@@ -10,6 +10,7 @@ const ridge = (altitude: number): Skyline => ({
   top: new Float32Array(360).fill(altitude),
   relief: new Uint16Array(),
   bounds: new Uint8Array(),
+  treetops: null,
 });
 const litang = { latitude: 29.99 * RAD, longitude: 100.27 * RAD, elevationM: 4000 };
 const longyearbyen = { latitude: 78.22 * RAD, longitude: 15.65 * RAD, elevationM: 10 };

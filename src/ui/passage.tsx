@@ -7,6 +7,7 @@ import {
   type Tower,
 } from 'keshiki-engine/core/buildings/obstacles';
 import { RAD } from 'keshiki-engine/core/math/vec3';
+import { ridgeAltitude } from 'keshiki-engine/core/terrain/skyline';
 import { apparentPosition, siteOf, townscapeOf } from 'keshiki-engine/state/scene';
 import { useMemo, useState } from 'react';
 import { jumpTo, useScene } from '../state/store.ts';
@@ -47,7 +48,7 @@ function crossingsOf(
   );
 }
 
-/** 升起到落下之间的高度曲线与同方位的山脊、建筑，以及各时刻。点击时刻可跳转。 */
+/** 升起到落下之间的高度曲线与同方位的山脊、树与建筑，以及各时刻。点击时刻可跳转。 */
 export function PassageChart({ object }: { object: SkyObject }) {
   const place = useScene((s) => s.place);
   const terrain = useScene((s) => s.terrain);
@@ -77,7 +78,7 @@ export function PassageChart({ object }: { object: SkyObject }) {
       const [azimuth, altitude] = positionAt(from + (i / SAMPLES) * (to - from));
       return {
         altitude,
-        ridge: obstacleAt(skyline, null, azimuth).altitude,
+        ridge: skyline ? ridgeAltitude(skyline, azimuth) : 0,
         tower: obstacle(azimuth).altitude,
       };
     });
@@ -96,7 +97,7 @@ export function PassageChart({ object }: { object: SkyObject }) {
       to,
       path: line(samples.map(({ altitude }) => altitude)),
       ridge: line(samples.map((sample) => sample.ridge)),
-      towers: townscape && line(samples.map((sample) => sample.tower)),
+      towers: (townscape || skyline?.treetops) && line(samples.map((sample) => sample.tower)),
     };
   }, [object, place, terrain, townscape, slot]);
 
@@ -123,7 +124,9 @@ export function PassageChart({ object }: { object: SkyObject }) {
 const describeTower = ({ name, heightM, guessed }: Tower) =>
   `${name ?? '一栋楼'}（${guessed ? '估计 ' : ''}${Math.round(heightM)} m）`;
 
-function describeCrossing({ building, overTop, appears }: Crossing) {
+function describeCrossing({ building, trees, overTop, appears }: Crossing) {
+  // 树的位置是示意，不能说得太确切
+  if (trees) return appears ? '升到树梢以上（示意）' : '没入树梢（示意）';
   if (!building) return appears ? '越过山脊' : '没入山脊';
   const edge = `${describeTower(building)}${overTop ? '顶端' : '侧面'}`;
   return appears ? `从${edge}露出` : `没入${edge}`;

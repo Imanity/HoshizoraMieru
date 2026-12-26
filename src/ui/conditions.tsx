@@ -22,6 +22,7 @@ import { changeOutlook, useScene } from '../state/store.ts';
 import { AuroraReport } from './aurora-report.tsx';
 import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
+import { ForestReport } from './forest-report.tsx';
 import {
   formatMagnitude,
   formatMoment,
@@ -47,11 +48,12 @@ const SLIGHT_WETNESS = 0.1;
 /** 沙尘的光学厚度不到这么大时，天空的颜色看不出变化 */
 const SLIGHT_DUST = 0.05;
 
-/** 现场条件：光污染、建筑、积雪、水面、天气、极光与流星雨 */
+/** 现场条件：光污染、建筑、树林、积雪、水面、天气、极光与流星雨 */
 export function Conditions() {
   const lightPollution = useScene((s) => s.layers.lightPollution);
   const buildings = useScene((s) => s.layers.buildings);
   const modelled = useScene((s) => mayHaveModels(s.place));
+  const forest = useScene((s) => s.layers.forest);
   const snow = useScene((s) => s.layers.snow);
   const water = useScene((s) => s.layers.water);
   const weather = useScene((s) => s.layers.weather);
@@ -66,6 +68,12 @@ export function Conditions() {
         <div className="condition">
           {modelled && <LayerSwitch id="models" label="实景外观" />}
           <BuildingReport />
+        </div>
+      )}
+      <LayerSwitch id="forest" label="树林" />
+      {forest && (
+        <div className="condition">
+          <ForestReport />
         </div>
       )}
       <LayerSwitch id="snow" label="积雪" />

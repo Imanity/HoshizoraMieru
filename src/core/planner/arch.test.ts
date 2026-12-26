@@ -20,6 +20,7 @@ const ridge = (altitude: number): Skyline => ({
   top: new Float32Array(360).fill(altitude),
   relief: new Uint16Array(),
   bounds: new Uint8Array(),
+  treetops: null,
 });
 const site = { latitude: 29.99 * RAD, longitude: 100.27 * RAD, elevationM: 4000 };
 const fullFrame = { widthMm: 36, heightMm: 24, megapixels: 24 };

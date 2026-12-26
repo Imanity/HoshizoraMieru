@@ -50,7 +50,7 @@ export const FAVORITES: SkyObject[] = [
 export const altitudeOf = (state: Moment, object: SkyObject) =>
   apparentPosition(state, sightingOf(object, state.timeMs, siteOf(state)).direction)[1];
 
-/** 天体此刻的视位置，以及是否被地平线、山体或建筑遮挡；没有可信的位置时为 null */
+/** 天体此刻的视位置，以及是否被地平线、山体、树或建筑遮挡；没有可信的位置时为 null */
 export function visibilityOf(state: Moment, townscape: Townscape | null, { sight }: SkyObject) {
   const sighting = sight(state.timeMs, siteOf(state));
   if (!sighting) return null;

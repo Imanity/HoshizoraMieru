@@ -1,6 +1,7 @@
 import { withAncestors } from 'keshiki-engine/core/terrain/imagery-tiles';
 import { EYE_HEIGHT_RANGE_M, type Outlook, STANDING } from 'keshiki-engine/core/terrain/skyline';
 import { loadBuildings } from 'keshiki-engine/data/buildings';
+import { loadForest } from 'keshiki-engine/data/forest';
 import { loadImagery } from 'keshiki-engine/data/ground-imagery';
 import { MODEL_BUDGET_BYTES } from 'keshiki-engine/data/model-download';
 import {
@@ -55,6 +56,8 @@ const WATER_BYTES = 2e6;
 const BUILDING_BYTES = 3e6;
 /** 道路的地图瓦片，实测山区不到 0.3 MB、县城 1–1.5 MB、东京约 19 MB，按县城计 */
 const ROAD_BYTES = 1.5e6;
+/** 林地范围、含树冠的高程与林型，实测 0.2–0.7 MB */
+const FOREST_BYTES = 0.7e6;
 const keepsModels = (place: Place) => wantsModels(useScene.getState(), place);
 
 const sceneryBytes = (place: Place) =>
@@ -64,6 +67,7 @@ const sceneryBytes = (place: Place) =>
   IMAGERY_BYTES +
   WATER_BYTES +
   ROAD_BYTES +
+  FOREST_BYTES +
   BUILDING_BYTES +
   (keepsModels(place) ? MODEL_BUDGET_BYTES : 0);
 /** 1 Mbps 下也能下完 */
@@ -145,7 +149,7 @@ async function download(
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(place, report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
-  // 积雪、地表影像、水面、道路与建筑来自第三方的公益服务，不因它们停用而让出行前无法保存
+  // 积雪、地表影像、水面、道路、建筑与树林来自第三方的公益服务，不因它们停用而让出行前无法保存
   const missing: SavedPlace['missing'] = [];
   const attempt = async (item: SavedScenery, load: () => Promise<unknown>) => {
     try {
@@ -203,6 +207,10 @@ async function download(
         },
       ),
     );
+    await attempt('forest', () => {
+      const { latitude, longitude } = place;
+      return loadForest({ latitude, longitude, keepIn }, signal);
+    });
     await attempt('season', () => {
       const { dateMs } = seasonDateAt(Date.now(), Date.now());
       return loadSeason({ ...place, skyline: terrain.skyline, dateMs, keepIn }, signal);
