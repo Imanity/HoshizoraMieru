@@ -39,7 +39,7 @@ export function BuildingReport() {
       </strong>
       {modelled > 0 &&
         `${modelled.toLocaleString('zh-CN')} 栋换成了实测的模型，外墙取自航拍照片，近处的与窗灯仍为示意。其余的`}
-      轮廓取自地图，外墙、窗户与灯光为示意。
+      轮廓取自地图，外墙、窗户与灯光为示意；路宽、标线、桥的高度与桥塔、缆索为推算。
       {landmarks > 0 &&
         `${landmarks} 座地标换成了精细模型，颜色与夜间照明为示意：日落点亮，午夜熄灭。`}{' '}
       <a href={BUILDING_CREDIT.url}>数据来自 Overture Maps 与 OpenStreetMap</a>

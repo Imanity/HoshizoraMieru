@@ -43,7 +43,9 @@ function loadingItems(state: Watched): Item[] {
     fraction === undefined ? [] : [{ label, fraction }];
   return [
     ...unknown('恒星', sources.stars === 'loading'),
-    ...unknown('银河', sources.milkyWay === 'loading'),
+    ...(sources.milkyWay === 'loading'
+      ? [{ label: '银河', fraction: downloads.milkyWay ?? null }]
+      : []),
     ...(survey.pending > 0
       ? [{ label: '深空影像', fraction: null, detail: `${survey.pending} 块` }]
       : []),
@@ -53,6 +55,7 @@ function loadingItems(state: Watched): Item[] {
     ...unknown('准备地景', sources.ground === 'loading'),
     ...known('地表影像', downloads.imagery),
     ...known('建筑', downloads.buildings),
+    ...known('道路', downloads.roads),
     ...known('实景外观', downloads.models),
     ...known('积雪', downloads.snow),
     ...known('水面', downloads.water),
@@ -62,9 +65,9 @@ function loadingItems(state: Watched): Item[] {
   ];
 }
 
-/** 各类资源的载入进度，载完后自行消失。换机位时重新开始，中断了的才不会当成载完。 */
+/** 各类资源的载入进度，载完后自行消失。换到别处时重新开始，中断了的才不会当成载完。 */
 export function LoadingStatus() {
-  const { latitude, longitude } = useScene((s) => s.place);
+  const { latitude, longitude } = useScene((s) => s.home);
   return <Batch key={`${latitude},${longitude}`} />;
 }
 

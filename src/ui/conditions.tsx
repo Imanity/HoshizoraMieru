@@ -47,7 +47,7 @@ export function Conditions() {
     <div className="conditions">
       <LayerSwitch id="lightPollution" label="光污染" />
       {lightPollution && <SkyQuality />}
-      <LayerSwitch id="buildings" label="建筑" />
+      <LayerSwitch id="buildings" label="建筑与道路" />
       {buildings && (
         <div className="condition">
           {modelled && <LayerSwitch id="models" label="实景外观" />}

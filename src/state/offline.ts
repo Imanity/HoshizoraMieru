@@ -10,6 +10,7 @@ import {
   keepPlace,
 } from 'keshiki-engine/data/place-cache';
 import { retry } from 'keshiki-engine/data/retry';
+import { loadRoads } from 'keshiki-engine/data/roads';
 import { loadSnow } from 'keshiki-engine/data/snow';
 import { loadTerrain } from 'keshiki-engine/data/terrain';
 import { loadTide } from 'keshiki-engine/data/tide';
@@ -46,6 +47,8 @@ const IMAGERY_BYTES = 2e6;
 const WATER_BYTES = 2e6;
 /** 建筑，实测山区不到 0.1 MB、县城 0.5–3.5 MB、城市 5–11 MB，按县城计 */
 const BUILDING_BYTES = 3e6;
+/** 道路的地图瓦片，实测山区不到 0.3 MB、县城 1–1.5 MB、东京约 19 MB，按县城计 */
+const ROAD_BYTES = 1.5e6;
 const keepsModels = (place: Place) => wantsModels(useScene.getState(), place);
 
 const sceneryBytes = (place: Place) =>
@@ -53,6 +56,7 @@ const sceneryBytes = (place: Place) =>
   SNOW_BYTES +
   IMAGERY_BYTES +
   WATER_BYTES +
+  ROAD_BYTES +
   BUILDING_BYTES +
   (keepsModels(place) ? MODEL_BUDGET_BYTES : 0);
 /** 1 Mbps 下也能下完 */
@@ -134,7 +138,7 @@ async function download(
   const report = (doneBytes: number) => update({ progress: doneBytes / total });
   await keepAppFiles(place, report);
   const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
-  // 积雪、地表影像、水面与建筑来自第三方的公益服务，不因它们停用而让出行前无法保存
+  // 积雪、地表影像、水面、道路与建筑来自第三方的公益服务，不因它们停用而让出行前无法保存
   const missing: SavedPlace['missing'] = [];
   const attempt = async (item: SavedScenery, load: () => Promise<unknown>) => {
     try {
@@ -167,7 +171,13 @@ async function download(
       const sea = nearbySea(water, place);
       if (sea) await loadTide(place, sea, signal, keepIn);
     });
-    const beforeBuildings = appBytes + PLACE_BYTES + IMAGERY_BYTES + WATER_BYTES;
+    const beforeRoads = appBytes + PLACE_BYTES + IMAGERY_BYTES + WATER_BYTES;
+    await attempt('roads', () =>
+      loadRoads({ ...place, marginM: KEPT_MARGIN_M, keepIn }, signal, (fraction) =>
+        report(beforeRoads + fraction * ROAD_BYTES),
+      ),
+    );
+    const beforeBuildings = beforeRoads + ROAD_BYTES;
     await attempt('buildings', () =>
       loadBuildings(
         { ...place, marginM: KEPT_MARGIN_M, detailed: keepsModels(place), keepIn },
