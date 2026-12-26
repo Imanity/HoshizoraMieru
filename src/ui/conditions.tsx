@@ -1,5 +1,7 @@
 import { mayHaveModels } from 'keshiki-engine/core/buildings/model-tiles';
+import { airglowAt } from 'keshiki-engine/core/photometry/airglow';
 import { bortleOf, toSqm } from 'keshiki-engine/core/photometry/light-pollution';
+import { luminanceOf } from 'keshiki-engine/core/photometry/units';
 import { CLEAR_COVER } from 'keshiki-engine/core/weather/climate';
 import { weatherAround } from 'keshiki-engine/core/weather/cloud-layers';
 import { downfall, type Weather } from 'keshiki-engine/core/weather/forecast';
@@ -7,6 +9,7 @@ import { thunderNear } from 'keshiki-engine/core/weather/thunder';
 import { WEATHER_CREDIT } from 'keshiki-engine/data/credits';
 import { artificialSky } from 'keshiki-engine/state/light-pollution';
 import { siteOf } from 'keshiki-engine/state/scene';
+import { solarFluxOf } from 'keshiki-engine/state/solar-flux';
 import {
   CLIMATE,
   clearChanceOf,
@@ -19,7 +22,13 @@ import { changeOutlook, useScene } from '../state/store.ts';
 import { AuroraReport } from './aurora-report.tsx';
 import { BuildingReport } from './building-report.tsx';
 import { Slider } from './controls.tsx';
-import { formatMoment, formatPercent, formatPrecipitation, formatVisibility } from './format.ts';
+import {
+  formatMagnitude,
+  formatMoment,
+  formatPercent,
+  formatPrecipitation,
+  formatVisibility,
+} from './format.ts';
 import { LayerSwitch } from './layer-switch.tsx';
 import { LowCloudReport } from './low-cloud-report.tsx';
 import { MeteorReport } from './meteors.tsx';
@@ -34,6 +43,9 @@ const SKY_QUALITY = { min: 16, max: 22, step: 0.05 };
 const SLIGHT_DOWNFALL = 0.05;
 /** 潮湿的地面不到这个比例时，画面看不出变暗 */
 const SLIGHT_WETNESS = 0.1;
+
+/** 沙尘的光学厚度不到这么大时，天空的颜色看不出变化 */
+const SLIGHT_DUST = 0.05;
 
 /** 现场条件：光污染、建筑、积雪、水面、天气、极光与流星雨 */
 export function Conditions() {
@@ -131,7 +143,26 @@ function SkyQuality() {
           </button>
         )}
       </p>
+      <Airglow />
     </div>
+  );
+}
+
+/** 气辉是夜空自身的微光，随太阳活动变化；与光污染一同决定夜空有多暗 */
+function Airglow() {
+  /** 比活动低年亮多少等，取到 0.1 */
+  const brighter = useScene((s) => {
+    const [now, quiet] = [airglowAt(solarFluxOf(s)?.sfu), airglowAt()].map(luminanceOf);
+    return Number((2.5 * Math.log10(now / quiet)).toFixed(1));
+  });
+  const predicted = useScene((s) => solarFluxOf(s)?.predicted);
+  if (brighter === 0) return null;
+  return (
+    <p className="message">
+      夜空自身的微光（气辉）按{predicted ? '预测' : '实测'}的太阳活动计，比活动低年
+      {brighter > 0 ? '亮' : '暗'} {formatMagnitude(Math.abs(brighter))}。
+      <strong>这是平均的亮度</strong>，每晚的起伏无法预报。
+    </p>
   );
 }
 
@@ -158,7 +189,7 @@ function WeatherReport() {
 }
 
 function Forecast({ weather }: { weather: Weather }) {
-  const { cover, visibilityM, aerosolDepth, rainMmH, snowCmH } = weather;
+  const { cover, visibilityM, aerosolDepth, dustShare, rainMmH, snowCmH } = weather;
   const [low, mid, high] = cover.map(formatPercent);
   const elevationM = useScene((s) => siteOf(s).elevationM);
   return (
@@ -193,6 +224,12 @@ function Forecast({ weather }: { weather: Weather }) {
           ? '通透度没有这一时刻的预报，按标准大气计。'
           : `气溶胶光学厚度 ${aerosolDepth.toFixed(2)}，已计入通透度。`}
       </p>
+      {aerosolDepth !== null && aerosolDepth * dustShare > SLIGHT_DUST && (
+        <p className="message">
+          其中约 {formatPercent(dustShare)} 是沙尘，使天空发黄、日轮变暗。
+          <strong>份额由近地面的浓度推算</strong>，误差约三成；高空飘来的沙尘会被低估。
+        </p>
+      )}
       {downfall(weatherAround(weather, elevationM)) > SLIGHT_DOWNFALL && (
         <p className="message">
           雨雪使远处变淡、云层变暗，浓淡是推算的。

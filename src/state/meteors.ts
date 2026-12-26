@@ -106,7 +106,14 @@ export function flyToShower(shower: Shower) {
   const peak = peakTime(shower, state.timeMs);
   const rates = [-1, 0, 1].flatMap((night) =>
     totalRates(
-      observe(startOfNight(peak + night * DAY_MS, place), place, terrain, skyglowOf(state), null),
+      observe(
+        startOfNight(peak + night * DAY_MS, place),
+        place,
+        terrain,
+        skyglowOf(state),
+        null,
+        state.solarFlux.items,
+      ),
       (sample, stream) => (stream.shower === shower ? eyeRate(sample, stream, terrain.skyline) : 0),
     ),
   );

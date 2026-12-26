@@ -2,6 +2,7 @@ import { memoizeLast } from 'keshiki-engine/core/memoize';
 import { sampleNight } from 'keshiki-engine/core/meteors/night';
 import type { Skyglow } from 'keshiki-engine/core/photometry/light-pollution';
 import { skyStateAt } from 'keshiki-engine/core/photometry/sky-state';
+import { type SolarFlux, solarFluxAt } from 'keshiki-engine/core/photometry/solar-flux';
 import { nightStart, timeZoneAt } from 'keshiki-engine/core/time/zone';
 import { type Forecast, weatherAt } from 'keshiki-engine/core/weather/forecast';
 import { skyglowOf } from 'keshiki-engine/state/light-pollution';
@@ -24,10 +25,18 @@ export function observe(
   terrain: TerrainState,
   skyglow: Skyglow | null,
   forecast: Forecast | null,
+  solarFlux: SolarFlux,
 ) {
   const site = siteOf({ place, terrain });
   return sampleNight(startMs, 24, (timeMs) =>
-    skyStateAt(timeMs, site, skyglow, forecast && weatherAt(forecast, timeMs)),
+    skyStateAt(
+      timeMs,
+      site,
+      skyglow,
+      forecast && weatherAt(forecast, timeMs),
+      undefined,
+      solarFluxAt(solarFlux, timeMs)?.sfu,
+    ),
   );
 }
 const observeTonight = memoizeLast(observe);
@@ -40,6 +49,7 @@ export const tonight = (state: AppState) =>
     state.terrain,
     skyglowOf(state),
     state.layers.weather ? state.forecast.items : null,
+    state.solarFlux.items,
   );
 
 const summarize = memoizeLast(

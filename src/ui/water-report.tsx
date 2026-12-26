@@ -1,17 +1,18 @@
 import { type Tide, tideAt, tideTurns } from 'keshiki-engine/core/water/tide';
 import { weatherAround } from 'keshiki-engine/core/weather/cloud-layers';
-import { TIDE_CREDIT } from 'keshiki-engine/data/credits';
+import { SWELL_CREDIT, TIDE_CREDIT } from 'keshiki-engine/data/credits';
 import { siteOf } from 'keshiki-engine/state/scene';
+import { swellOf } from 'keshiki-engine/state/swell';
 import { windOf } from 'keshiki-engine/state/water';
 import { weatherOf } from 'keshiki-engine/state/weather';
 import { useMemo } from 'react';
 import { useScene } from '../state/store.ts';
 import { Slider } from './controls.tsx';
-import { formatHeight } from './format.ts';
+import { formatDirection, formatHeight } from './format.ts';
 import { useWallClock } from './wall-clock.ts';
 
-/** 可手动指定的风速，m/s：由无风的镜面到白浪初现 */
-const WIND = { min: 0, max: 12, step: 0.5 };
+/** 可手动指定的风速，m/s：由无风的镜面到八级大风，白沫约占一成 */
+const WIND = { min: 0, max: 20, step: 0.5 };
 
 /** 水面、波浪与潮汐。波浪为示意，潮位为推算，都须注明。 */
 export function WaterReport() {
@@ -32,6 +33,7 @@ export function WaterReport() {
         <p className="message">潮汐未能载入，海面按平均高度显示。</p>
       )}
       <Wind />
+      <SwellReport />
     </>
   );
 }
@@ -64,7 +66,8 @@ function Wind() {
         onChange={setWind}
       />
       <p className="message">
-        <strong>波浪的形状为示意</strong>，起伏的程度按风速计算。{WIND_NOTES[source]}
+        <strong>波浪与白沫的形状为示意</strong>，起伏的程度与海面上白沫的多少按风速计算。
+        {WIND_NOTES[source]}
         {raining && '雨点激起的细波按雨强推算，使倒影更模糊。'}{' '}
         {source === 'manual' && (
           <button type="button" className="text-button" onClick={() => setWind(null)}>
@@ -73,6 +76,23 @@ function Wind() {
         )}
       </p>
     </>
+  );
+}
+
+/** 从远处传来的涌浪，只在有海浪预报时画出 */
+function SwellReport() {
+  const heightM = useScene((s) => swellOf(s)?.heightM ?? 0);
+  const periodS = useScene((s) => swellOf(s)?.periodS ?? 0);
+  const from = useScene((s) => formatDirection((swellOf(s)?.toward ?? 0) + Math.PI));
+  const failed = useScene((s) => s.layers.weather && s.swell.status === 'unavailable');
+  if (failed) return <p className="message">海浪预报未能载入，海面没有涌浪。</p>;
+  if (!heightM) return null;
+  return (
+    <p className="message">
+      涌浪高 {heightM.toFixed(1)} m，周期 {periodS} 秒，从{from}方传来，取自外海的预报，
+      <strong>港湾与防波堤之内会小得多</strong>。画面不画拍岸的浪花，不可据此判断岸边是否安全。
+      <a href={SWELL_CREDIT.url}>数据来自 Open-Meteo 与 E.U. Copernicus Marine Service</a>
+    </p>
   );
 }
 

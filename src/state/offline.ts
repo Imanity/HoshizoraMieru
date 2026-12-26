@@ -13,6 +13,8 @@ import { retry } from 'keshiki-engine/data/retry';
 import { loadRoads } from 'keshiki-engine/data/roads';
 import { loadSeason } from 'keshiki-engine/data/season';
 import { loadSnow } from 'keshiki-engine/data/snow';
+import { loadSolarFlux } from 'keshiki-engine/data/solar-flux';
+import { loadSwell } from 'keshiki-engine/data/swell';
 import { loadTerrain } from 'keshiki-engine/data/terrain';
 import { loadTide } from 'keshiki-engine/data/tide';
 import { loadWater } from 'keshiki-engine/data/water';
@@ -164,6 +166,8 @@ async function download(
     };
     // 依次进行：一项失败时，没有另一项还在写入。重试时已留存的瓦片不会重新下载
     await retry(() => loadForecast(place, signal, keepIn), signal);
+    // 气辉的差别不大，没有也能照常规划，不列为缺少的内容
+    await loadSolarFlux(signal, keepIn).catch((error) => console.warn('未能保存太阳活动', error));
     const terrain = await retry(keepTerrain, signal);
     await attempt('imagery', () => {
       // 更粗的瓦片供在附近移动时代替没有留存的
@@ -174,7 +178,9 @@ async function download(
     await attempt('water', async () => {
       const water = await loadWater({ ...place, marginM: KEPT_MARGIN_M, keepIn }, signal);
       const sea = nearbySea(water, place);
-      if (sea) await loadTide(place, sea, signal, keepIn);
+      if (!sea) return;
+      await loadTide(place, sea, signal, keepIn);
+      await loadSwell(place, sea, signal, keepIn);
     });
     const beforeRoads = appBytes + PLACE_BYTES + IMAGERY_BYTES + WATER_BYTES;
     await attempt('roads', () =>
