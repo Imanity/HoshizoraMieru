@@ -1,5 +1,5 @@
 import { REGION_RADIUS_M, type SnowPattern } from 'keshiki-engine/core/terrain/snow-line';
-import { SNOW_CREDIT } from 'keshiki-engine/data/credits';
+import { SNOW_CREDIT, SNOW_DEPTH_CREDIT } from 'keshiki-engine/data/credits';
 import type { Snow } from 'keshiki-engine/data/snow';
 import { freshSnowOf, isBeyondForecast } from 'keshiki-engine/state/weather';
 import { useScene } from '../state/store.ts';
@@ -41,6 +41,8 @@ function summarize({ pattern, share }: Snow) {
       return `${AROUND}约 ${formatPercent(share)} 的地面有雪，没有明显的雪线。`;
     case 'line':
       return `雪线约 ${formatElevation(pattern.elevationM)}${slopes(pattern)}。`;
+    case 'unseen':
+      return '近来的卫星影像都看不清地面。';
   }
 }
 
@@ -52,16 +54,34 @@ function slopes({ northM, southM }: Extract<SnowPattern, { kind: 'line' }>) {
   return sides.length > 0 ? `，${sides.join('，')}` : '';
 }
 
-function SourceNote({ fromMs, toMs }: Snow) {
+function SourceNote(snow: Snow) {
+  const { pattern, fromMs, toMs, source } = snow;
+  // 雪深只推算到此刻
+  const isAhead = useScene((s) => s.timeMs > Date.now());
   return (
     <>
-      由 {formatDates(fromMs, toMs)} 的卫星影像拼成，云与阴影遮住的部分为推算。
-      <FreshSnowNote />
+      {pattern.kind !== 'unseen' &&
+        `由 ${formatDates(fromMs, toMs)} 的卫星影像拼成，云与阴影遮住的部分为推算。`}
+      <ChangeNote {...snow} />
+      {(isAhead || !source.depths) && <FreshSnowNote />}
     </>
   );
 }
 
-/** 影像之后的新雪只画在画面中，不改变雪线的读数 */
+/** 影像之后的变化只画在画面中，不改变雪线的读数 */
+function ChangeNote({ pattern, currentShare }: Snow) {
+  if (currentShare === null) return null;
+  return (
+    <>
+      {pattern.kind === 'unseen' ? '积雪全' : '拍摄之后的变化'}按{' '}
+      <a href={SNOW_DEPTH_CREDIT.url}>Open-Meteo</a> 的雪深补画，
+      <strong>是推算的示意{pattern.kind !== 'unseen' && '，不计入上面的读数'}</strong>：约{' '}
+      {formatPercent(currentShare)} 的地面有雪，包括林下。
+    </>
+  );
+}
+
+/** 此后的新雪同样只画在画面中 */
 function FreshSnowNote() {
   const weather = useScene((s) => s.layers.weather);
   const known = useScene((s) => !isBeyondForecast(s) && Boolean(s.forecast.items?.ground));
@@ -84,11 +104,16 @@ function describeFreshSnow(lineM: number | null) {
   return `${lineM > 0 ? `约 ${formatElevation(lineM)} 以上` : '各处'}盖住一半以上的地面`;
 }
 
-function PastNote({ toMs, source: { past } }: Snow) {
+function PastNote(snow: Snow) {
+  const {
+    toMs,
+    source: { past },
+  } = snow;
   return (
     <>
       所选日期还没有影像，画的是 {new Date(toMs).getUTCFullYear()} 年同期的积雪，
       <strong>不是预报</strong>。
+      <ChangeNote {...snow} />
       {past?.lines &&
         `过去 ${past.years} 年同期，雪线在 ${past.lines.map(formatElevation).join(' 至 ')} 之间。`}
     </>
