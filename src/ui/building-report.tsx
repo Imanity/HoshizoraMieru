@@ -51,7 +51,7 @@ export function BuildingReport() {
       )}
       {landmarks > 0 && (
         <>
-          ，<a href={LANDMARK_CREDIT.url}>地标模型来自 Tamatamatori</a>
+          ，<a href={LANDMARK_CREDIT.url}>地标模型来自 Tamatamatori 与渲染库</a>
         </>
       )}
       {lacksModels &&
