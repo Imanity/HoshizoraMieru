@@ -4,6 +4,8 @@ import { CREDITS } from '../data/credits.ts';
 import { Dialog } from './dialog.tsx';
 
 const REPOSITORY = 'https://github.com/Imanity/HoshizoraMieru';
+const ENGINE = 'https://github.com/Imanity/KeshikiEngine';
+const ENGINE_LICENSE = 'https://polyformproject.org/licenses/noncommercial/1.0.0';
 const DRACO = 'https://github.com/google/draco';
 
 export function Credits() {
@@ -27,7 +29,11 @@ function CreditsDialog({ onClose }: { onClose(): void }) {
     <Dialog title="数据来源与署名" onClose={onClose}>
       <p className="message">
         本应用仅供非商业使用：DSS 影像、北天的 Hα
-        图、地表影像与光污染图集禁止商用。以下各项均依原许可证使用。
+        图、地表影像与光污染图集禁止商用，绘制画面的渲染库也是如此。以下各项均依原许可证使用。
+      </p>
+      <p className="message" lang="en">
+        Powered by <a href={ENGINE}>KeshikiEngine</a>, Copyright (C) 2026 Imanity,{' '}
+        <a href={ENGINE_LICENSE}>PolyForm Noncommercial 1.0.0</a>
       </p>
       {CREDITS.map(({ title, credits }) => (
         <section key={title} className="credit-group">
@@ -38,7 +44,7 @@ function CreditsDialog({ onClose }: { onClose(): void }) {
         </section>
       ))}
       <p className="message">
-        代码以 MIT 许可证<a href={REPOSITORY}>开源</a>，所用软件见
+        应用自身的代码以 MIT 许可证<a href={REPOSITORY}>开源</a>，所用软件见
         <a href={`${import.meta.env.BASE_URL}licenses.txt`}>第三方软件的许可证</a>
         ；城市模型的解码器为 Google 的 <a href={DRACO}>Draco</a>，依 Apache License 2.0 使用。
         天空亮度、云的形状、流星与彗星的外观为模拟，仅供规划参考。

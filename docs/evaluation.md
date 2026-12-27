@@ -46,7 +46,7 @@
 
 ### 依赖库
 
-`maplibre-gl`（BSD-3-Clause）、`react`（MIT）、`zustand`（MIT）；渲染与天文计算的依赖见渲染库的 [依赖库](https://github.com/Imanity/KeshikiEngine/blob/main/docs/data-sources.md#依赖库)。
+`maplibre-gl`（BSD-3-Clause）、`react`（MIT）、`zustand`（MIT）；渲染库 `keshiki-engine` 自 v0.25.0 起为 PolyForm Noncommercial 1.0.0，禁止商用，署名显示在「数据来源与署名」中；渲染与天文计算的依赖见渲染库的 [依赖库](https://github.com/Imanity/KeshikiEngine/blob/main/docs/data-sources.md#依赖库)。
 
 ## 风险
 

@@ -36,4 +36,4 @@ pnpm dev
 
 ## 许可证
 
-代码采用 [MIT](LICENSE) 许可证。画面由 [KeshikiEngine](https://github.com/Imanity/KeshikiEngine) 渲染，其中的**数据不在 MIT 之内**，各依原许可证，部分仅限非商业使用，见它的 [许可证说明](https://github.com/Imanity/KeshikiEngine#许可证)。地图、卫星云图与地名服务见 [数据源](docs/evaluation.md#数据源)，全部署名见应用底部的「数据来源与署名」。
+应用自身的代码采用 [MIT](LICENSE) 许可证。画面由 [KeshikiEngine](https://github.com/Imanity/KeshikiEngine) 渲染，它自 v0.25.0 起采用 [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)，**禁止商用**，并要求在界面中署名；其中的**数据**各依原许可证，部分仅限非商业使用，见它的 [许可证说明](https://github.com/Imanity/KeshikiEngine#许可证)。地图、卫星云图与地名服务见 [数据源](docs/evaluation.md#数据源)，全部署名见应用底部的「数据来源与署名」。
